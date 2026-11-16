@@ -537,6 +537,19 @@ func (s *Store) ClubEntries(ctx context.Context, clubID, competitionID string) (
 // sent for members who have since withdrawn or been removed. It says which
 // entries it sent and which it left out, and why.
 func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberIDs []string) (SendResult, error) {
+	return s.send(ctx, clubID, competitionID, memberIDs, "", false)
+}
+
+// SendOwn is a member sending what they just saved themselves: their entry
+// for one discipline, and their own offer to judge or help, if any, and
+// nothing of anyone else's, or of their other disciplines.
+func (s *Store) SendOwn(ctx context.Context, clubID, competitionID, memberID, discipline string) (SendResult, error) {
+	return s.send(ctx, clubID, competitionID, []string{memberID}, discipline, true)
+}
+
+// send is Send; with discipline, only that discipline's entries of those
+// members; with own, only those members' offers go with them.
+func (s *Store) send(ctx context.Context, clubID, competitionID string, memberIDs []string, discipline string, own bool) (SendResult, error) {
 	var result SendResult
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var name string
@@ -590,7 +603,7 @@ func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberID
 			}
 			chosen = nil
 			for _, p := range all {
-				if want[p.member] {
+				if want[p.member] && (discipline == "" || p.discipline == discipline) {
 					chosen = append(chosen, p)
 				}
 			}
@@ -660,7 +673,11 @@ func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberID
 			return err
 		}
 		// What members offer to judge and help goes with the club's entries.
-		if err := sendOffers(ctx, tx, clubID, name, competitionID, now); err != nil {
+		offersOf := ""
+		if own {
+			offersOf = memberIDs[0]
+		}
+		if err := sendOffers(ctx, tx, clubID, name, competitionID, now, offersOf); err != nil {
 			return err
 		}
 		return touch(ctx, tx, clubID, now)
