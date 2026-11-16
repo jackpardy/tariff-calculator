@@ -414,6 +414,17 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 	if t.late() {
 		canAsk = lateNewOpen(c, p.now()) && (t.entry.ID == "" || has)
 	}
+	// A request the club sent stays with the organiser: a member whose club
+	// doesn't let them send can answer on its thread, but changing it is for
+	// their comp sec.
+	kind := competitions.LateRoutines
+	if t.late() {
+		kind = competitions.LateNew
+	}
+	clubSent := has && latest.Open() && latest.Sent() && t.heldFor(kind)
+	if clubSent {
+		canAsk = false
+	}
 	if !canAsk && !has {
 		noteRefused(w)
 		message(w, r, http.StatusConflict, "No late changes", "Late changes can be asked for only after changes to entries close, where the organiser allows them. Until then, change the entry as usual.")
@@ -434,6 +445,10 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	var problems []string
 	if r.Method == http.MethodPost {
+		if clubSent {
+			refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; you can still answer on its thread. Nothing was changed.")
+			return
+		}
 		if !canAsk {
 			refuse(w, r, t.back, "That can't be asked for now; nothing was sent.")
 			return
@@ -459,6 +474,9 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case errors.Is(err, store.ErrNotAllowed):
 				problems = []string{err.Error()}
+			case errors.Is(err, store.ErrLateSent):
+				refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; nothing was changed.")
+				return
 			case err != nil:
 				failed(w, r, err)
 				return
@@ -575,6 +593,9 @@ func (p *competitionPages) askLate(w http.ResponseWriter, r *http.Request, t lat
 	held := t.heldFor(competitions.LateNew)
 	asked, err := p.st.AskToEnterLate(r.Context(), c.ID, t.member, discipline, posted, t.who, note, t.from, held)
 	switch {
+	case errors.Is(err, store.ErrLateSent):
+		refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; nothing was changed.")
+		return
 	case errors.Is(err, store.ErrNotAllowed):
 		refuse(w, r, t.back, "The organiser isn't taking late entries; nothing was sent.")
 		return

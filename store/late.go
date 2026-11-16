@@ -33,6 +33,12 @@ const (
 // of the competition or its member is gone.
 var ErrLateGone = errors.New("that entry is out of the competition, or its member has gone")
 
+// ErrLateSent is a member asking again, held for their comp sec, while a
+// request for the entry has gone to the organiser already: it stays, with
+// any sign-off, until the comp sec (or the member, where the club lets them
+// send) replaces it.
+var ErrLateSent = errors.New("that request has gone to the organiser already")
+
 // ErrNotAllowed is a late request of a kind the organiser doesn't allow.
 var ErrNotAllowed = errors.New("that change isn't allowed after the deadline")
 
@@ -120,6 +126,14 @@ func (s *Store) addLate(ctx context.Context, tx *sql.Tx, competitionID, entryID,
 	r := LateRequest{ID: newID(), CompetitionID: competitionID, EntryID: entryID, Kind: kind, Entry: e, Who: who, Note: note, At: parseTime(s.stamp())}
 	if held {
 		r.Status = LateClub
+		var sent int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM late_requests WHERE competition_id = $1 AND entry_id = $2 AND status = ''`,
+			competitionID, entryID).Scan(&sent); err != nil {
+			return LateRequest{}, err
+		}
+		if sent > 0 {
+			return LateRequest{}, ErrLateSent
+		}
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT thread FROM late_requests WHERE competition_id = $1 AND entry_id = $2 AND status IN ('', 'club') AND thread <> ''`,
 		competitionID, entryID).Scan(&r.Thread); err != nil && err != sql.ErrNoRows {
