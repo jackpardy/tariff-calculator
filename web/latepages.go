@@ -836,9 +836,9 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		v := views.LateRequestView{ID: req.ID, Who: req.Who, Kind: competitions.LateKindName(req.Kind), Gymnast: req.Entry.Gymnasts(),
 			From: e.Entry.Event(), To: req.Entry.Event(), Note: req.Note, At: req.At.In(local).Format("2 Jan, 15:04"),
 			Waiting: req.Open(), Status: lateStatusText(c, req, signed), Link: base + "/entries/" + req.EntryID}
-			if _, in := byID[req.EntryID]; !in {
-				v.Link = "" // a late entry the club withdrew: its copy went
-			}
+		if _, in := byID[req.EntryID]; !in {
+			v.Link = "" // a late entry the club withdrew: its copy went
+		}
 		if req.Kind == competitions.LateNew {
 			v.From = ""
 		}
