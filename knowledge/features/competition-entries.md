@@ -557,6 +557,27 @@ row says "Asked before for BUCS L4, turned down 11 Nov: level is full". Late
 changes were never one-shot: a new change can be asked for after one is
 turned down.
 
+**When the club removes the member** (2026-11-16). Late requests and
+"removed by the club" were built apart, and now meet. Removing a member,
+taking them out of the competition (their entries) or deleting the club
+closes every late request still open on the entries concerned
+(`withdrawLate`, from `keepEntries`): one the organiser has is **Withdrawn
+by the club** (`store.LateWithdrawn`, state "Withdrawn by the club",
+stopped), kept in the organiser's list with no fee, its thread closed with
+"Withdrawn: UCD removed Ann Ryan", and its row saying "Withdrawn: UCD
+removed Ann Ryan on 12 Nov (by Club admin); no fee." (the link that did it);
+the history has a line too. A request still waiting for the club to send is
+dropped, so the next **Send new and changed** doesn't send it. A late
+entry's copy (asked, never in) goes, rather than becoming a live or a
+removed-by-the-club entry; the withdrawn request stays, as `dropEntryRows`
+leaves withdrawn requests and their threads alone. The asker and the club
+read the same state on their pages. **Accept** is refused ("That entry is
+out of the competition, or its member has been removed by their club…") for
+an entry removed by the organiser or the club, or a member who has gone
+(`ErrLateGone`). A request accepted before the club removed the entry keeps
+its fee, since the change was accepted: its invoice line says "(accepted;
+the club removed the entry afterwards)".
+
 **Who sends** (2026-11-11). A club's member's late change or late entry
 goes straight to the organiser only where the club lets its members ask
 themselves (the club's Settings, **Who sends**: four ticks, all off until
@@ -596,7 +617,17 @@ the organiser): then Accept is greyed out with "It can't be accepted until
 a coach signs it off: you can reply, or turn it down.", and a posted
 accept is refused with that. Accepting carries the
 request's sign-off onto the entry (both copies); one not signed off leaves
-the entry needing sign-off. The checks say which.
+the entry needing sign-off. The checks say which. **Ask for these to be
+signed off again** (a removed coach's, below) reaches late requests the
+coach signed too: each waits for another sign-off, with the reason on its
+row, and accepting it doesn't bring the removed coach's sign-off back. A
+member whose club doesn't let them send late requests, asking again while
+theirs has gone to the organiser, can't replace it (`ErrLateSent`): the
+page shows it and its thread and lets them answer; the comp sec changes it,
+which replaces it. An accepted change of a pair's partner clears the
+"may need a new partner" flag and the old partner's link
+(`AcceptLateChange`); "has room" on a request counts only entries that
+take a place, not those let in over the limit.
 
 Each waiting request shows the organiser whether it can be fitted in
 (`lateChecks`): the new card's problems; whether the new level is full,
@@ -817,7 +848,7 @@ and no Bulma colour for a state (buttons keep theirs):
 | My competition (and the organiser's page of a person) | each event Checked, N problems, or Sent; Scratched; check-in (Here, Not checked in) | |
 | Tell me about changes | an email On, or waiting for you to confirm it | |
 | Every entry card (step 3: the organiser's, the comp sec's, a member's, an individual's, a coach's sign-off page) | the sign-off, as on the rows (signed off, waiting, needs changes, coach not approved); No problems found | the coach who signed off |
-| Late requests (an entry's row, the comp sec's rows, asking for one) | Asked, Waiting for sign-off or Signed off (in progress), Accepted (done) or Turned down (stopped), as the chip before what it is | |
+| Late requests (an entry's row, the comp sec's rows, asking for one) | Asked, Waiting for sign-off or Signed off (in progress), Accepted (done), Turned down or Withdrawn by the club (stopped), as the chip before what it is | |
 | An individual's competition page | checked by the organiser; fees paid | |
 
 A chip opens what it's about where the link has a page for it
@@ -905,7 +936,9 @@ happened; the entrant and their club see "Your partner Adam Brown is no
 longer a member of UCD: tell the organiser, or change your partner" (taken
 out: "… was taken out of this competition by UCD: …"). It clears when the
 entrant names another partner (on the competition's copy once the club sends
-it), or the entry goes. The history says so too. A partner has no way to
+it), or the entry goes, or an accepted late change names another partner, or
+the organiser taps **Mark as dealt with** on the entry's page (`POST
+…/entries/{id}/partner-dealt-with`, in the history). The history says so too. A partner has no way to
 withdraw their side of a pair (they only confirm it), so there's nothing
 else to flag.
 
