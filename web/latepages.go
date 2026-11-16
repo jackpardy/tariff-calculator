@@ -947,7 +947,8 @@ func (p *competitionPages) lateChecks(ctx context.Context, c store.Competition, 
 	if limit := c.Limits[event]; limit > 0 {
 		in, waiting := 0, 0
 		for _, o := range entries {
-			if o.ID != e.ID && o.Entry.Event() == event && !o.Withdrawn {
+			// One let in is over the limit and takes no place (markWaiting).
+			if o.ID != e.ID && o.Entry.Event() == event && !o.Withdrawn && !o.LetIn {
 				if o.Waiting > 0 {
 					waiting++
 				} else {
