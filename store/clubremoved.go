@@ -499,8 +499,13 @@ func (s *Store) AskSignoffAgain(ctx context.Context, competitionID, coachID, rea
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE member_entries SET signed_at = NULL, signed_by = '', sign_note = '', signed_coach = '', signoff_again = $1
-			WHERE competition_id = $2 AND signed_coach = $3 AND signed_at IS NOT NULL`, reason, competitionID, coachID)
+		if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET signed_at = NULL, signed_by = '', sign_note = '', signed_coach = '', signoff_again = $1
+			WHERE competition_id = $2 AND signed_coach = $3 AND signed_at IS NOT NULL`, reason, competitionID, coachID); err != nil {
+			return err
+		}
+		// Late requests the coach signed, still to be decided, wait for another sign-off too.
+		_, err := tx.ExecContext(ctx, `UPDATE late_requests SET signed_at = '', signed_by = '', signed_coach = '', sign_note = $1
+			WHERE competition_id = $2 AND signed_coach = $3 AND signed_at <> '' AND status IN ('', 'club')`, SignoffAgainPrefix+reason, competitionID, coachID)
 		return err
 	})
 	if err != nil {

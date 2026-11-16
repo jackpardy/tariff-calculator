@@ -875,6 +875,9 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		if c.Signoff {
 			v.Signoff = &views.SignoffView{Required: true, Signed: req.SignedOff(), By: req.SignedBy, Note: req.SignNote,
 				Unapproved: req.SignedOff() && !signed}
+			if again, ok := strings.CutPrefix(req.SignNote, store.SignoffAgainPrefix); ok && !req.SignedOff() {
+				v.Signoff.Note, v.Signoff.Again = "", again
+			}
 		}
 		if req.Thread != "" {
 			if k, err := p.st.Concern(ctx, c.ID, req.Thread); err == nil {

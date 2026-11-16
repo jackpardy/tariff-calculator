@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"tariffCalculator/competitions"
@@ -28,6 +29,10 @@ const (
 	// them out of the competition (2026-11-16): no fee, nothing to decide.
 	LateWithdrawn = "withdrawn"
 )
+
+// SignoffAgainPrefix starts the note of a late request whose coach's sign-off
+// the organiser asked to be given again (AskSignoffAgain); the rest is why.
+const SignoffAgainPrefix = "Sign-off asked for again: "
 
 // ErrLateGone is a late request that can't be accepted as its entry is out
 // of the competition or its member is gone.
@@ -493,16 +498,21 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 			}
 		}
 		var signedAt any // the request's sign-off, carried over; none clears the entry's
+		signNote, again := r.SignNote, ""
 		if r.SignedOff() {
 			signedAt = formatTime(r.SignedAt)
+		} else if strings.HasPrefix(r.SignNote, SignoffAgainPrefix) {
+			// Not a coach's note: why the organiser asked for another sign-off.
+			signNote, again = "", strings.TrimPrefix(r.SignNote, SignoffAgainPrefix)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE entries SET entry = $1, gymnast = $2, sent_at = $3,
 			entered_at = CASE WHEN json_extract(entry, '$.level') = json_extract($1, '$.level') THEN entered_at ELSE $3 END,
 			let_in = CASE WHEN json_extract(entry, '$.level') = json_extract($1, '$.level') THEN let_in ELSE FALSE END,
 			checked_at = CASE WHEN entry = $1 THEN checked_at ELSE NULL END,
 			video_review = CASE WHEN entry = $1 THEN video_review ELSE '' END,
-			signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9
-			WHERE competition_id = $4 AND id = $5`, string(data), r.Entry.Gymnast, now, competitionID, r.EntryID, signedAt, r.SignedBy, r.SignNote, r.SignedCoach); err != nil {
+			signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9,
+			signoff_again = CASE WHEN $6 IS NOT NULL THEN '' WHEN $10 <> '' THEN $10 ELSE signoff_again END
+			WHERE competition_id = $4 AND id = $5`, string(data), r.Entry.Gymnast, now, competitionID, r.EntryID, signedAt, r.SignedBy, signNote, r.SignedCoach, again); err != nil {
 			return err
 		}
 		if newPartner {
@@ -524,8 +534,9 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 		}
 		if memberID != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET entry = $1, updated_at = $2,
-				signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9
-				WHERE member_id = $3 AND competition_id = $4 AND discipline = $5`, string(data), now, memberID, competitionID, discipline, signedAt, r.SignedBy, r.SignNote, r.SignedCoach); err != nil {
+				signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9,
+				signoff_again = CASE WHEN $6 IS NOT NULL THEN '' WHEN $10 <> '' THEN $10 ELSE signoff_again END
+				WHERE member_id = $3 AND competition_id = $4 AND discipline = $5`, string(data), now, memberID, competitionID, discipline, signedAt, r.SignedBy, signNote, r.SignedCoach, again); err != nil {
 				return err
 			}
 		}
