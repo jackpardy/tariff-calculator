@@ -525,6 +525,26 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 	return r, err
 }
 
+// PartnerDealtWith clears the flag on a pair's entry whose partner the club
+// removed or took out (PartnerGone), on the competition's copy and the
+// member's own, for when the organiser has sorted the pair out some other
+// way. ErrNotFound for an entry that isn't flagged.
+func (s *Store) PartnerDealtWith(ctx context.Context, competitionID, entryID string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var memberID, discipline string
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline FROM entries
+			WHERE competition_id = $1 AND id = $2 AND partner_gone <> ''`, competitionID, entryID).Scan(&memberID, &discipline); err != nil {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE entries SET partner_gone = '' WHERE id = $1`, entryID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE member_entries SET partner_gone = '' WHERE member_id = $1 AND competition_id = $2 AND discipline = $3`,
+			memberID, competitionID, discipline)
+		return err
+	})
+}
+
 // samePartner says whether two entries name the same partner.
 func samePartner(a, b *competitions.Partner) bool {
 	if a == nil || b == nil {

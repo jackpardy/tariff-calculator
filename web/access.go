@@ -262,6 +262,8 @@ func (p *competitionPages) describe(r *http.Request, c store.Competition, patter
 		return what + " " + kind + ": " + req.Entry.Gymnasts() + " · " + req.Entry.Event()
 	case "/limits":
 		return "Changed the limits"
+	case "/entries/{id}/partner-dealt-with":
+		return "Marked a pair's new-partner flag as dealt with" + entry()
 	case "/entries/{id}/let-in":
 		if f("on") == "0" {
 			return "Put an entry back on the waiting list" + entry()
