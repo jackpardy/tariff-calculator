@@ -713,6 +713,8 @@ func lateStatusText(c store.Competition, r store.LateRequest, signed bool) strin
 		return s
 	case store.LateRejected:
 		return what + ": turned down. " + r.Reason
+	case store.LateWithdrawn:
+		return what + ". Withdrawn: " + r.Reason + " on " + r.DecidedAt.In(local).Format("2 Jan") + " (by " + r.DecidedBy + "); no fee."
 	}
 	if !r.Sent() {
 		return what + ", saved " + r.At.In(local).Format("2 Jan, 15:04") + ": not sent yet. " + clubSendsLate
@@ -741,6 +743,8 @@ func lateState(c store.Competition, r store.LateRequest, signed bool) (string, v
 		return "Accepted", views.Done
 	case r.Status == store.LateRejected:
 		return "Turned down", views.Stopped
+	case r.Status == store.LateWithdrawn:
+		return "Withdrawn by the club", views.Stopped
 	case !r.Sent():
 		return "Not sent yet", views.NotYet
 	case !c.Signoff:
@@ -832,6 +836,9 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		v := views.LateRequestView{ID: req.ID, Who: req.Who, Kind: competitions.LateKindName(req.Kind), Gymnast: req.Entry.Gymnasts(),
 			From: e.Entry.Event(), To: req.Entry.Event(), Note: req.Note, At: req.At.In(local).Format("2 Jan, 15:04"),
 			Waiting: req.Open(), Status: lateStatusText(c, req, signed), Link: base + "/entries/" + req.EntryID}
+			if _, in := byID[req.EntryID]; !in {
+				v.Link = "" // a late entry the club withdrew: its copy went
+			}
 		if req.Kind == competitions.LateNew {
 			v.From = ""
 		}
@@ -1032,6 +1039,9 @@ func (p *competitionPages) acceptLate(w http.ResponseWriter, r *http.Request) {
 		came(ctx)
 	}
 	switch {
+	case errors.Is(err, store.ErrLateGone):
+		refuse(w, r, back, "That entry is out of the competition, or its member has been removed by their club, so it can't be accepted: turn it down if it's still open; nothing was changed.")
+		return
 	case errors.Is(err, store.ErrNotFound):
 		refuse(w, r, back, "That request has been decided already, or its entry was withdrawn; nothing was changed.")
 		return

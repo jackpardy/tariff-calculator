@@ -24,7 +24,14 @@ const (
 	LateClub     = "club" // a member's, for their comp sec to send (2026-11-11)
 	LateAccepted = "accepted"
 	LateRejected = "rejected"
+	// LateWithdrawn is one the club closed by removing its member, or taking
+	// them out of the competition (2026-11-16): no fee, nothing to decide.
+	LateWithdrawn = "withdrawn"
 )
+
+// ErrLateGone is a late request that can't be accepted as its entry is out
+// of the competition or its member is gone.
+var ErrLateGone = errors.New("that entry is out of the competition, or its member has gone")
 
 // ErrNotAllowed is a late request of a kind the organiser doesn't allow.
 var ErrNotAllowed = errors.New("that change isn't allowed after the deadline")
@@ -451,11 +458,21 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 			return err
 		}
 		now := s.stamp()
-		var memberID, discipline string
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID).
-			Scan(&memberID, &discipline); err != nil {
+		var memberID, discipline, removal, clubRemoved, before string
+		var individual bool
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline, removal, club_removed_at, individual, entry FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID).
+			Scan(&memberID, &discipline, &removal, &clubRemoved, &individual, &before); err != nil {
 			return notFound(err)
 		}
+		if removal == Removed || clubRemoved != "" || (!individual && memberID == "") {
+			return ErrLateGone
+		}
+		var was competitions.Entry
+		if err := json.Unmarshal([]byte(before), &was); err != nil {
+			return err
+		}
+		// A different partner: the old one's link, confirmation and flag no longer apply.
+		newPartner := r.Kind != competitions.LateNew && !samePartner(was.Partner, r.Entry.Partner)
 		if r.Kind == competitions.LateNew {
 			if err := affected(tx.ExecContext(ctx, `UPDATE entries SET removal = '', entered_at = $1 WHERE id = $2 AND removal = 'asked'`, now, r.EntryID)); err != nil {
 				return err
@@ -474,6 +491,23 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 			WHERE competition_id = $4 AND id = $5`, string(data), r.Entry.Gymnast, now, competitionID, r.EntryID, signedAt, r.SignedBy, r.SignNote, r.SignedCoach); err != nil {
 			return err
 		}
+		if newPartner {
+			if _, err := tx.ExecContext(ctx, `UPDATE entries SET partner_gone = '', partner_member = NULL, partner_entry = NULL, partner_confirmed = FALSE
+				WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID); err != nil {
+				return err
+			}
+			if memberID != "" {
+				token := ""
+				if r.Entry.Discipline == competitions.Synchro && r.Entry.Partner != nil {
+					token = newToken()
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET partner_gone = '', partner_member = NULL, partner_entry = NULL, partner_confirmed = FALSE,
+					partner_token = $4, partner_hash = $5 WHERE member_id = $1 AND competition_id = $2 AND discipline = $3`,
+					memberID, competitionID, discipline, token, nullHash(token)); err != nil {
+					return err
+				}
+			}
+		}
 		if memberID != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET entry = $1, updated_at = $2,
 				signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9
@@ -489,4 +523,12 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 		return s.closeThread(ctx, tx, id, reason, who, now)
 	})
 	return r, err
+}
+
+// samePartner says whether two entries name the same partner.
+func samePartner(a, b *competitions.Partner) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

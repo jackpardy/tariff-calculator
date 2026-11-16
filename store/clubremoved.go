@@ -62,6 +62,9 @@ func readPartnerGone(data string) (*PartnerGone, error) {
 // them, not their own) keeps its entry, flagged (PartnerGone) on the
 // competition's copy and the entrant's own, and its history says so.
 func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdrawn, takenOut bool, cond, partnerCond string, args ...any) error {
+	if err := withdrawLate(ctx, tx, now, who, club, withdrawn, takenOut, cond, args...); err != nil {
+		return err
+	}
 	where := `NOT individual AND removal = '' AND club_removed_at = '' AND ` + cond
 	if !withdrawn {
 		where += ` AND ` + sentMatch
@@ -163,6 +166,84 @@ func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdra
 		}
 	}
 	return nil
+}
+
+// withdrawLate closes the late requests still open on the entries meeting
+// cond (on entries, with its arguments from $3), as keepEntries removes
+// them, at now by who: one the organiser has is withdrawn by the club
+// (LateWithdrawn), with its thread closed and no fee; one still waiting for
+// the club to send goes, the organiser never having seen it. A late entry's
+// copy (asked, so never in) goes, and so isn't left half in, or marked
+// removed by the club; deleted is a club deleted, which closes its
+// requests as removing each member does.
+func withdrawLate(ctx context.Context, tx *sql.Tx, now, who, club string, deleted, takenOut bool, cond string, args ...any) error {
+	all := append([]any{now, who}, args...)
+	rows, err := tx.QueryContext(ctx, `SELECT lr.id, lr.competition_id, lr.entry_id, lr.status, lr.thread, lr.kind, lr.entry,
+			e.gymnast FROM late_requests lr JOIN entries e ON e.id = lr.entry_id AND e.competition_id = lr.competition_id
+		WHERE lr.status IN ('', 'club') AND lr.entry_id IN (SELECT id FROM entries WHERE NOT individual AND `+cond+`)`, all...)
+	if err != nil {
+		return err
+	}
+	type open struct {
+		id, competition, entry, status, thread, kind, data, gymnast string
+	}
+	var list []open
+	for rows.Next() {
+		var o open
+		if err := rows.Scan(&o.id, &o.competition, &o.entry, &o.status, &o.thread, &o.kind, &o.data, &o.gymnast); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, o)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, o := range list {
+		var e competitions.Entry
+		if err := json.Unmarshal([]byte(o.data), &e); err != nil {
+			return err
+		}
+		reason := club + " removed " + o.gymnast
+		switch {
+		case deleted:
+			reason = club + " was deleted, with " + o.gymnast
+		case takenOut:
+			reason = club + " took " + o.gymnast + " out of this competition"
+		}
+		what := competitions.LateKindName(o.kind) + ": " + e.Gymnasts() + " · " + e.Event()
+		if o.status == LateClub {
+			// The organiser never saw it: nothing to show them.
+			if _, err := tx.ExecContext(ctx, `DELETE FROM late_requests WHERE id = $1`, o.id); err != nil {
+				return err
+			}
+			if o.thread != "" {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM concerns WHERE id = $1`, o.thread); err != nil {
+					return err
+				}
+			}
+			what += ": dropped before it was sent, as " + reason
+		} else {
+			if _, err := tx.ExecContext(ctx, `UPDATE late_requests SET status = $1, reason = $2, decided_at = $3, decided_by = $4, fee = 0 WHERE id = $5`,
+				LateWithdrawn, reason, now, clubBy(who, club), o.id); err != nil {
+				return err
+			}
+			if o.thread != "" {
+				if _, err := tx.ExecContext(ctx, `UPDATE concerns SET resolved_at = $1, resolved_by = $2, resolution = $3
+					WHERE id = $4 AND resolved_at = ''`, now, clubBy(who, club), "Withdrawn: "+reason, o.thread); err != nil {
+					return err
+				}
+			}
+			what += ": withdrawn by the club, as " + reason
+		}
+		if err := recordTx(ctx, tx, o.competition, clubBy(who, club), what, now); err != nil {
+			return err
+		}
+	}
+	// A late entry asked for, never in: its copy goes with them, turned down or not.
+	_, err = tx.ExecContext(ctx, `DELETE FROM entries WHERE NOT individual AND removal = 'asked' AND `+cond, all...)
+	return err
 }
 
 // keepOffers takes back the offers to judge or help of a club's members,
