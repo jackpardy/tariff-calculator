@@ -96,7 +96,7 @@ templ RequirementsPage(groups []requirements.BuiltinGroup) {
 						<p class="tool-list-empty" x-show="levels.length === 0">None yet. Start a new one, or duplicate a built-in one below.</p>
 						<ul class="set-list">
 							<template x-for="l in levels" x-bind:key="l.id">
-								<li class="set-item">
+								<li class="set-item" x-bind:data-item-id="l.id">
 									<div class="set-what">
 										<p class="set-name"><span x-text="l.level.name"></span><span class="ml-1" x-show="l.kept" title="Kept on your page: on any phone, and safe if this browser forgets it">@StateChip(Done, "On your page")</span></p>
 										<p class="set-description" x-show="l.level.description" x-text="l.level.description"></p>
@@ -251,7 +251,7 @@ templ RequirementsPage(groups []requirements.BuiltinGroup) {
 						<p class="tool-list-empty" x-show="requirementSets().length === 0">None yet. Start new ones, duplicate built-in ones, or import some.</p>
 						<ul class="set-list">
 							<template x-for="s in requirementSets()" x-bind:key="s.id">
-								<li class="set-item">
+								<li class="set-item" x-bind:data-item-id="s.id">
 									<div class="set-what">
 										<p class="set-name"><span x-text="s.set.name"></span><span class="ml-1" x-show="s.kept" title="Kept on your page: on any phone, and safe if this browser forgets it">@StateChip(Done, "On your page")</span></p>
 										<p class="set-meta" x-show="s.set.source" x-text="s.set.source"></p>

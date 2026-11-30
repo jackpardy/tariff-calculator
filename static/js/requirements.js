@@ -245,10 +245,11 @@ function requirementsPage() {
                 this.sets.push({ id: this.editing.id, set, described });
             }
             SetStore.save(this.sets);
-            this.editing.title = `Edit ${set.name}`;
-            this.markClean();
+            const id = this.editing.id;
+            this.closeEditor(true);
             this.flash(`Saved ${set.name}.`);
-            await this.keepAgain('set', this.sets.find((s) => s.id === this.editing.id));
+            this.showSaved(id);
+            await this.keepAgain('set', this.sets.find((s) => s.id === id));
         },
         async saveLevel() {
             const form = document.getElementById('level-editor');
@@ -287,11 +288,22 @@ function requirementsPage() {
                 this.levels.push({ id: this.editing.id, level });
             }
             LevelStore.save(this.levels);
-            this.editing.title = `Edit ${level.name}`;
-            // The editor shows the copies it now uses.
-            if (copied) { this.openLevel(level, this.editing.title, this.editing.id); } else { this.markClean(); }
+            const id = this.editing.id;
+            this.closeEditor(true);
             this.flash(`Saved ${level.name}.`);
-            await this.keepAgain('level', this.levels.find((l) => l.id === this.editing.id));
+            this.showSaved(id);
+            await this.keepAgain('level', this.levels.find((l) => l.id === id));
+        },
+        // showSaved scrolls to a row just saved and picks it out for a moment.
+        showSaved(id) {
+            this.$nextTick(() => {
+                const row = document.querySelector(`[data-item-id="${id}"]`);
+                if (!row) { return; }
+                row.scrollIntoView({ block: 'center' });
+                row.classList.remove('comp-picked');
+                void row.offsetWidth;
+                row.classList.add('comp-picked');
+            });
         },
         // closeEditor closes the editor; with changes not saved, it asks first
         // (confirmClose shows the question in the editor's head), unless
