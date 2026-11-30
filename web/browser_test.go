@@ -403,6 +403,38 @@ func TestWriteRequirementsInALevelInABrowser(t *testing.T) {
 	}
 }
 
+// Save on a new level closes the editor and lists the level, picked out.
+func TestSaveClosesTheLevelEditorInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, routes())
+	defer srv.Close()
+
+	var open, stayed bool
+	var rows int
+	var picked bool
+	step(t, ctx, "saving a new level",
+		chromedp.Navigate(srv.URL+"/requirements"),
+		chromedp.WaitReady(`[x-data]`, chromedp.ByQuery),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).newLevel()`, nil),
+		chromedp.WaitVisible(`#level-editor input[name=structure][value=voluntary]`, chromedp.ByQuery),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(`document.getElementById('level-name').value = 'Club open'`, nil),
+		// First try with problems: the editor stays. Then Save anyway closes it.
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).saveEditing()`, nil),
+		chromedp.Sleep(1*time.Second),
+		chromedp.Evaluate(`!!Alpine.$data(document.querySelector('[x-data]')).editing`, &stayed),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).saveEditing()`, nil),
+		chromedp.Poll(`(Alpine.$data(document.querySelector('[x-data]')).answerSaveAnyway(true), !Alpine.$data(document.querySelector('[x-data]')).editing)`, nil, chromedp.WithPollingInterval(50*time.Millisecond)),
+		chromedp.Evaluate(`!!document.getElementById('level-editor')`, &open),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).levels.length`, &rows),
+		chromedp.Evaluate(`!!document.querySelector('[data-item-id].comp-picked')`, &picked),
+	)
+	if !stayed || open || rows != 1 || !picked {
+		t.Errorf("stayed open on problems %v, editor still open %v, levels saved %d, row picked out %v", stayed, open, rows, picked)
+	}
+}
+
 // A set routine is built on the requirements page, skill by skill, with the
 // builder's search and skill card, and saved with the rest.
 func TestBuildASetRoutineOnTheRequirementsPageInABrowser(t *testing.T) {

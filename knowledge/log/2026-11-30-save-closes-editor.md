@@ -1,0 +1,1 @@
+* **Update**: Saving on the [Requirements page](features/competition-entries.md) closes the editor, scrolls to the saved level or requirements and picks it out for a moment; before, a new level stayed open and turned into an "Edit" form.
