@@ -1,0 +1,1 @@
+* **Update**: The new-competition form's [Your own levels](features/competition-entries.md#a-new-level-from-the-new-competition-form) group is always shown, with a **+ New level** button: the form is kept, you make the level on the Requirements page and come back with everything restored and the new level ticked; a refused form also keeps its own levels ticked.

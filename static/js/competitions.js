@@ -181,7 +181,9 @@
         const own = document.getElementById('own-levels');
         if (!own || typeof LevelStore === 'undefined') { return; }
         const sets = SetStore.load();
-        for (const { level } of LevelStore.load()) {
+        const ticked = JSON.parse(own.dataset.ticked || 'null') || []; // levels ticked when the form was refused
+        const end = own.querySelector('[data-own-end]');
+        for (const { id, level } of LevelStore.load()) {
             const named = {};
             for (const n of [1, 2]) {
                 for (const ref of ((n === 2 && level.second) || level.first)?.options || []) {
@@ -191,11 +193,41 @@
             }
             const label = document.createElement('label');
             label.className = 'checkbox comp-level';
-            const input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify({ level, sets: named }) });
+            const input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify({ level, sets: named }), checked: ticked.includes(level.name) });
+            input.dataset.levelId = id;
             label.append(input, ' ' + level.name);
-            own.append(label);
+            end.before(label);
         }
-        own.hidden = own.querySelectorAll('input').length === 0;
+        const none = own.querySelectorAll('input[name="custom"]').length === 0;
+        own.querySelector('[data-own-none]').hidden = !none;
+        newLevelFromForm(own);
+        own.open = own.querySelector('input[name="custom"]:checked') !== null;
+    }
+
+    // newLevelFromForm wires "+ New level": the form is kept as a draft and the
+    // Requirements page opens a new level; on return the draft is put back
+    // with the new level ticked and shown.
+    function newLevelFromForm(own) {
+        const form = document.getElementById('new-competition');
+        own.querySelector('[data-own-new]').addEventListener('click', () => {
+            FormDraft.save(form);
+            location.href = '/requirements?new=level';
+        });
+        const draft = FormDraft.take();
+        if (!draft) { return; }
+        FormDraft.restore(form, draft);
+        for (const input of own.querySelectorAll('input[name="custom"]')) {
+            if (draft.ticked?.includes(input.dataset.levelId) || input.dataset.levelId === draft.added) { input.checked = true; }
+        }
+        const added = draft.added && own.querySelector(`input[data-level-id="${draft.added}"]`);
+        own.open = own.querySelector('input[name="custom"]:checked') !== null;
+        if (!added) { return; }
+        const note = document.createElement('div');
+        note.className = 'notification is-success is-light';
+        note.setAttribute('role', 'status');
+        note.textContent = `Added ${added.closest('label').textContent.trim()}.`;
+        form.before(note);
+        added.closest('label').scrollIntoView({ block: 'center' });
     }
 
     // entryForms show the chosen level's exercises, and for each voluntary a

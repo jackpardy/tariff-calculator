@@ -12,7 +12,7 @@ function requirementsPage() {
         asking: '', // the row asked about deleting: 'set:<id>' or 'level:<id>'
         savingAnyway: null, // a save with problems asked about: {where ('editor' or 'writer'), text, resolve}
         requirementNames: {}, // built-in requirements' names by reference
-        editing: null, // {id, title, kind}: the set or level ('set' or 'level') open in the editor (id null until first saved)
+        editing: null, // {id, title, kind, forForm}: the set or level ('set' or 'level') open in the editor (id null until first saved)
         levelWriting: null, // requirements written for one of the open level's exercises: {key, id, title}
         levelKeepToo: false, // and kept in Your requirements too
         importing: false,
@@ -24,6 +24,7 @@ function requirementsPage() {
         setRoutineName: '',
         importText: '',
         toast: '',
+        forForm: null, // the form a new level is being made for ({url} to go back to), from /requirements?new=level
         coachLinks: [], // club coach pages saved in this browser, to save requirements to as a club level (ADR 0011)
         personLinks: [], // personal pages saved in this browser, to keep requirements on (ADR 0013)
 
@@ -46,6 +47,16 @@ function requirementsPage() {
                 this.builtinLevels = data.levels || {};
                 this.requirementNames = data.names || {};
             } catch (e) { /* no built-in levels */ }
+            // ?new=level opens a new level at once; one sent from a form being
+            // filled in (FormDraft) goes back to it once saved.
+            if (new URLSearchParams(location.search).get('new') === 'level') {
+                const draft = FormDraft.pending();
+                if (draft) { this.forForm = { url: draft.url }; }
+                this.$nextTick(() => {
+                    this.newLevel();
+                    if (this.forForm) { this.editing.forForm = true; }
+                });
+            }
             document.body.addEventListener('htmx:responseError', (event) => {
                 if (event.detail.target.closest('#editor-area')) {
                     this.flash(`Couldn't open that: ${event.detail.xhr.responseText.trim()}`);
@@ -289,10 +300,19 @@ function requirementsPage() {
             }
             LevelStore.save(this.levels);
             const id = this.editing.id;
+            const madeForForm = this.forForm && this.editing.forForm;
             this.closeEditor(true);
             this.flash(`Saved ${level.name}.`);
             this.showSaved(id);
             await this.keepAgain('level', this.levels.find((l) => l.id === id));
+            if (madeForForm) { this.backToForm(id); }
+        },
+        // backToForm goes back to the form a level was made for, with the
+        // level (id) to tick there, or none: the form is put back as it was.
+        backToForm(id = null) {
+            const url = this.forForm.url;
+            if (id) { FormDraft.added(id); }
+            location.href = url;
         },
         // showSaved scrolls to a row just saved and picks it out for a moment.
         showSaved(id) {

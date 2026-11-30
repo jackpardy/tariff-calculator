@@ -4,7 +4,7 @@
 // 'trampolineRequirementSets', where set is the set's JSON and described its
 // rules in plain English, for listing. Levels (LevelStore), their exercises
 // and tabs (Exercises), and the levels a coach is working on (LevelEntries)
-// follow.
+// follow, then FormDraft, which keeps a half-filled form while a level is made.
 const SetStore = (() => {
     const key = 'trampolineRequirementSets';
 
@@ -447,4 +447,90 @@ function firstTry(form) {
             }
         });
     });
+})();
+
+// FormDraft keeps a half-filled form in this tab (sessionStorage) while the
+// organiser goes off to make something it needs, such as a level, and puts
+// it back on return. A draft is {url, at, fields, ticked, added}: the page to
+// come back to, when it was kept, every field, the own levels ticked (their
+// ids) and, once made, the id of the level just added. Nothing goes in a URL.
+const FormDraft = (() => {
+    const key = 'trampolineFormDraft';
+    const maxAge = 24 * 60 * 60 * 1000;
+    const skipped = new Set(['hidden', 'submit', 'button', 'reset', 'file', 'password', 'image']);
+    const kept = (el) => el.name && el.name !== 'custom' && !skipped.has(el.type);
+
+    // fieldsOf lists the form's fields to keep: each a name, its value and,
+    // for ticks, whether on; nth tells apart fields of one name.
+    function fieldsOf(form) {
+        const seen = {};
+        const fields = [];
+        for (const el of form.elements) {
+            if (!kept(el)) { continue; }
+            const nth = seen[el.name] = (seen[el.name] ?? -1) + 1;
+            const tick = el.type === 'checkbox' || el.type === 'radio';
+            fields.push({ name: el.name, nth, value: el.value, on: tick ? el.checked : undefined });
+        }
+        return fields;
+    }
+
+    function read() {
+        try {
+            const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
+            return draft && draft.url && Array.isArray(draft.fields) ? draft : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function write(draft) {
+        try { sessionStorage.setItem(key, JSON.stringify(draft)); } catch (e) { console.error('Could not keep the form:', e); }
+    }
+
+    function clear() {
+        try { sessionStorage.removeItem(key); } catch (e) { /* nothing kept */ }
+    }
+
+    return {
+        // save keeps the form, with the ids of its own-level boxes ticked, and
+        // the page (default: this one) to return to.
+        save(form, url = location.pathname + location.search) {
+            const ticked = [...form.querySelectorAll('input[name="custom"][data-level-id]:checked')].map((el) => el.dataset.levelId);
+            write({ url, at: Date.now(), fields: fieldsOf(form), ticked });
+        },
+        // pending is the draft kept, if it's recent enough.
+        pending() {
+            const draft = read();
+            if (!draft) { return null; }
+            if (Date.now() - draft.at > maxAge) { clear(); return null; }
+            return draft;
+        },
+        // added notes the level made for the form, to tick on return.
+        added(id) {
+            const draft = read();
+            if (draft) { write({ ...draft, added: id }); }
+        },
+        // take gives back the draft kept for this page and clears it; a draft
+        // for another page, or an old one, is cleared and ignored.
+        take(url = location.pathname + location.search) {
+            const draft = this.pending();
+            clear();
+            return draft && draft.url === url ? draft : null;
+        },
+        // restore puts a draft's fields back in the form, telling the page's
+        // own scripts they changed.
+        restore(form, draft) {
+            const byName = {};
+            for (const el of form.elements) {
+                if (kept(el)) { (byName[el.name] ??= []).push(el); }
+            }
+            for (const f of draft.fields) {
+                const el = byName[f.name]?.[f.nth];
+                if (!el) { continue; }
+                if (f.on !== undefined) { el.checked = f.on; } else { el.value = f.value; }
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        },
+    };
 })();

@@ -53,7 +53,14 @@ templ RequirementsPage(groups []requirements.BuiltinGroup) {
 					// The editor, when a set is open.
 					<div class="box" x-show="editing !== null" x-cloak>
 						<div class="box-head editor-head">
-							<h2 class="title is-5 mb-0" x-text="editing?.title"></h2>
+							<div>
+								<h2 class="title is-5 mb-0" x-text="editing?.title"></h2>
+								<p class="is-size-7 mb-0" x-show="forForm && editing?.forForm" x-cloak>
+									Making a level for your competition
+									·
+									<a href="#" x-on:click.prevent="backToForm()">Back without saving</a>
+								</p>
+							</div>
 							// While requirements are written for one of a level's exercises,
 							// the writer's own "Use in this level" is the one Save.
 							<div class="buttons mb-0" x-show="!confirmClose && savingAnyway?.where !== 'editor'">
