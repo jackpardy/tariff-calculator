@@ -370,9 +370,9 @@ templ levelsChangeForm(base string, f LevelsForm) {
 				<details class="comp-level-group" open>
 					<summary>Your own levels in this competition</summary>
 					for _, l := range f.Own {
-						<div class="comp-level" data-held-level={ l.Name } data-held-id={ l.ID } data-held-copy={ l.Copy }>
-							<label class="checkbox"><input type="checkbox" name="keep" value={ l.Name } checked/> { l.Name }</label>
-							<span data-latest-copy></span>
+						<div data-held-level={ l.Name } data-held-id={ l.ID } data-held-copy={ l.Copy }>
+							<label class="checkbox comp-level"><input type="checkbox" name="keep" value={ l.Name } checked/> { l.Name }</label>
+							<div class="comp-latest-copy" data-latest-copy></div>
 						</div>
 					}
 					<p class="help">The competition keeps its own copy of each. If you've changed one in this browser since, you can use your latest copy: entries at that level are then checked against it.</p>

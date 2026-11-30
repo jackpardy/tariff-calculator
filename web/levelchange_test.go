@@ -65,6 +65,10 @@ func TestChangeTrampolineLevels(t *testing.T) {
 		t.Error("the summary follows")
 	}
 
+	// The form sent as it is: nothing to change.
+	if got := noticeOf(t, redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:fig-ag3", "builtin-level:bucs-l1"}})); got != "Nothing changed." {
+		t.Errorf("the same levels again: %q", got)
+	}
 	// Nothing left: refused, nothing changed.
 	rec := do(t, h, http.MethodPost, admin+"/levels", url.Values{})
 	if got := noticeOf(t, rec.Header().Get("Location")); !strings.HasPrefix(got, "Trampoline levels weren't changed: ") || !strings.Contains(got, "at least one level") {
@@ -139,10 +143,10 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 	srv := browserServer(t, s.h)
 	defer srv.Close()
 
-	level := func(id, name string) string {
-		return `{"id":"` + id + `","level":{"format":1,"name":"` + name + `","first":{"options":["set-x"]}}}`
+	level := func(id, name, option string) string {
+		return `{"id":"` + id + `","level":{"format":1,"name":"` + name + `","first":{"options":["` + option + `"]}}}`
 	}
-	saved := `[` + level("level-a", "Club starter") + `,` + level("level-b", "Club open") + `,` + level("level-c", "Club extra") + `]`
+	saved := `[` + level("level-a", "Club starter", "set-x") + `,` + level("level-b", "Club open", "set-x") + `,` + level("level-c", "Club extra", "builtin:bucs-l3-option-1") + `]`
 	sets := `[{"id":"set-x","set":{"format":1,"name":"Novice voluntary","rules":[` + threeBacks + `]}}]`
 	var got struct {
 		Beside, Added string
@@ -169,6 +173,7 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 	var posted string
 	step(t, ctx, "use the latest copy",
 		chromedp.Evaluate(`document.querySelector('[data-held-level="Club novice"] [data-latest-copy] input').click();
+			document.querySelector('#own-levels-change input').click();
 			new URLSearchParams(new FormData(document.querySelector('form[action$="/levels"]'))).toString()`, &posted),
 	)
 	values, err := url.ParseQuery(posted)
@@ -178,6 +183,20 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 	notice := noticeOf(t, redirected(t, s.h, admin+"/levels", values))
 	if page := do(t, s.h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(page, `data-held-level="Club starter"`) || strings.Contains(page, `data-held-level="Club novice"`) {
 		t.Errorf("the latest copy replaced the competition's (%s)", notice)
+	}
+	// Opened again, the copies held are the browser's: nothing to offer for
+	// Club starter (its own requirements) or Club extra (built-in ones only).
+	step(t, ctx, "open again",
+		chromedp.Reload(),
+		chromedp.WaitReady(`#own-levels-change`),
+		chromedp.Evaluate(`({
+			Beside: [...document.querySelectorAll('[data-held-level]')].map((h) => h.dataset.heldLevel + ': ' + h.querySelector('[data-latest-copy]').textContent.trim()).join('; '),
+			Added: [...document.querySelectorAll('#own-levels-change label')].map((l) => l.textContent.trim()).join(', '),
+			Open: !document.getElementById('own-levels-change').hidden,
+		})`, &got),
+	)
+	if got.Beside != "Club starter: ; Club open: Use my latest copy; Club extra: " || got.Added != "" || got.Open {
+		t.Errorf("after using the latest copy: %+v", got)
 	}
 }
 

@@ -92,6 +92,12 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 		backToSettings(w, r, "Trampoline levels weren't changed: "+strings.Join(sentences(err), " "))
 		return
 	}
+	if was, _ := json.Marshal(c.Levels); len(ch.Renamed) == 0 && len(ch.Gone) == 0 {
+		if now, _ := json.Marshal(changed.Levels); string(now) == string(was) {
+			backToSettings(w, r, "Nothing changed.")
+			return
+		}
+	}
 	entries, err := p.entriesOf(r.Context(), c.ID)
 	if err != nil {
 		failed(w, r, err)

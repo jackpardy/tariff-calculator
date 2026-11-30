@@ -181,15 +181,24 @@
         ownLevels(document.getElementById('own-levels'));
     }
 
-    // canonical is a value as JSON with its keys sorted and empty values left
-    // out, so a level saved here and the server's copy of it compare alike.
+    // canonical is a value as JSON with its keys sorted and empty values ("",
+    // null, false, {} and []) left out, as the server leaves them out, so a
+    // level saved here and the server's copy of it compare alike: a level
+    // naming only built-in requirements has no sets on the server, {} here.
     function canonical(value) {
         if (Array.isArray(value)) { return `[${value.map(canonical).join(',')}]`; }
         if (value && typeof value === 'object') {
-            const keys = Object.keys(value).filter((k) => value[k] !== '' && value[k] != null).sort();
+            const keys = Object.keys(value).filter((k) => !emptyValue(value[k])).sort();
             return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
         }
         return JSON.stringify(value);
+    }
+
+    // emptyValue says whether a value counts as left out (canonical).
+    function emptyValue(value) {
+        if (value === '' || value == null || value === false) { return true; }
+        if (Array.isArray(value)) { return value.length === 0; }
+        return typeof value === 'object' && Object.keys(value).every((k) => emptyValue(value[k]));
     }
 
     // ownLevels offers this browser's own levels in a group (own), each

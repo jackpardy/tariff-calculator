@@ -636,6 +636,9 @@ details > summary.button::before, .routine-menu > summary::before { content: non
 .comp-level-name { flex: 1; min-width: 0; }
 .comp-level-gap { width: 2.25em; flex: none; }
 .comp-level { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0 0.15rem 1rem; }
+/* "Use my latest copy" for an own level the competition holds: its own line,
+   under the level (views/settings.templ, levelsChangeForm). */
+.comp-latest-copy .comp-level { padding-left: 2.4rem; }
 .comp-counts { margin: 1rem 0; }
 .comp-manage[open] summary { margin-bottom: 0.75rem; }
 /* A page's settings, or a form for what it lists, opening in place from a
