@@ -57,6 +57,11 @@ function requirementsPage() {
                     if (this.forForm) { this.editing.forForm = true; }
                 });
             }
+            // A field is posted when it loses focus, so Close clicked straight
+            // after typing sees the editor as it was: note the typing itself.
+            document.addEventListener('input', (event) => {
+                if (this.editing && event.target.closest?.('#editor-area')) { this.editing.typed = true; }
+            });
             document.body.addEventListener('htmx:responseError', (event) => {
                 if (event.detail.target.closest('#editor-area')) {
                     this.flash(`Couldn't open that: ${event.detail.xhr.responseText.trim()}`);
@@ -73,6 +78,8 @@ function requirementsPage() {
                 values: { set: JSON.stringify(set) },
             }).then(() => { this.markClean(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
         },
+        // editorChanged says whether the open editor has changes not saved.
+        editorChanged() { return this.editorJSON() !== this.editing?.clean || Boolean(this.editing?.typed); },
         // editorJSON is what the open editor would save now.
         editorJSON() {
             const form = document.querySelector('#editor-area form');
@@ -311,7 +318,7 @@ function requirementsPage() {
         // not saved it asks first (confirmClose), then goes back as if the form
         // had been left alone, unless they're to be discarded (discard).
         leaveForForm(discard = false) {
-            if (!discard && (this.editorJSON() !== this.editing?.clean || this.levelWriting)) {
+            if (!discard && (this.editorChanged() || this.levelWriting)) {
                 this.confirmClose = true;
                 return;
             }
@@ -339,7 +346,7 @@ function requirementsPage() {
         // (confirmClose shows the question in the editor's head), unless
         // they're to be discarded (discard).
         closeEditor(discard = false) {
-            if (!discard && this.editing && (this.editorJSON() !== this.editing.clean || this.levelWriting)) {
+            if (!discard && this.editing && (this.editorChanged() || this.levelWriting)) {
                 this.confirmClose = true;
                 return;
             }

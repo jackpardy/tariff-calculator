@@ -752,9 +752,10 @@ func TestLeaveTheLevelEditorForTheFormInABrowser(t *testing.T) {
 		chromedp.Click(`#own-levels [data-own-new]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#level-name`, chromedp.ByID),
 		chromedp.Sleep(500*time.Millisecond),
-		chromedp.Evaluate(`(function () { const el = document.getElementById('level-name'); el.value = 'Half made'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`, nil),
-		chromedp.Sleep(800*time.Millisecond),
-		chromedp.Evaluate(`document.querySelector('.editor-head .buttons button:nth-child(2)').click()`, nil),
+		// Typed as a person does, and Close clicked with no blur before it.
+		chromedp.Click(`#level-name`, chromedp.ByID),
+		chromedp.SendKeys(`#level-name`, "Half done", chromedp.ByID),
+		chromedp.Click(`.editor-head .buttons button:nth-child(2)`, chromedp.ByQuery),
 		chromedp.Sleep(300*time.Millisecond),
 		chromedp.Evaluate(app+`.confirmClose`, &asked),
 		chromedp.Evaluate(`location.pathname === '/requirements'`, &stayed),
