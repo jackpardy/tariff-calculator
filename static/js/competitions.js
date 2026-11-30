@@ -178,12 +178,47 @@
             saved.hidden = false;
         }
 
-        const own = document.getElementById('own-levels');
-        if (!own || typeof LevelStore === 'undefined') { return; }
+        ownLevels(document.getElementById('own-levels'), document.getElementById('new-competition'), location.pathname + location.search);
+    }
+
+    // canonical is a value as JSON with its keys sorted and empty values ("",
+    // null, false, {} and []) left out, as the server leaves them out, so a
+    // level saved here and the server's copy of it compare alike: a level
+    // naming only built-in requirements has no sets on the server, {} here.
+    function canonical(value) {
+        if (Array.isArray(value)) { return `[${value.map(canonical).join(',')}]`; }
+        if (value && typeof value === 'object') {
+            const keys = Object.keys(value).filter((k) => !emptyValue(value[k])).sort();
+            return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+        }
+        return JSON.stringify(value);
+    }
+
+    // emptyValue says whether a value counts as left out (canonical).
+    function emptyValue(value) {
+        if (value === '' || value == null || value === false) { return true; }
+        if (Array.isArray(value)) { return value.length === 0; }
+        return typeof value === 'object' && Object.keys(value).every((k) => emptyValue(value[k]));
+    }
+
+    // ownLevels offers this browser's own levels in a group (own) of a form,
+    // each posted as custom: {level, sets, id}, the level, copies of the
+    // requirements it names, and its id here, with "+ New level"
+    // (newLevelFromForm) coming back to url. On the settings page, a level
+    // the competition already holds (data-held-level) isn't offered again: a
+    // copy here that differs is offered beside it instead, to replace the
+    // competition's (from). A held level is this browser's if it came from
+    // here (the same id), else if it has the same name.
+    function ownLevels(own, form, url) {
+        if (!own || !form || typeof LevelStore === 'undefined') { return; }
         const sets = SetStore.load();
         const ticked = JSON.parse(own.dataset.ticked || 'null') || []; // levels ticked when the form was refused
         const end = own.querySelector('[data-own-end]');
-        for (const { id, level } of LevelStore.load()) {
+        const saved = LevelStore.load();
+        const held = [...form.querySelectorAll('[data-held-level]')];
+        const heldFor = ({ id, level }) => held.find((h) => h.dataset.heldId && h.dataset.heldId === id)
+            || held.find((h) => !saved.some((l) => l.id === h.dataset.heldId) && h.dataset.heldLevel === level.name);
+        for (const { id, level } of saved) {
             const named = {};
             for (const n of [1, 2]) {
                 for (const ref of ((n === 2 && level.second) || level.first)?.options || []) {
@@ -191,37 +226,54 @@
                     if (set) { named[ref] = set.set; }
                 }
             }
+            const copy = { level, sets: named, id };
             const label = document.createElement('label');
             label.className = 'checkbox comp-level';
-            const input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify({ level, sets: named }), checked: ticked.includes(level.name) });
+            const input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom' });
             input.dataset.levelId = id;
-            label.append(input, ' ' + level.name);
-            end.before(label);
+            const h = heldFor({ id, level });
+            if (!h) {
+                input.value = JSON.stringify(copy);
+                input.checked = ticked.includes(level.name);
+                label.append(input, ' ' + level.name);
+                end.before(label);
+                continue;
+            }
+            let theirs = {};
+            try { theirs = JSON.parse(h.dataset.heldCopy || '{}'); } catch (e) { /* offered as different */ }
+            if (canonical({ level: theirs.level, sets: theirs.sets }) === canonical({ level, sets: named })) { continue; }
+            copy.from = h.dataset.heldLevel;
+            input.value = JSON.stringify(copy);
+            const renamed = level.name !== copy.from ? ` (now called ${level.name})` : '';
+            label.append(input, ` Use my latest copy${renamed}`);
+            h.querySelector('[data-latest-copy]')?.append(label);
         }
         const none = own.querySelectorAll('input[name="custom"]').length === 0;
         own.querySelector('[data-own-none]').hidden = !none;
-        newLevelFromForm(own);
+        newLevelFromForm(own, form, url);
         // Open with nothing else in it (the help and the button), or with a level ticked.
         own.open = none || own.querySelector('input[name="custom"]:checked') !== null;
     }
 
     // newLevelFromForm wires "+ New level": the form is kept as a draft and the
-    // Requirements page opens a new level; on return the draft is put back
-    // with the new level ticked and shown.
-    function newLevelFromForm(own) {
-        const form = document.getElementById('new-competition');
+    // Requirements page opens a new level; on return (url) the draft is put
+    // back with the new level ticked and shown, in its row opened if the form
+    // folds away (Settings).
+    function newLevelFromForm(own, form, url) {
         own.querySelector('[data-own-new]').addEventListener('click', () => {
-            FormDraft.save(form);
+            FormDraft.save(form, url);
             location.href = '/requirements?new=level';
         });
-        const draft = FormDraft.take();
+        const draft = FormDraft.take(url);
         if (!draft) { return; }
         FormDraft.restore(form, draft);
+        const row = form.closest('details.comp-opens');
+        if (row) { row.open = true; }
         // Every group holding a level ticked is open, as the server draws it.
         for (const group of form.querySelectorAll('details.comp-level-group')) {
             if (group.querySelector('input:checked')) { group.open = true; }
         }
-        for (const input of own.querySelectorAll('input[name="custom"]')) {
+        for (const input of form.querySelectorAll('input[name="custom"][data-level-id]')) {
             if (draft.ticked?.includes(input.dataset.levelId) || input.dataset.levelId === draft.added) { input.checked = true; }
         }
         const added = draft.added && own.querySelector(`input[data-level-id="${draft.added}"]`);
@@ -1263,6 +1315,7 @@
         saveLinks();
         joinedHere();
         newCompetition();
+        ownLevels(document.getElementById('own-levels-change'), document.getElementById('levels-change'), location.pathname);
         hub();
         clubLink();
         partnerLink();

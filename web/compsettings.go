@@ -11,6 +11,7 @@ import (
 
 	"tariffCalculator/competitions"
 	"tariffCalculator/requirements"
+	"tariffCalculator/store"
 	"tariffCalculator/views"
 )
 
@@ -27,7 +28,7 @@ func (p *competitionPages) newForm(w http.ResponseWriter, r *http.Request) {
 
 // create makes a competition from the form: name, date, deadlineDate,
 // deadlineTime, individuals, each built-in level ticked (level), and each of
-// the browser's own levels ticked (custom: {"level": ..., "sets": {id: set}}).
+// the browser's own levels ticked (custom, postedOwnLevels).
 func (p *competitionPages) create(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		badRequest(w, err)
@@ -67,17 +68,13 @@ func (p *competitionPages) create(w http.ResponseWriter, r *http.Request) {
 	}
 	var pairs [][]string
 	c.Synchro, c.Tumbling, c.DMT, pairs, form.Events = postedEvents(r)
-	for _, raw := range r.Form["custom"] {
-		var own struct {
-			Level requirements.Level          `json:"level"`
-			Sets  map[string]requirements.Set `json:"sets"`
-		}
-		if err := json.Unmarshal([]byte(raw), &own); err != nil {
-			problems = append(problems, "One of your own levels couldn't be read.")
-			continue
-		}
-		form.Custom = append(form.Custom, own.Level.Name)
-		c.Levels = append(c.Levels, competitions.Level{Custom: &own.Level, Sets: own.Sets})
+	own, ok := postedOwnLevels(r)
+	if !ok {
+		problems = append(problems, "One of your own levels couldn't be read.")
+	}
+	for _, o := range own {
+		form.Custom = append(form.Custom, o.level.Custom.Name)
+		c.Levels = append(c.Levels, o.level)
 	}
 	// Easiest first: built-ins by rank, the coach's own levels after them, to
 	// move where they belong.
@@ -115,6 +112,36 @@ func (p *competitionPages) create(w http.ResponseWriter, r *http.Request) {
 	p.emailMade(sc)
 	// The dashboard says to save the link; reloading it can't create another.
 	http.Redirect(w, r, adminPath(admin)+"?new=created", http.StatusSeeOther)
+}
+
+// ownLevelPost is one of the browser's own levels as posted: the copy to keep
+// with the competition, and the name of the competition's copy it replaces,
+// if any.
+type ownLevelPost struct {
+	level competitions.Level
+	from  string
+}
+
+// postedOwnLevels reads the browser's own levels ticked (custom: {"level":
+// ..., "sets": {id: set}, "id": its id in the browser, "from": the name of
+// the competition's copy it replaces}), and whether every one could be read.
+func postedOwnLevels(r *http.Request) ([]ownLevelPost, bool) {
+	var out []ownLevelPost
+	ok := true
+	for _, raw := range r.Form["custom"] {
+		var own struct {
+			Level requirements.Level          `json:"level"`
+			Sets  map[string]requirements.Set `json:"sets"`
+			ID    string                      `json:"id"`
+			From  string                      `json:"from"`
+		}
+		if err := json.Unmarshal([]byte(raw), &own); err != nil {
+			ok = false
+			continue
+		}
+		out = append(out, ownLevelPost{competitions.Level{Custom: &own.Level, Sets: own.Sets, Own: own.ID}, own.From})
+	}
+	return out, ok
 }
 
 // The video proof choices the form offers (views.videoFields), as matchers.
@@ -484,7 +511,7 @@ func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 		// A level renamed that judges' offers name: ask once saved whether to
 		// carry them over (levelcarry.go).
 		var err error
-		if carry, err = p.noteRenames(r.Context(), c, changed); err != nil {
+		if carry, err = p.noteRenames(r.Context(), c, changed, nil); err != nil {
 			failed(w, r, err)
 			return
 		}
@@ -494,28 +521,36 @@ func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 			failed(w, r, err)
 			return
 		}
-		offered := changed.EventNames()
-		left := map[string]int{}
-		for _, e := range live(entries) {
-			if ev := e.Entry.Event(); !slices.Contains(offered, ev) {
-				left[ev]++
-			}
-		}
-		if n := 0; len(left) > 0 {
-			var names []string
-			for ev, k := range left {
-				names, n = append(names, ev), n+k
-			}
-			slices.Sort(names)
-			notice += fmt.Sprintf(" %s in a level no longer offered (%s): each shows a problem on Entries until moved or removed.",
-				views.Count(n, "entry is", "entries are"), strings.Join(names, ", "))
-		}
+		notice += notOffered(entries, changed)
 	}
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)
 		return
 	}
 	backToSettings(w, r, notice)
+}
+
+// notOffered says how many live entries are in a level the competition no
+// longer offers, and which ("" for none), after a change to its levels.
+func notOffered(entries []store.Entry, c competitions.Competition) string {
+	offered := c.EventNames()
+	left := map[string]int{}
+	for _, e := range live(entries) {
+		if ev := e.Entry.Event(); !slices.Contains(offered, ev) {
+			left[ev]++
+		}
+	}
+	if len(left) == 0 {
+		return ""
+	}
+	n := 0
+	var names []string
+	for ev, k := range left {
+		names, n = append(names, ev), n+k
+	}
+	slices.Sort(names)
+	return fmt.Sprintf(" %s in a level no longer offered (%s): each shows a problem on Entries until moved or removed.",
+		views.Count(n, "entry is", "entries are"), strings.Join(names, ", "))
 }
 
 // levelOrderForm is each offered discipline's levels in order, to move.

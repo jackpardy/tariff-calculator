@@ -1081,6 +1081,95 @@ func (s *Store) UpdateTimetable(ctx context.Context, id string, change func(*com
 	})
 }
 
+// SetLevels changes a competition's trampoline levels, in order, with the
+// split and limits that follow them (competitions.Competition.WithLevels),
+// and moves the entries at each renamed level ({was, now}) to its new name,
+// in one go: the competition's copies, members' own and late changes still
+// to decide. Nothing else about an entry changes: sign-offs and checks are
+// kept. The other entries stay as they are, checked against the levels as
+// they now are.
+func (s *Store) SetLevels(ctx context.Context, id string, c competitions.Competition, renames [][2]string) error {
+	levels, err := json.Marshal(c.Levels)
+	if err != nil {
+		return err
+	}
+	split, err := json.Marshal(c.Split)
+	if err != nil {
+		return err
+	}
+	limits, err := json.Marshal(c.Limits)
+	if err != nil {
+		return err
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := affected(tx.ExecContext(ctx, `UPDATE competitions SET levels = $1, split = $2, limits = $3 WHERE id = $4`,
+			string(levels), string(split), string(limits), id)); err != nil {
+			return err
+		}
+		for _, t := range []struct{ query, update string }{
+			{`SELECT id, entry FROM entries WHERE competition_id = $1`, `UPDATE entries SET entry = $2 WHERE id = $1 AND competition_id = $3`},
+			{`SELECT member_id, entry FROM member_entries WHERE competition_id = $1 AND discipline = ''`,
+				`UPDATE member_entries SET entry = $2 WHERE member_id = $1 AND competition_id = $3 AND discipline = ''`},
+			{`SELECT id, entry FROM late_requests WHERE competition_id = $1 AND status = ''`, `UPDATE late_requests SET entry = $2 WHERE id = $1 AND competition_id = $3`},
+		} {
+			if err := renameEntries(ctx, tx, id, t.query, t.update, renames); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// renameEntries moves the entries a query finds (key, entry) at a renamed
+// trampoline level to its new name, with update (key, entry, competition).
+func renameEntries(ctx context.Context, tx *sql.Tx, competitionID, query, update string, renames [][2]string) error {
+	if len(renames) == 0 {
+		return nil
+	}
+	rows, err := tx.QueryContext(ctx, query, competitionID)
+	if err != nil {
+		return err
+	}
+	moved := map[string]string{}
+	for rows.Next() {
+		var key, data string
+		if err := rows.Scan(&key, &data); err != nil {
+			rows.Close()
+			return err
+		}
+		var e competitions.Entry
+		if err := json.Unmarshal([]byte(data), &e); err != nil {
+			rows.Close()
+			return err
+		}
+		if e.Discipline != competitions.Trampoline {
+			continue
+		}
+		for _, r := range renames {
+			if e.Level == r[0] {
+				e.Level = r[1]
+				out, err := json.Marshal(e)
+				if err != nil {
+					rows.Close()
+					return err
+				}
+				moved[key] = string(out)
+				break
+			}
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for key, data := range moved {
+		if _, err := tx.ExecContext(ctx, update, key, data, competitionID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SetLevelOrder stores the order of a competition's levels, every discipline's,
 // as the organiser left it.
 func (s *Store) SetLevelOrder(ctx context.Context, id string, c competitions.Competition) error {
