@@ -307,6 +307,16 @@ function requirementsPage() {
             await this.keepAgain('level', this.levels.find((l) => l.id === id));
             if (madeForForm) { this.backToForm(id); }
         },
+        // leaveForForm leaves the level editor opened for a form: with changes
+        // not saved it asks first (confirmClose), then goes back as if the form
+        // had been left alone, unless they're to be discarded (discard).
+        leaveForForm(discard = false) {
+            if (!discard && (this.editorJSON() !== this.editing?.clean || this.levelWriting)) {
+                this.confirmClose = true;
+                return;
+            }
+            this.backToForm();
+        },
         // backToForm goes back to the form a level was made for, with the
         // level (id) to tick there, or none: the form is put back as it was.
         backToForm(id = null) {

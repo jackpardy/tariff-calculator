@@ -201,7 +201,8 @@
         const none = own.querySelectorAll('input[name="custom"]').length === 0;
         own.querySelector('[data-own-none]').hidden = !none;
         newLevelFromForm(own);
-        own.open = own.querySelector('input[name="custom"]:checked') !== null;
+        // Open with nothing else in it (the help and the button), or with a level ticked.
+        own.open = none || own.querySelector('input[name="custom"]:checked') !== null;
     }
 
     // newLevelFromForm wires "+ New level": the form is kept as a draft and the
@@ -216,11 +217,15 @@
         const draft = FormDraft.take();
         if (!draft) { return; }
         FormDraft.restore(form, draft);
+        // Every group holding a level ticked is open, as the server draws it.
+        for (const group of form.querySelectorAll('details.comp-level-group')) {
+            if (group.querySelector('input:checked')) { group.open = true; }
+        }
         for (const input of own.querySelectorAll('input[name="custom"]')) {
             if (draft.ticked?.includes(input.dataset.levelId) || input.dataset.levelId === draft.added) { input.checked = true; }
         }
         const added = draft.added && own.querySelector(`input[data-level-id="${draft.added}"]`);
-        own.open = own.querySelector('input[name="custom"]:checked') !== null;
+        own.open = own.open || own.querySelector('input[name="custom"]:checked') !== null;
         if (!added) { return; }
         const note = document.createElement('div');
         note.className = 'notification is-success is-light';
