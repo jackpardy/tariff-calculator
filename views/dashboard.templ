@@ -431,6 +431,11 @@ templ CompetitionEntry(d EntryDetail) {
 		if d.PartnerGone != "" {
 			<div class="notification is-warning is-light">
 				<p>{ d.PartnerGone }.</p>
+				if d.Access.Settings {
+					<form method="post" action={ templ.SafeURL(d.Base + "/entries/" + d.ID + "/partner-dealt-with") } class="mt-2">
+						<button class="button is-small" type="submit">Mark as dealt with</button>
+					</form>
+				}
 			</div>
 		}
 		if d.ClubRemoved != "" {

@@ -1168,8 +1168,13 @@ func dropTies(ctx context.Context, tx *sql.Tx) error {
 // entry's id without a foreign key. A concern about no entry stays.
 func dropEntryRows(ctx context.Context, tx *sql.Tx, competitionID string) error {
 	for _, table := range []string{"checkins", "late_requests", "concerns"} {
+		// A late request a club withdrew stays for the organiser, with its thread.
+		keep := map[string]string{
+			"late_requests": ` AND status <> 'withdrawn'`,
+			"concerns":      ` AND NOT (late AND id IN (SELECT thread FROM late_requests WHERE competition_id = concerns.competition_id AND status = 'withdrawn'))`,
+		}[table]
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE ($1 = '' OR competition_id = $1) AND entry_id <> ''
-			AND entry_id NOT IN (SELECT id FROM entries WHERE competition_id = `+table+`.competition_id)`, competitionID); err != nil {
+			AND entry_id NOT IN (SELECT id FROM entries WHERE competition_id = `+table+`.competition_id)`+keep, competitionID); err != nil {
 			return err
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"tariffCalculator/competitions"
@@ -24,7 +25,24 @@ const (
 	LateClub     = "club" // a member's, for their comp sec to send (2026-11-11)
 	LateAccepted = "accepted"
 	LateRejected = "rejected"
+	// LateWithdrawn is one the club closed by removing its member, or taking
+	// them out of the competition (2026-11-16): no fee, nothing to decide.
+	LateWithdrawn = "withdrawn"
 )
+
+// SignoffAgainPrefix starts the note of a late request whose coach's sign-off
+// the organiser asked to be given again (AskSignoffAgain); the rest is why.
+const SignoffAgainPrefix = "Sign-off asked for again: "
+
+// ErrLateGone is a late request that can't be accepted as its entry is out
+// of the competition or its member is gone.
+var ErrLateGone = errors.New("that entry is out of the competition, or its member has gone")
+
+// ErrLateSent is a member asking again, held for their comp sec, while a
+// request for the entry has gone to the organiser already: it stays, with
+// any sign-off, until the comp sec (or the member, where the club lets them
+// send) replaces it.
+var ErrLateSent = errors.New("that request has gone to the organiser already")
 
 // ErrNotAllowed is a late request of a kind the organiser doesn't allow.
 var ErrNotAllowed = errors.New("that change isn't allowed after the deadline")
@@ -113,6 +131,14 @@ func (s *Store) addLate(ctx context.Context, tx *sql.Tx, competitionID, entryID,
 	r := LateRequest{ID: newID(), CompetitionID: competitionID, EntryID: entryID, Kind: kind, Entry: e, Who: who, Note: note, At: parseTime(s.stamp())}
 	if held {
 		r.Status = LateClub
+		var sent int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM late_requests WHERE competition_id = $1 AND entry_id = $2 AND status = ''`,
+			competitionID, entryID).Scan(&sent); err != nil {
+			return LateRequest{}, err
+		}
+		if sent > 0 {
+			return LateRequest{}, ErrLateSent
+		}
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT thread FROM late_requests WHERE competition_id = $1 AND entry_id = $2 AND status IN ('', 'club') AND thread <> ''`,
 		competitionID, entryID).Scan(&r.Thread); err != nil && err != sql.ErrNoRows {
@@ -451,33 +477,66 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 			return err
 		}
 		now := s.stamp()
-		var memberID, discipline string
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID).
-			Scan(&memberID, &discipline); err != nil {
+		var memberID, discipline, removal, clubRemoved, before string
+		var individual bool
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline, removal, club_removed_at, individual, entry FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID).
+			Scan(&memberID, &discipline, &removal, &clubRemoved, &individual, &before); err != nil {
 			return notFound(err)
 		}
+		if removal == Removed || clubRemoved != "" || (!individual && memberID == "") {
+			return ErrLateGone
+		}
+		var was competitions.Entry
+		if err := json.Unmarshal([]byte(before), &was); err != nil {
+			return err
+		}
+		// A different partner: the old one's link, confirmation and flag no longer apply.
+		newPartner := r.Kind != competitions.LateNew && !samePartner(was.Partner, r.Entry.Partner)
 		if r.Kind == competitions.LateNew {
 			if err := affected(tx.ExecContext(ctx, `UPDATE entries SET removal = '', entered_at = $1 WHERE id = $2 AND removal = 'asked'`, now, r.EntryID)); err != nil {
 				return err
 			}
 		}
 		var signedAt any // the request's sign-off, carried over; none clears the entry's
+		signNote, again := r.SignNote, ""
 		if r.SignedOff() {
 			signedAt = formatTime(r.SignedAt)
+		} else if strings.HasPrefix(r.SignNote, SignoffAgainPrefix) {
+			// Not a coach's note: why the organiser asked for another sign-off.
+			signNote, again = "", strings.TrimPrefix(r.SignNote, SignoffAgainPrefix)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE entries SET entry = $1, gymnast = $2, sent_at = $3,
 			entered_at = CASE WHEN json_extract(entry, '$.level') = json_extract($1, '$.level') THEN entered_at ELSE $3 END,
 			let_in = CASE WHEN json_extract(entry, '$.level') = json_extract($1, '$.level') THEN let_in ELSE FALSE END,
 			checked_at = CASE WHEN entry = $1 THEN checked_at ELSE NULL END,
 			video_review = CASE WHEN entry = $1 THEN video_review ELSE '' END,
-			signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9
-			WHERE competition_id = $4 AND id = $5`, string(data), r.Entry.Gymnast, now, competitionID, r.EntryID, signedAt, r.SignedBy, r.SignNote, r.SignedCoach); err != nil {
+			signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9,
+			signoff_again = CASE WHEN $6 IS NOT NULL THEN '' WHEN $10 <> '' THEN $10 ELSE signoff_again END
+			WHERE competition_id = $4 AND id = $5`, string(data), r.Entry.Gymnast, now, competitionID, r.EntryID, signedAt, r.SignedBy, signNote, r.SignedCoach, again); err != nil {
 			return err
+		}
+		if newPartner {
+			if _, err := tx.ExecContext(ctx, `UPDATE entries SET partner_gone = '', partner_member = NULL, partner_entry = NULL, partner_confirmed = FALSE
+				WHERE competition_id = $1 AND id = $2`, competitionID, r.EntryID); err != nil {
+				return err
+			}
+			if memberID != "" {
+				token := ""
+				if r.Entry.Discipline == competitions.Synchro && r.Entry.Partner != nil {
+					token = newToken()
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET partner_gone = '', partner_member = NULL, partner_entry = NULL, partner_confirmed = FALSE,
+					partner_token = $4, partner_hash = $5 WHERE member_id = $1 AND competition_id = $2 AND discipline = $3`,
+					memberID, competitionID, discipline, token, nullHash(token)); err != nil {
+					return err
+				}
+			}
 		}
 		if memberID != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE member_entries SET entry = $1, updated_at = $2,
-				signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9
-				WHERE member_id = $3 AND competition_id = $4 AND discipline = $5`, string(data), now, memberID, competitionID, discipline, signedAt, r.SignedBy, r.SignNote, r.SignedCoach); err != nil {
+				signed_at = $6, signed_by = $7, sign_note = $8, signed_coach = $9,
+				signoff_again = CASE WHEN $6 IS NOT NULL THEN '' WHEN $10 <> '' THEN $10 ELSE signoff_again END
+				WHERE member_id = $3 AND competition_id = $4 AND discipline = $5`, string(data), now, memberID, competitionID, discipline, signedAt, r.SignedBy, signNote, r.SignedCoach, again); err != nil {
 				return err
 			}
 		}
@@ -489,4 +548,32 @@ func (s *Store) AcceptLateChange(ctx context.Context, competitionID, id, reason,
 		return s.closeThread(ctx, tx, id, reason, who, now)
 	})
 	return r, err
+}
+
+// PartnerDealtWith clears the flag on a pair's entry whose partner the club
+// removed or took out (PartnerGone), on the competition's copy and the
+// member's own, for when the organiser has sorted the pair out some other
+// way. ErrNotFound for an entry that isn't flagged.
+func (s *Store) PartnerDealtWith(ctx context.Context, competitionID, entryID string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var memberID, discipline string
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(member_id, ''), discipline FROM entries
+			WHERE competition_id = $1 AND id = $2 AND partner_gone <> ''`, competitionID, entryID).Scan(&memberID, &discipline); err != nil {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE entries SET partner_gone = '' WHERE id = $1`, entryID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE member_entries SET partner_gone = '' WHERE member_id = $1 AND competition_id = $2 AND discipline = $3`,
+			memberID, competitionID, discipline)
+		return err
+	})
+}
+
+// samePartner says whether two entries name the same partner.
+func samePartner(a, b *competitions.Partner) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
