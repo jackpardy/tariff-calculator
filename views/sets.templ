@@ -53,17 +53,24 @@ templ RequirementsPage(groups []requirements.BuiltinGroup) {
 					// The editor, when a set is open.
 					<div class="box" x-show="editing !== null" x-cloak>
 						<div class="box-head editor-head">
-							<h2 class="title is-5 mb-0" x-text="editing?.title"></h2>
+							<div>
+								<h2 class="title is-5 mb-0" x-text="editing?.title"></h2>
+								<p class="is-size-7 mb-0" x-show="forForm && editing?.forForm" x-cloak>
+									Making a level for your competition
+									·
+									<a href="#" x-on:click.prevent="leaveForForm()">Back without saving</a>
+								</p>
+							</div>
 							// While requirements are written for one of a level's exercises,
 							// the writer's own "Use in this level" is the one Save.
 							<div class="buttons mb-0" x-show="!confirmClose && savingAnyway?.where !== 'editor'">
 								<button class="button is-primary is-small" type="button" x-show="!levelWriting" x-on:click="saveEditing()">Save</button>
-								<button class="button is-small" type="button" x-on:click="closeEditor()">Close</button>
+								<button class="button is-small" type="button" x-on:click="editing?.forForm ? leaveForForm() : closeEditor()">Close</button>
 							</div>
 							// Close with changes not saved asks first.
 							<div class="buttons mb-0 editor-ask" x-show="confirmClose" x-cloak>
 								<span class="is-size-7 mr-2">Discard your changes?</span>
-								<button class="button is-danger is-outlined is-small" type="button" x-on:click="closeEditor(true)">Discard</button>
+								<button class="button is-danger is-outlined is-small" type="button" x-on:click="editing?.forForm ? leaveForForm(true) : closeEditor(true)">Discard</button>
 								<button class="button is-small" type="button" x-on:click="confirmClose = false">Keep editing</button>
 							</div>
 							@saveAnywayAsk("editor")

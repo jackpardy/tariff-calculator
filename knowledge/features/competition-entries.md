@@ -40,6 +40,7 @@ are `views/competitions.templ` (the layout and shared parts),
     - [Late changes](#late-changes) (late requests: late entries too)
     - [Limits and waiting lists](#limits-and-waiting-lists)
     - [Entry fees](#entry-fees)
+    - [A new level from the new-competition form](#a-new-level-from-the-new-competition-form)
     - [Going live](#going-live)
     - [Dashboard](#dashboard)
     - [One entry](#one-entry)
@@ -722,6 +723,33 @@ fee, payments, what's left and how to pay. A club's comp sec sees "Fees:
 individual on their entry. No money goes through the tools. The demo
 charges €12 an entry (€15 synchro, €10 tumbling and DMT) and €25 a club,
 with some clubs paid and some part paid.
+
+## A new level from the new-competition form
+
+The form's **Your own levels** group (the levels saved in this browser,
+`static/js/competitions.js` `newCompetition`) is always shown. With no own
+levels it says "Levels you make on the Requirements page appear here." and
+has a **+ New level** button after the list; it opens by default when there
+are none or it holds a level ticked.
+
+**+ New level** keeps the whole form as a draft in `sessionStorage`
+(`FormDraft` in `static/js/sets.js`: every field, the own levels ticked, and
+the page to return to; nothing goes in the URL), then opens
+`/requirements?new=level`. The Requirements page opens a new level editor at
+once. When a draft is pending its head says "Making a level for your
+competition · Back without saving" (back puts the form back with no new
+level; Close does the same; both ask about unsaved changes first), and
+saving the level records its id in the draft and returns to the
+form. `?new=level` with no pending draft just opens a new level editor;
+without it the page is as before.
+
+Back on the form the draft is put back and cleared, the new level is ticked,
+every group holding a ticked level opened, the own levels scrolled into view, with "Added <name>." above the form.
+A draft older than a day, or kept for another page, is ignored and cleared.
+`FormDraft` takes any form and return URL, so the competition Settings page
+can use it too. A refused form (problems listed) keeps its own levels ticked:
+`create` echoes the names of those posted (`CompetitionForm.Custom`, as the
+group's `data-ticked`) and the script ticks the matching levels.
 
 ## Going live
 
