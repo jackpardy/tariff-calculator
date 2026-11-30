@@ -3,6 +3,8 @@ package views
 import (
 	"fmt"
 	"strings"
+
+	"tariffCalculator/requirements"
 )
 
 // SettingsPage is the organiser's page of links and settings (roadmap
@@ -35,6 +37,7 @@ type SettingsPage struct {
 	Video          VideoForm
 	CoachApproval  CoachApprovalForm
 	Split          SplitForm
+	Levels         LevelsForm
 	Events         EventsForm
 	LevelOrder     []LevelOrder
 	Carry          *CarryAsk // levels just renamed that judges' offers name
@@ -144,6 +147,9 @@ templ CompetitionSettings(p SettingsPage) {
 			@limitsForm(p.Base, p.Limits)
 		}
 		@settingsGroup("events", "Events and levels")
+		@changeLine("Trampoline levels", levelsNow(p.Levels), false) {
+			@levelsChangeForm(p.Base, p.Levels)
+		}
 		@changeLine("Synchro, tumbling and DMT", eventsNow(p.Events), false) {
 			<form method="post" action={ templ.SafeURL(p.Base + "/events") } class="mb-3">
 				@otherEvents(p.Events)
@@ -334,6 +340,71 @@ func limitsNow(fields []LimitField) string {
 		return "no event has a limit"
 	}
 	return strings.Join(each, ", ") + "; the others none"
+}
+
+// LevelsForm is the competition's trampoline levels, to change: the
+// built-ins ticked, and the own levels it holds.
+type LevelsForm struct {
+	Groups  []requirements.BuiltinGroup
+	Builtin map[string]bool // built-in levels offered, by reference
+	Own     []HeldLevel
+}
+
+// HeldLevel is an own level the competition holds a copy of.
+type HeldLevel struct {
+	Name string
+	ID   string // its id in the browser it came from, if known
+	Copy string // the copy as JSON ({level, sets}), to compare with the browser's
+}
+
+// levelsChangeForm changes the trampoline levels. The browser's own levels
+// are filled in by static/js/competitions.js (ownLevels): a later copy of a
+// level held is offered beside it, the others in Your own levels.
+templ levelsChangeForm(base string, f LevelsForm) {
+	<form method="post" action={ templ.SafeURL(base + "/levels") } class="mb-3">
+		<fieldset class="field">
+			<legend class="label">Trampoline levels</legend>
+			<p class="help mb-2">Tick every level gymnasts can enter. Entries in a level you untick stay, each showing a problem until moved or removed.</p>
+			@levelGroups(f.Groups, "level", f.Builtin)
+			if len(f.Own) > 0 {
+				<details class="comp-level-group" open>
+					<summary>Your own levels in this competition</summary>
+					for _, l := range f.Own {
+						<div class="comp-level" data-held-level={ l.Name } data-held-id={ l.ID } data-held-copy={ l.Copy }>
+							<label class="checkbox"><input type="checkbox" name="keep" value={ l.Name } checked/> { l.Name }</label>
+							<span data-latest-copy></span>
+						</div>
+					}
+					<p class="help">The competition keeps its own copy of each. If you've changed one in this browser since, you can use your latest copy: entries at that level are then checked against it.</p>
+				</details>
+			}
+			<details id="own-levels-change" class="comp-level-group" hidden>
+				<summary>Your own levels</summary>
+			</details>
+		</fieldset>
+		<button class="button is-small" type="submit">Change levels</button>
+	</form>
+}
+
+// levelsNow says how many trampoline levels the competition offers, e.g.
+// "4 levels: 3 built-in, 1 your own".
+func levelsNow(f LevelsForm) string {
+	builtin := 0
+	for _, on := range f.Builtin {
+		if on {
+			builtin++
+		}
+	}
+	all := Count(builtin+len(f.Own), "level", "levels")
+	switch {
+	case builtin == 0 && len(f.Own) == 0:
+		return "none"
+	case len(f.Own) == 0:
+		return all + ", all built-in"
+	case builtin == 0:
+		return all + ", all your own"
+	}
+	return fmt.Sprintf("%s: %d built-in, %d your own", all, builtin, len(f.Own))
 }
 
 // eventsNow says which events beyond trampoline the competition runs.

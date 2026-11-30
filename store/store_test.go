@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"tariffCalculator/competitions"
+	"tariffCalculator/requirements"
 )
 
 var ctx = context.Background()
@@ -953,6 +954,28 @@ func TestLevelOrderMigration(t *testing.T) {
 }
 
 func got0[T any](v T) T { return v }
+
+func TestSetLevels(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	s := open(t, &now)
+	c, admin, err := s.CreateCompetition(ctx, competition())
+	must(t, err)
+	own := &requirements.Level{Format: 1, Name: "Club Novice", First: requirements.Exercise{Options: []string{"builtin:bucs-l3-option-1"}}}
+	levels := []competitions.Level{{Ref: "builtin-level:bucs-l1"}, {Custom: own, Own: "level-1"}}
+	split := competitions.Split{Mode: competitions.SplitSome, Levels: []string{"Club Novice"}}
+	must(t, s.SetLevels(ctx, c.ID, levels, split))
+	got, err := s.CompetitionByAdmin(ctx, admin)
+	must(t, err)
+	if len(got.Levels) != 2 || got.Levels[0].Ref != "builtin-level:bucs-l1" || got.Levels[1].Custom == nil || got.Levels[1].Own != "level-1" {
+		t.Errorf("the levels are changed, an own level's browser id kept: %+v", got.Levels)
+	}
+	if !slices.Equal(got.Split.Levels, []string{"Club Novice"}) {
+		t.Errorf("and the split with them: %+v", got.Split)
+	}
+	if err := s.SetLevels(ctx, "nope", levels, split); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a competition that isn't there: %v", err)
+	}
+}
 
 func TestOfficials(t *testing.T) {
 	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)

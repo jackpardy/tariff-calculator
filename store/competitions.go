@@ -1081,6 +1081,21 @@ func (s *Store) UpdateTimetable(ctx context.Context, id string, change func(*com
 	})
 }
 
+// SetLevels changes a competition's trampoline levels, in order, and the
+// split that follows them (competitions.Competition.WithLevels). Entries
+// stay as they are, checked against the levels as they now are.
+func (s *Store) SetLevels(ctx context.Context, id string, levels []competitions.Level, split competitions.Split) error {
+	data, err := json.Marshal(levels)
+	if err != nil {
+		return err
+	}
+	splitData, err := json.Marshal(split)
+	if err != nil {
+		return err
+	}
+	return affected(s.db.ExecContext(ctx, `UPDATE competitions SET levels = $1, split = $2 WHERE id = $3`, string(data), string(splitData), id))
+}
+
 // SetLevelOrder stores the order of a competition's levels, every discipline's,
 // as the organiser left it.
 func (s *Store) SetLevelOrder(ctx context.Context, id string, c competitions.Competition) error {

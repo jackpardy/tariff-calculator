@@ -1,0 +1,182 @@
+package web
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+)
+
+// ownLevel is one of the browser's own levels as the forms post it: Club
+// novice-style, one set option (set-x) whose rules are given.
+func ownLevel(name, id, from, rules string) string {
+	out := `{"level":{"format":1,"name":"` + name + `","first":{"options":["set-x"]}},"sets":{"set-x":{"format":1,"name":"Novice voluntary","rules":[` + rules + `]}},"id":"` + id + `"`
+	if from != "" {
+		out += `,"from":"` + from + `"`
+	}
+	return out + "}"
+}
+
+// threeBacks is a rule the test voluntary doesn't meet.
+const threeBacks = `{"type":"count","label":"Three back somersaults","match":{"rotation":{"min":4,"max":4},"direction":"backward"},"min":3}`
+
+// A competition's trampoline levels change from Settings: built-ins and own
+// levels added and taken away, an own level replaced by a later copy, which
+// its entries are then checked against, and a change that would leave no
+// level refused.
+func TestChangeTrampolineLevels(t *testing.T) {
+	h := competitionServer(t)
+	form := newCompetition()
+	form.Add("custom", ownLevel("Club novice", "level-a", "", ""))
+	admin := created(t, h, form)
+	settings := do(t, h, http.MethodGet, admin+"/settings", nil).Body.String()
+	for _, want := range []string{"Trampoline levels", "3 levels: 2 built-in, 1 your own", `data-held-level="Club novice"`, `data-held-id="level-a"`, `name="keep" value="Club novice" checked> Club novice`, `id="own-levels-change"`} {
+		if !strings.Contains(settings, want) {
+			t.Errorf("Settings should show %q", want)
+		}
+	}
+	enter := pathIn(t, settings, "/competitions/enter/")
+	redirected(t, h, enter, url.Values{"gymnast": {"Fay"}, "level": {"Club novice"}, "ex1Option": {"set-x"}, "ex1Skills": {voluntary}, "ex2Option": {"set-x"}, "ex2Skills": {voluntary}})
+
+	// The latest copy asks for more than Fay's routine has.
+	loc := redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:bucs-l3", "builtin-level:fig-ag3"}, "custom": {ownLevel("Club novice", "level-a", "Club novice", threeBacks)}})
+	if got := noticeOf(t, loc); !strings.HasPrefix(got, "Trampoline levels changed.") || !strings.Contains(got, "1 entry is at a level with a new copy: 1 now shows problems (0 before). Coaches' sign-offs and your checks are kept.") {
+		t.Errorf("replacing a copy says what it did to the entries: %q", got)
+	}
+	if !strings.HasSuffix(withoutQuery(loc), "/settings") || !strings.HasSuffix(loc, "#events") {
+		t.Errorf("back at Events and levels: %s", loc)
+	}
+	if page := do(t, h, http.MethodGet, admin, nil).Body.String(); !strings.Contains(page, "Three back somersaults") {
+		t.Error("the entry is checked against the new copy")
+	}
+
+	// A built-in added, BUCS L3 taken away, and Club novice with its entry.
+	loc = redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:fig-ag3", "builtin-level:bucs-l1"}})
+	if got := noticeOf(t, loc); got != "Trampoline levels changed. 1 entry is in a level no longer offered (Club novice): each shows a problem on Entries until moved or removed." {
+		t.Errorf("taking a level with entries away: %q", got)
+	}
+	if page := do(t, h, http.MethodGet, admin, nil).Body.String(); !strings.Contains(page, "the competition doesn&#39;t offer the level") && !strings.Contains(page, "doesn&#39;t offer") {
+		t.Error("the entry shows it isn't offered")
+	}
+	settings = do(t, h, http.MethodGet, admin+"/settings", nil).Body.String()
+	if !strings.Contains(settings, "2 levels, all built-in") || strings.Contains(settings, `data-held-level`) {
+		t.Error("the summary follows")
+	}
+
+	// Nothing left: refused, nothing changed.
+	rec := do(t, h, http.MethodPost, admin+"/levels", url.Values{})
+	if got := noticeOf(t, rec.Header().Get("Location")); !strings.HasPrefix(got, "Trampoline levels weren't changed: ") || !strings.Contains(got, "at least one level") {
+		t.Errorf("no level at all is refused: %q", got)
+	}
+	// Two own levels of one name: refused.
+	rec = do(t, h, http.MethodPost, admin+"/levels", url.Values{"custom": {ownLevel("Club", "a", "", ""), ownLevel("Club", "b", "", "")}})
+	if got := noticeOf(t, rec.Header().Get("Location")); !strings.Contains(got, "two levels are called") && !strings.Contains(got, "Two levels are called") {
+		t.Errorf("two levels of one name are refused: %q", got)
+	}
+	if settings := do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(settings, "2 levels, all built-in") {
+		t.Error("a refused change changes nothing")
+	}
+}
+
+// Replacing an own level with a copy of another name renames it: its place
+// in the order, the men and women split, the timetable's separate flights
+// and judges' offers follow it.
+func TestRenameTrampolineLevel(t *testing.T) {
+	h := competitionServer(t)
+	form := newCompetition()
+	form.Add("custom", ownLevel("Club novice", "level-a", "", ""))
+	admin := created(t, h, form)
+	redirected(t, h, admin+"/split", url.Values{"split": {"some"}, "splitLevel": {"Club novice", "BUCS L3"}})
+	redirected(t, h, admin+"/officials/add", url.Values{"name": {"Ann"}, "judge-trampoline": {"1"}, "execution-trampoline": {"Club novice"}, "difficulty-trampoline": {"no"}, "chair-trampoline": {"no"}})
+	timetable := do(t, h, http.MethodGet, admin+"/timetable", nil)
+	if timetable.Code != http.StatusOK {
+		t.Fatalf("timetable: %d", timetable.Code)
+	}
+	redirected(t, h, admin+"/timetable/setup/timings", timingsWith(url.Values{"separate": {"some"}, "separateLevel": {"Club novice"}}))
+
+	loc := redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:bucs-l3", "builtin-level:fig-ag3"}, "keep": {"Club novice"},
+		"custom": {ownLevel("Club starter", "level-a", "Club novice", ""), ownLevel("Zed", "level-z", "", "")}})
+	if !strings.Contains(loc, "carry=1") {
+		t.Errorf("Ann's offer names the old name: asked to carry it: %s", loc)
+	}
+	settings := do(t, h, http.MethodGet, withoutFragment(loc), nil).Body.String()
+	for _, want := range []string{"You renamed Club novice to Club starter", "Carry them over to Club starter"} {
+		if !strings.Contains(settings, want) {
+			t.Errorf("Settings should say %q", want)
+		}
+	}
+	if i, j := strings.Index(settings, `data-held-level="Club starter"`), strings.Index(settings, `data-held-level="Zed"`); i < 0 || j < i {
+		t.Error("the renamed level keeps its place, the new one after it")
+	}
+	if !strings.Contains(settings, `name="splitLevel" value="Club starter" checked`) {
+		t.Error("the split follows the rename")
+	}
+	if page := do(t, h, http.MethodGet, admin+"/timetable/setup", nil).Body.String(); !strings.Contains(page, `name="separateLevel" value="Club starter" checked`) {
+		t.Error("the timetable's separate flights follow the rename")
+	}
+
+	// Taken away, it's split no more.
+	redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:bucs-l3", "builtin-level:fig-ag3"}})
+	settings = do(t, h, http.MethodGet, admin+"/settings", nil).Body.String()
+	if strings.Contains(settings, `value="Club starter"`) || !strings.Contains(settings, `name="splitLevel" value="BUCS L3" checked`) {
+		t.Error("a level taken away leaves the split; the others stay")
+	}
+}
+
+// On Settings, the browser's own levels fill the trampoline levels form: a
+// later copy of a level the competition holds is offered beside it, found by
+// its id though renamed, a copy the same as the competition's isn't, and the
+// others are offered to add; ticking the latest copy and changing posts it.
+func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
+	ctx := browser(t)
+	s := newTestServer(t)
+	form := newCompetition()
+	form.Add("custom", ownLevel("Club novice", "level-a", "", ""))
+	form.Add("custom", ownLevel("Club open", "level-b", "", ""))
+	admin := created(t, s.h, form)
+	srv := browserServer(t, s.h)
+	defer srv.Close()
+
+	level := func(id, name string) string {
+		return `{"id":"` + id + `","level":{"format":1,"name":"` + name + `","first":{"options":["set-x"]}}}`
+	}
+	saved := `[` + level("level-a", "Club starter") + `,` + level("level-b", "Club open") + `,` + level("level-c", "Club extra") + `]`
+	sets := `[{"id":"set-x","set":{"format":1,"name":"Novice voluntary","rules":[` + threeBacks + `]}}]`
+	var got struct {
+		Beside, Added string
+		Open          bool
+	}
+	step(t, ctx, "fill the form",
+		chromedp.Navigate(srv.URL+admin+"/settings"),
+		chromedp.Evaluate(`localStorage.setItem('trampolineLevels', `+"`"+saved+"`"+`); localStorage.setItem('trampolineRequirementSets', `+"`"+sets+"`"+`)`, nil),
+		chromedp.Reload(),
+		chromedp.WaitReady(`#own-levels-change`),
+		chromedp.Evaluate(`({
+			Beside: [...document.querySelectorAll('[data-held-level]')].map((h) => h.dataset.heldLevel + ': ' + h.querySelector('[data-latest-copy]').textContent.trim()).join('; '),
+			Added: [...document.querySelectorAll('#own-levels-change label')].map((l) => l.textContent.trim()).join(', '),
+			Open: !document.getElementById('own-levels-change').hidden,
+		})`, &got),
+	)
+	// Club open's rules here differ too (three backs), so it's offered; Club
+	// novice is found by its id, renamed.
+	if got.Beside != "Club novice: Use my latest copy (now called Club starter); Club open: Use my latest copy" || got.Added != "Club extra" || !got.Open {
+		t.Fatalf("the form as filled: %+v", got)
+	}
+	// What the form posts with the latest copy ticked, posted as the
+	// browser would.
+	var posted string
+	step(t, ctx, "use the latest copy",
+		chromedp.Evaluate(`document.querySelector('[data-held-level="Club novice"] [data-latest-copy] input').click();
+			new URLSearchParams(new FormData(document.querySelector('form[action$="/levels"]'))).toString()`, &posted),
+	)
+	values, err := url.ParseQuery(posted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notice := noticeOf(t, redirected(t, s.h, admin+"/levels", values))
+	if page := do(t, s.h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(page, `data-held-level="Club starter"`) || strings.Contains(page, `data-held-level="Club novice"`) {
+		t.Errorf("the latest copy replaced the competition's (%s)", notice)
+	}
+}

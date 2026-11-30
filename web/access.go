@@ -378,6 +378,7 @@ var settingWords = map[string]string{
 	"/clubs-send":      "Changed whether club members can send their own entries",
 	"/events":          "Changed the synchro, tumbling and DMT levels",
 	"/individuals":     "Changed whether gymnasts can enter on their own",
+	"/levels":          "Changed the trampoline levels",
 	"/levels/move":     "Changed the order of the levels",
 	"/messages":        "Changed whether people can send you messages",
 	"/no-wait":         "Changed the wait before telling people of changes",

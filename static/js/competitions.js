@@ -178,10 +178,36 @@
             saved.hidden = false;
         }
 
-        const own = document.getElementById('own-levels');
+        ownLevels(document.getElementById('own-levels'));
+    }
+
+    // canonical is a value as JSON with its keys sorted and empty values left
+    // out, so a level saved here and the server's copy of it compare alike.
+    function canonical(value) {
+        if (Array.isArray(value)) { return `[${value.map(canonical).join(',')}]`; }
+        if (value && typeof value === 'object') {
+            const keys = Object.keys(value).filter((k) => value[k] !== '' && value[k] != null).sort();
+            return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+        }
+        return JSON.stringify(value);
+    }
+
+    // ownLevels offers this browser's own levels in a group (own), each
+    // posted as custom: {level, sets, id}, the level, copies of the
+    // requirements it names, and its id here. On the settings page, a level
+    // the competition already holds (data-held-level) isn't offered again: a
+    // copy here that differs is offered beside it instead, to replace the
+    // competition's (from). A held level is this browser's if it came from
+    // here (the same id), else if it has the same name.
+    function ownLevels(own) {
         if (!own || typeof LevelStore === 'undefined') { return; }
         const sets = SetStore.load();
-        for (const { level } of LevelStore.load()) {
+        const saved = LevelStore.load();
+        const held = [...document.querySelectorAll('[data-held-level]')];
+        const heldFor = ({ id, level }) => held.find((h) => h.dataset.heldId && h.dataset.heldId === id)
+            || held.find((h) => !saved.some((l) => l.id === h.dataset.heldId) && h.dataset.heldLevel === level.name);
+        for (const l of saved) {
+            const { level } = l;
             const named = {};
             for (const n of [1, 2]) {
                 for (const ref of ((n === 2 && level.second) || level.first)?.options || []) {
@@ -189,11 +215,22 @@
                     if (set) { named[ref] = set.set; }
                 }
             }
+            const copy = { level, sets: named, id: l.id };
             const label = document.createElement('label');
             label.className = 'checkbox comp-level';
-            const input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify({ level, sets: named }) });
-            label.append(input, ' ' + level.name);
-            own.append(label);
+            const h = heldFor(l);
+            if (!h) {
+                label.append(Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify(copy) }), ' ' + level.name);
+                own.append(label);
+                continue;
+            }
+            let theirs = {};
+            try { theirs = JSON.parse(h.dataset.heldCopy || '{}'); } catch (e) { /* offered as different */ }
+            if (canonical({ level: theirs.level, sets: theirs.sets }) === canonical({ level, sets: named })) { continue; }
+            copy.from = h.dataset.heldLevel;
+            const renamed = level.name !== copy.from ? ` (now called ${level.name})` : '';
+            label.append(Object.assign(document.createElement('input'), { type: 'checkbox', name: 'custom', value: JSON.stringify(copy) }), ` Use my latest copy${renamed}`);
+            h.querySelector('[data-latest-copy]')?.append(label);
         }
         own.hidden = own.querySelectorAll('input').length === 0;
     }
@@ -1226,6 +1263,7 @@
         saveLinks();
         joinedHere();
         newCompetition();
+        ownLevels(document.getElementById('own-levels-change'));
         hub();
         clubLink();
         partnerLink();

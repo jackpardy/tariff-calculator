@@ -139,7 +139,8 @@ pair's one routine), checked as the Routine Builder checks them.
 - On the **Settings** page (a page of its own, with a list at the top to jump to
   each group) each setting is a line saying how it's set, with **Change**
   to open it. You can change when entries close or **Close
-  entries now**, change the synchro, tumbling and DMT levels, put the levels
+  entries now**, change the trampoline levels and the synchro, tumbling and
+  DMT levels, put the levels
   in order (**Order of levels**, easiest first: built-in levels start in
   order, so check where your own levels sit), choose which
   levels rank men and women separately, turn entering on their own, video proof or
@@ -148,6 +149,17 @@ pair's one routine), checked as the Routine Builder checks them.
   Settings: the old link stops working at once for everyone who has it,
   wherever it's saved (your helpers' links keep working). Deleting needs the
   word **delete** typed in a box, so it can't happen by accident.
+- **Trampoline levels** (under **Events and levels** on the Settings page):
+  tick or untick built-in levels, untick one of your own levels to take it
+  away, or tick more of your own from this phone. If you've changed one of
+  your own levels since the competition took its copy, tick **Use my latest
+  copy** beside it: entries at that level are checked against the new copy
+  at once, and the notice says how many now show problems. Coaches'
+  sign-offs and your checks stay. Entries at a level you take away stay too,
+  each showing a problem until you move or remove it. A copy with a new
+  name renames the level: men and women and the timetable's setup follow,
+  and you're asked about judges who said "up to" the old name, but entries
+  at the old name need moving.
 - **Links for your helpers** (under **Links** on the Settings page): tap
   **Make a link**, name it (who it's for) and choose what it can do: **Checking cards** (for
   difficulty judges: check cards, add notes, review videos), **Chairs of
