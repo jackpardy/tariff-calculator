@@ -59,8 +59,10 @@ performed as written.
 
 1. Go to **tariff.pardy.ie/competitions** and tap **New competition**.
 2. Fill in the **Name**, the **Date** and when **Entries close** (Irish and UK
-   time). Tick the **Levels** gymnasts can enter; your own levels from the
-   Routine Builder are under **Your own levels**.
+   time). Tick the **Levels** gymnasts can enter; your own levels are under
+   **Your own levels**. Missing one? Tap **+ New level** there: what you've
+   typed is kept, you make and save the level, and you come back to the form
+   with everything as it was and the new level ticked.
 3. Under **Synchro, tumbling and DMT**, tick any synchro levels, and type the
    tumbling and DMT levels, one a line, easiest first. Leave them empty for
    trampoline only. To run synchro levels together, pair them, one event a
@@ -151,7 +153,8 @@ pair's one routine), checked as the Routine Builder checks them.
   word **delete** typed in a box, so it can't happen by accident.
 - **Trampoline levels** (under **Events and levels** on the Settings page):
   tick or untick built-in levels, untick one of your own levels to take it
-  away, or tick more of your own from this phone. If you've changed one of
+  away, or tick more of your own from this phone, or tap **+ New level** to
+  make one and come back with it ticked. If you've changed one of
   your own levels since the competition took its copy, tick **Use my latest
   copy** beside it: entries at that level are checked against the new copy
   at once, and the notice says how many now show problems. Coaches'

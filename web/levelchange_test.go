@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp"
 )
@@ -160,12 +161,12 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 		chromedp.Evaluate(`({
 			Beside: [...document.querySelectorAll('[data-held-level]')].map((h) => h.dataset.heldLevel + ': ' + h.querySelector('[data-latest-copy]').textContent.trim()).join('; '),
 			Added: [...document.querySelectorAll('#own-levels-change label')].map((l) => l.textContent.trim()).join(', '),
-			Open: !document.getElementById('own-levels-change').hidden,
+			Open: document.getElementById('own-levels-change').open,
 		})`, &got),
 	)
 	// Club open's rules here differ too (three backs), so it's offered; Club
 	// novice is found by its id, renamed.
-	if got.Beside != "Club novice: Use my latest copy (now called Club starter); Club open: Use my latest copy" || got.Added != "Club extra" || !got.Open {
+	if got.Beside != "Club novice: Use my latest copy (now called Club starter); Club open: Use my latest copy" || got.Added != "Club extra" || got.Open {
 		t.Fatalf("the form as filled: %+v", got)
 	}
 	// What the form posts with the latest copy ticked, posted as the
@@ -192,10 +193,10 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 		chromedp.Evaluate(`({
 			Beside: [...document.querySelectorAll('[data-held-level]')].map((h) => h.dataset.heldLevel + ': ' + h.querySelector('[data-latest-copy]').textContent.trim()).join('; '),
 			Added: [...document.querySelectorAll('#own-levels-change label')].map((l) => l.textContent.trim()).join(', '),
-			Open: !document.getElementById('own-levels-change').hidden,
+			Open: document.getElementById('own-levels-change').open,
 		})`, &got),
 	)
-	if got.Beside != "Club starter: ; Club open: Use my latest copy; Club extra: " || got.Added != "" || got.Open {
+	if got.Beside != "Club starter: ; Club open: Use my latest copy; Club extra: " || got.Added != "" || !got.Open {
 		t.Errorf("after using the latest copy: %+v", got)
 	}
 }
@@ -224,5 +225,75 @@ func TestRenameMovesEntries(t *testing.T) {
 	}
 	if settings := do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(settings, "Club starter 5") {
 		t.Error("the limit follows")
+	}
+}
+
+// A level made from Settings → Trampoline levels: the form is kept, the
+// level made on the Requirements page, and back on Settings the form is open
+// as it was left, the new level ticked and said, ready to change the levels.
+func TestNewLevelFromSettingsInABrowser(t *testing.T) {
+	ctx := browser(t)
+	s := newTestServer(t)
+	admin := created(t, s.h, newCompetition())
+	srv := browserServer(t, s.h)
+	defer srv.Close()
+
+	const app = `Alpine.$data(document.querySelector('[x-data]'))`
+	var hint string
+	var ownOpen bool
+	step(t, ctx, "unticking a level and asking for a new one",
+		chromedp.Navigate(srv.URL+admin+"/settings"),
+		chromedp.WaitReady(`#levels-change`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#own-levels-change [data-own-none]').textContent.trim()`, &hint),
+		chromedp.Evaluate(`document.getElementById('own-levels-change').open`, &ownOpen),
+		chromedp.Evaluate(`document.querySelector('#levels-change input[name=level][value="builtin-level:fig-ag3"]').checked = false`, nil),
+		chromedp.Evaluate(`document.querySelector('#own-levels-change [data-own-new]').click()`, nil),
+		chromedp.WaitVisible(`#level-name`, chromedp.ByID),
+	)
+	if !strings.Contains(hint, "Levels you make on the Requirements page appear here") || !ownOpen {
+		t.Errorf("Your own levels shows, open, with no levels: %q %v", hint, ownOpen)
+	}
+	step(t, ctx, "making and saving the level",
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(app+`.openLevel({format: 1, name: 'Club open', first: {options: ['builtin:bucs-l7-second']}}, 'New level'); `+app+`.editing.forForm = true`, nil),
+		chromedp.Sleep(500*time.Millisecond),
+		chromedp.Evaluate(app+`.saveEditing()`, nil),
+		chromedp.WaitVisible(`#levels-change`, chromedp.ByID),
+		chromedp.Sleep(300*time.Millisecond),
+	)
+	var back struct {
+		Path      string
+		RowOpen   bool
+		FigTicked bool
+		Bucs      bool
+		Ticked    string
+		Notice    string
+	}
+	step(t, ctx, "back on Settings",
+		chromedp.Evaluate(`({
+			Path: location.pathname,
+			RowOpen: document.getElementById('levels-change').closest('details.comp-opens').open,
+			FigTicked: document.querySelector('#levels-change input[name=level][value="builtin-level:fig-ag3"]').checked,
+			Bucs: document.querySelector('#levels-change input[name=level][value="builtin-level:bucs-l3"]').checked,
+			Ticked: [...document.querySelectorAll('#own-levels-change input[name=custom]:checked')].map((i) => i.closest('label').textContent.trim()).join(', '),
+			Notice: document.querySelector('.notification.is-success')?.textContent.trim() ?? '',
+		})`, &back),
+	)
+	if back.Path != admin+"/settings" || !back.RowOpen || back.FigTicked || !back.Bucs || back.Ticked != "Club open" || back.Notice != "Added Club open." {
+		t.Fatalf("back on Settings: %+v", back)
+	}
+
+	// The form as it came back, posted as the browser would.
+	var posted string
+	step(t, ctx, "the form",
+		chromedp.Evaluate(`new URLSearchParams(new FormData(document.getElementById('levels-change'))).toString()`, &posted),
+	)
+	values, err := url.ParseQuery(posted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	redirected(t, s.h, admin+"/levels", values)
+	if page := do(t, s.h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(page, "2 levels: 1 built-in, 1 your own") || !strings.Contains(page, `data-held-level="Club open"`) {
+		t.Error("the competition now has BUCS L3 and Club open")
 	}
 }

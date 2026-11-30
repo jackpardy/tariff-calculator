@@ -40,6 +40,7 @@ are `views/competitions.templ` (the layout and shared parts),
     - [Late changes](#late-changes) (late requests: late entries too)
     - [Limits and waiting lists](#limits-and-waiting-lists)
     - [Entry fees](#entry-fees)
+    - [A new level from the new-competition form](#a-new-level-from-the-new-competition-form)
     - [Going live](#going-live)
     - [Dashboard](#dashboard)
     - [One entry](#one-entry)
@@ -723,6 +724,33 @@ individual on their entry. No money goes through the tools. The demo
 charges €12 an entry (€15 synchro, €10 tumbling and DMT) and €25 a club,
 with some clubs paid and some part paid.
 
+## A new level from the new-competition form
+
+The form's **Your own levels** group (the levels saved in this browser,
+`static/js/competitions.js` `newCompetition`) is always shown. With no own
+levels it says "Levels you make on the Requirements page appear here." and
+has a **+ New level** button after the list; it opens by default when there
+are none or it holds a level ticked.
+
+**+ New level** keeps the whole form as a draft in `sessionStorage`
+(`FormDraft` in `static/js/sets.js`: every field, the own levels ticked, and
+the page to return to; nothing goes in the URL), then opens
+`/requirements?new=level`. The Requirements page opens a new level editor at
+once. When a draft is pending its head says "Making a level for your
+competition · Back without saving" (back puts the form back with no new
+level; Close does the same; both ask about unsaved changes first), and
+saving the level records its id in the draft and returns to the
+form. `?new=level` with no pending draft just opens a new level editor;
+without it the page is as before.
+
+Back on the form the draft is put back and cleared, the new level is ticked,
+every group holding a ticked level opened, the own levels scrolled into view, with "Added <name>." above the form.
+A draft older than a day, or kept for another page, is ignored and cleared.
+`FormDraft` takes any form and return URL, so the competition Settings page
+can use it too. A refused form (problems listed) keeps its own levels ticked:
+`create` echoes the names of those posted (`CompetitionForm.Custom`, as the
+group's `data-ticked`) and the script ticks the matching levels.
+
 ## Going live
 
 A new competition starts **private** (roadmap 2026-10-07), unless the form
@@ -1031,7 +1059,11 @@ A competition offers **events**: a discipline at a level.
   level the competition holds by name, ticked (the competition keeps its own
   copy, so they show even where the browser no longer has them); and **Your
   own levels**, the browser's others, filled by `static/js/competitions.js`
-  (`ownLevels`, which fills the new-competition form too). Where the browser
+  (`ownLevels`, which fills the new-competition form too), always shown with
+  **+ New level**: as on the new form, the form is kept (`FormDraft`, with
+  Settings' own path to come back to), the level made on the Requirements
+  page, and back on Settings the Trampoline levels row is open as it was
+  left, the new level ticked and "Added Club open." said. Where the browser
   has a copy of a held level that differs, **Use my latest copy** sits
   beside it ("(now called Club starter)" if renamed). A held level is the
   browser's if it came from it: own levels are now copied in with their id
@@ -2984,7 +3016,12 @@ levels to track gymnasts against ("Club Grade 1"), in order, up to 50.
   last; a change in place, `Store.UpdateClubLevel`). One copy, on any phone;
   the ways in from the Requirements page below stay.
 - **Written on the Requirements page.** A level is requirements in the usual
-  format, written in the Requirements page's editor, unchanged. Each saved set
+  format, written in the Requirements page's editor, unchanged. **Save** there
+  closes the editor (`saveLevel`, `saveEditing` in `static/js/requirements.js`),
+  scrolls to the saved row in its list and picks it out for a moment
+  (`showSaved`, `comp-picked`); with problems found, or no name, or Save
+  anyway declined, it stays open. Writing requirements for a level's
+  exercise (**Use in this level**) keeps the level editor open. Each saved set
   of requirements there has **Save to club levels** for each coach's page
   saved in the browser (`RoutineStore.coachLinks`: `trampolineCoachLinks`,
   and the member links in `trampolineMemberLinks` saved with `coach: true`,

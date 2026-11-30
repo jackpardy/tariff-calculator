@@ -41,6 +41,7 @@ type CompetitionForm struct {
 	Video                                  VideoForm
 	Signoff                                bool
 	SplitAll                               bool // rank men and women separately at every level
+	Custom                                 []string // names of the own levels ticked, to tick again when the form comes back
 	Events                                 EventsForm
 	Problems                               []string
 }
@@ -210,8 +211,13 @@ templ NewCompetition(f CompetitionForm) {
 				<p class="help mb-2">Tick every level gymnasts can enter.</p>
 				@levelGroups(f.Groups, "level", f.Levels)
 				// The levels saved in this browser, filled by static/js/competitions.js.
-				<details id="own-levels" class="comp-level-group" hidden>
+				// Always shown, so a first-time organiser can make one here.
+				<details id="own-levels" class="comp-level-group" data-ticked={ templ.JSONString(f.Custom) }>
 					<summary>Your own levels</summary>
+					<div data-own-end class="comp-level is-flex-wrap-wrap">
+						<p class="help mb-0" data-own-none hidden>Levels you make on the Requirements page appear here.</p>
+						<button class="button is-small" type="button" data-own-new>+ New level</button>
+					</div>
 				</details>
 			</fieldset>
 			@otherEvents(f.Events)

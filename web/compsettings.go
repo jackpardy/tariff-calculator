@@ -73,6 +73,7 @@ func (p *competitionPages) create(w http.ResponseWriter, r *http.Request) {
 		problems = append(problems, "One of your own levels couldn't be read.")
 	}
 	for _, o := range own {
+		form.Custom = append(form.Custom, o.level.Custom.Name)
 		c.Levels = append(c.Levels, o.level)
 	}
 	// Easiest first: built-ins by rank, the coach's own levels after them, to
