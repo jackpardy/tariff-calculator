@@ -180,3 +180,30 @@ func TestChangeTrampolineLevelsInABrowser(t *testing.T) {
 		t.Errorf("the latest copy replaced the competition's (%s)", notice)
 	}
 }
+
+// A rename takes the level's entries and its limit with it: no entry is left
+// in a level no longer offered, and the entry's own page shows the new name.
+func TestRenameMovesEntries(t *testing.T) {
+	h := competitionServer(t)
+	form := newCompetition()
+	form.Add("custom", ownLevel("Club novice", "level-a", "", ""))
+	admin := created(t, h, form)
+	redirected(t, h, admin+"/limits", url.Values{"limit-2": {"5"}}) // BUCS L3, FIG AG3, Club novice
+	enter := pathIn(t, do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(), "/competitions/enter/")
+	own := withoutQuery(redirected(t, h, enter, url.Values{"gymnast": {"Fay"}, "level": {"Club novice"}, "ex1Option": {"set-x"}, "ex1Skills": {voluntary}, "ex2Option": {"set-x"}, "ex2Skills": {voluntary}}))
+
+	loc := redirected(t, h, admin+"/levels", url.Values{"level": {"builtin-level:bucs-l3", "builtin-level:fig-ag3"}, "custom": {ownLevel("Club starter", "level-a", "Club novice", "")}})
+	if got := noticeOf(t, loc); got != "Trampoline levels changed. Club novice is now Club starter: its entry moved with it. 1 entry is at a level with a new copy: 0 now show problems (0 before). Coaches' sign-offs and your checks are kept." {
+		t.Errorf("the notice: %q", got)
+	}
+	dash := do(t, h, http.MethodGet, admin, nil).Body.String()
+	if strings.Contains(dash, "doesn&#39;t offer") || !strings.Contains(dash, "Club starter") {
+		t.Error("Fay's entry is at Club starter, with no problem about its level")
+	}
+	if page := do(t, h, http.MethodGet, own, nil).Body.String(); !strings.Contains(page, "Club starter") || strings.Contains(page, "doesn&#39;t offer") {
+		t.Error("her own page follows")
+	}
+	if settings := do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(); !strings.Contains(settings, "Club starter 5") {
+		t.Error("the limit follows")
+	}
+}

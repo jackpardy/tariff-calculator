@@ -1052,8 +1052,13 @@ A competition offers **events**: a discipline at a level.
   (`Split.Follow`, `Setup.FollowLevels`), a level taken away is split and
   timed on its own no more (a rule about it stays, to be seen), and judges'
   offers that name the old name are asked about as for tumbling and DMT
-  ([ADR 0017](../../docs/adr/0017-judge-levels-by-role.md)). Entries at the
-  old name are not moved: they're in a level no longer offered. A drafted
+  ([ADR 0017](../../docs/adr/0017-judge-levels-by-role.md)). The level's
+  entries move with it, in the same transaction as the levels
+  (`Store.SetLevels`): the competition's copies (club and individual), the
+  members' own copies (so a club's entries stay "sent") and late changes
+  still to decide; sign-offs and checked marks are kept, and the history
+  isn't rewritten. Its limit follows too. The notice says "Club novice is
+  now Club starter: its 4 entries moved with it." A drafted
   timetable's flights for a level taken away or renamed are flagged, as for
   the other events.
 - A gymnast can enter **several events**: a member's competition page has a row per

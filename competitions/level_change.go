@@ -59,6 +59,13 @@ func (c Competition) WithLevels(levels []Level, replaced map[string]Level) (Comp
 		}
 	}
 	out.Split = c.Split.Follow(ch)
+	// A trampoline event is named by its level: its limit follows a rename.
+	if len(ch.Renamed) > 0 && len(c.Limits) > 0 {
+		out.Limits = map[string]int{}
+		for ev, n := range c.Limits {
+			out.Limits[ch.name(ev)] = n
+		}
+	}
 	return out, ch, nil
 }
 

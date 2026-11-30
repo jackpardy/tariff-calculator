@@ -97,7 +97,7 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	if err := p.st.SetLevels(r.Context(), c.ID, changed.Levels, changed.Split); err != nil {
+	if err := p.st.SetLevels(r.Context(), c.ID, changed, ch.Renamed); err != nil {
 		failed(w, r, err)
 		return
 	}
@@ -119,7 +119,9 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	notice := "Trampoline levels changed." + notOffered(entries, changed) + recheckedNotice(entries, c.Competition, changed, replaced)
+	rechecked := recheckedNotice(entries, c.Competition, changed, replaced)
+	entries, moved := movedEntries(entries, ch)
+	notice := "Trampoline levels changed." + moved + notOffered(entries, changed) + rechecked
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)
 		return
@@ -127,22 +129,23 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 	backToSettings(w, r, notice)
 }
 
-// recheckedNotice says how many live entries at a level replaced by a copy
-// of the same name show problems now, against the new copy, and how many did
-// before ("" for no entries at one). Entries at a level renamed are in a
-// level no longer offered (notOffered).
+// recheckedNotice says how many live entries at a replaced level show
+// problems now, against the new copy (at its new name, if renamed), and how
+// many did before ("" for no entries at one).
 func recheckedNotice(entries []store.Entry, was, now competitions.Competition, replaced map[string]competitions.Level) string {
 	n, before, after := 0, 0, 0
 	for _, e := range live(entries) {
 		l, ok := replaced[e.Entry.Level]
-		if e.Entry.Discipline != competitions.Trampoline || !ok || l.Custom.Name != e.Entry.Level {
+		if e.Entry.Discipline != competitions.Trampoline || !ok {
 			continue
 		}
 		n++
 		if showsProblems(was, e.Entry) {
 			before++
 		}
-		if showsProblems(now, e.Entry) {
+		moved := e.Entry
+		moved.Level = l.Custom.Name
+		if showsProblems(now, moved) {
 			after++
 		}
 	}
@@ -151,6 +154,35 @@ func recheckedNotice(entries []store.Entry, was, now competitions.Competition, r
 	}
 	return fmt.Sprintf(" %s at a level with a new copy: %d now %s problems (%d before). Coaches' sign-offs and your checks are kept.",
 		views.Count(n, "entry is", "entries are"), after, map[bool]string{true: "shows", false: "show"}[after == 1], before)
+}
+
+// movedEntries are the entries as a change moved them: those at a renamed
+// level at its new name (Store.SetLevels), with what the notice says of each
+// rename that moved live entries.
+func movedEntries(entries []store.Entry, ch competitions.LevelChange) ([]store.Entry, string) {
+	out := slices.Clone(entries)
+	var said string
+	for _, r := range ch.Renamed {
+		n := 0
+		for i, e := range out {
+			if e.Entry.Discipline != competitions.Trampoline || e.Entry.Level != r[0] {
+				continue
+			}
+			out[i].Entry.Level = r[1]
+			if !e.Withdrawn && e.Waiting == 0 {
+				n++
+			}
+		}
+		switch n {
+		case 0:
+			said += fmt.Sprintf(" %s is now %s.", r[0], r[1])
+		case 1:
+			said += fmt.Sprintf(" %s is now %s: its entry moved with it.", r[0], r[1])
+		default:
+			said += fmt.Sprintf(" %s is now %s: its %d entries moved with it.", r[0], r[1], n)
+		}
+	}
+	return out, said
 }
 
 // showsProblems says whether an entry shows a problem when checked against

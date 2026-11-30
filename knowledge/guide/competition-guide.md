@@ -158,8 +158,8 @@ pair's one routine), checked as the Routine Builder checks them.
   sign-offs and your checks stay. Entries at a level you take away stay too,
   each showing a problem until you move or remove it. A copy with a new
   name renames the level: men and women and the timetable's setup follow,
-  and you're asked about judges who said "up to" the old name, but entries
-  at the old name need moving.
+  its entries and limit move with it, and you're asked about judges who said
+  "up to" the old name.
 - **Links for your helpers** (under **Links** on the Settings page): tap
   **Make a link**, name it (who it's for) and choose what it can do: **Checking cards** (for
   difficulty judges: check cards, add notes, review videos), **Chairs of
