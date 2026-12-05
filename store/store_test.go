@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"tariffCalculator/competitions"
+	"tariffCalculator/requirements"
 )
 
 var ctx = context.Background()
@@ -953,6 +954,68 @@ func TestLevelOrderMigration(t *testing.T) {
 }
 
 func got0[T any](v T) T { return v }
+
+func TestSetLevels(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	s := open(t, &now)
+	own := &requirements.Level{Format: 1, Name: "Club Novice", First: requirements.Exercise{Options: []string{"builtin:bucs-l3-option-1"}}}
+	comp := competition()
+	comp.Levels = append(comp.Levels, competitions.Level{Custom: own, Own: "level-1"})
+	c, admin, err := s.CreateCompetition(ctx, comp)
+	must(t, err)
+	club, _, _ := s.CreateClub(ctx, "UCD")
+	a, _, _ := s.Join(ctx, club.ID, "A")
+	b, _, _ := s.Join(ctx, club.ID, "B")
+	must(t, s.AttachClub(ctx, club.ID, c.ID))
+	novice := entry("A")
+	novice.Level, novice.Exercises[1].Option = "Club Novice", "builtin:bucs-l3-option-1"
+	must(t, s.SaveMemberEntry(ctx, a.ID, c.ID, novice))
+	must(t, s.SaveMemberEntry(ctx, b.ID, c.ID, entry("B")))
+	_, err = s.Send(ctx, club.ID, c.ID, []string{a.ID, b.ID})
+	must(t, err)
+	sent, err := s.Entries(ctx, c.ID)
+	must(t, err)
+	for _, e := range sent {
+		must(t, s.MarkChecked(ctx, c.ID, e.ID, true, ""))
+	}
+
+	// Club Novice renamed Club Starter: A's entry follows, B's stays.
+	renamed := *own
+	renamed.Name = "Club Starter"
+	changed := c.Competition
+	changed.Levels = []competitions.Level{{Ref: "builtin-level:bucs-l3"}, {Custom: &renamed, Own: "level-1"}}
+	changed.Split = competitions.Split{Mode: competitions.SplitSome, Levels: []string{"Club Starter"}}
+	changed.Limits = map[string]int{"Club Starter": 4}
+	must(t, s.SetLevels(ctx, c.ID, changed, [][2]string{{"Club Novice", "Club Starter"}}))
+	got, err := s.CompetitionByAdmin(ctx, admin)
+	must(t, err)
+	if len(got.Levels) != 2 || got.Levels[1].Custom == nil || got.Levels[1].Custom.Name != "Club Starter" || got.Levels[1].Own != "level-1" {
+		t.Errorf("the levels are changed, an own level's browser id kept: %+v", got.Levels)
+	}
+	if !slices.Equal(got.Split.Levels, []string{"Club Starter"}) || got.Limits["Club Starter"] != 4 {
+		t.Errorf("and the split and limits with them: %+v %v", got.Split, got.Limits)
+	}
+	sent, err = s.Entries(ctx, c.ID)
+	must(t, err)
+	levels := map[string]string{}
+	for _, e := range sent {
+		levels[e.Entry.Gymnast] = e.Entry.Level
+		if e.CheckedAt.IsZero() {
+			t.Errorf("%s's checked mark is kept", e.Entry.Gymnast)
+		}
+	}
+	if levels["A"] != "Club Starter" || levels["B"] != "BUCS L3" {
+		t.Errorf("the competition's copies: %v", levels)
+	}
+	mine, err := s.MemberEntries(ctx, a.ID)
+	must(t, err)
+	if len(mine) != 1 || mine[0].Entry.Level != "Club Starter" || !mine[0].Checked {
+		t.Errorf("the member's own copy follows, still the same as sent: %+v", mine)
+	}
+	if err := s.SetLevels(ctx, "nope", changed, nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a competition that isn't there: %v", err)
+	}
+}
 
 func TestOfficials(t *testing.T) {
 	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)

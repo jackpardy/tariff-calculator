@@ -12,7 +12,7 @@ function requirementsPage() {
         asking: '', // the row asked about deleting: 'set:<id>' or 'level:<id>'
         savingAnyway: null, // a save with problems asked about: {where ('editor' or 'writer'), text, resolve}
         requirementNames: {}, // built-in requirements' names by reference
-        editing: null, // {id, title, kind}: the set or level ('set' or 'level') open in the editor (id null until first saved)
+        editing: null, // {id, title, kind, forForm}: the set or level ('set' or 'level') open in the editor (id null until first saved)
         levelWriting: null, // requirements written for one of the open level's exercises: {key, id, title}
         levelKeepToo: false, // and kept in Your requirements too
         importing: false,
@@ -24,6 +24,7 @@ function requirementsPage() {
         setRoutineName: '',
         importText: '',
         toast: '',
+        forForm: null, // the form a new level is being made for ({url} to go back to), from /requirements?new=level
         coachLinks: [], // club coach pages saved in this browser, to save requirements to as a club level (ADR 0011)
         personLinks: [], // personal pages saved in this browser, to keep requirements on (ADR 0013)
 
@@ -46,6 +47,21 @@ function requirementsPage() {
                 this.builtinLevels = data.levels || {};
                 this.requirementNames = data.names || {};
             } catch (e) { /* no built-in levels */ }
+            // ?new=level opens a new level at once; one sent from a form being
+            // filled in (FormDraft) goes back to it once saved.
+            if (new URLSearchParams(location.search).get('new') === 'level') {
+                const draft = FormDraft.pending();
+                if (draft) { this.forForm = { url: draft.url }; }
+                this.$nextTick(() => {
+                    this.newLevel();
+                    if (this.forForm) { this.editing.forForm = true; }
+                });
+            }
+            // A field is posted when it loses focus, so Close clicked straight
+            // after typing sees the editor as it was: note the typing itself.
+            document.addEventListener('input', (event) => {
+                if (this.editing && event.target.closest?.('#editor-area')) { this.editing.typed = true; }
+            });
             document.body.addEventListener('htmx:responseError', (event) => {
                 if (event.detail.target.closest('#editor-area')) {
                     this.flash(`Couldn't open that: ${event.detail.xhr.responseText.trim()}`);
@@ -62,6 +78,8 @@ function requirementsPage() {
                 values: { set: JSON.stringify(set) },
             }).then(() => { this.markClean(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
         },
+        // editorChanged says whether the open editor has changes not saved.
+        editorChanged() { return this.editorJSON() !== this.editing?.clean || Boolean(this.editing?.typed); },
         // editorJSON is what the open editor would save now.
         editorJSON() {
             const form = document.querySelector('#editor-area form');
@@ -245,10 +263,11 @@ function requirementsPage() {
                 this.sets.push({ id: this.editing.id, set, described });
             }
             SetStore.save(this.sets);
-            this.editing.title = `Edit ${set.name}`;
-            this.markClean();
+            const id = this.editing.id;
+            this.closeEditor(true);
             this.flash(`Saved ${set.name}.`);
-            await this.keepAgain('set', this.sets.find((s) => s.id === this.editing.id));
+            this.showSaved(id);
+            await this.keepAgain('set', this.sets.find((s) => s.id === id));
         },
         async saveLevel() {
             const form = document.getElementById('level-editor');
@@ -287,17 +306,47 @@ function requirementsPage() {
                 this.levels.push({ id: this.editing.id, level });
             }
             LevelStore.save(this.levels);
-            this.editing.title = `Edit ${level.name}`;
-            // The editor shows the copies it now uses.
-            if (copied) { this.openLevel(level, this.editing.title, this.editing.id); } else { this.markClean(); }
+            const id = this.editing.id;
+            const madeForForm = this.forForm && this.editing.forForm;
+            this.closeEditor(true);
             this.flash(`Saved ${level.name}.`);
-            await this.keepAgain('level', this.levels.find((l) => l.id === this.editing.id));
+            this.showSaved(id);
+            await this.keepAgain('level', this.levels.find((l) => l.id === id));
+            if (madeForForm) { this.backToForm(id); }
+        },
+        // leaveForForm leaves the level editor opened for a form: with changes
+        // not saved it asks first (confirmClose), then goes back as if the form
+        // had been left alone, unless they're to be discarded (discard).
+        leaveForForm(discard = false) {
+            if (!discard && (this.editorChanged() || this.levelWriting)) {
+                this.confirmClose = true;
+                return;
+            }
+            this.backToForm();
+        },
+        // backToForm goes back to the form a level was made for, with the
+        // level (id) to tick there, or none: the form is put back as it was.
+        backToForm(id = null) {
+            const url = this.forForm.url;
+            if (id) { FormDraft.added(id); }
+            location.href = url;
+        },
+        // showSaved scrolls to a row just saved and picks it out for a moment.
+        showSaved(id) {
+            this.$nextTick(() => {
+                const row = document.querySelector(`[data-item-id="${id}"]`);
+                if (!row) { return; }
+                row.scrollIntoView({ block: 'center' });
+                row.classList.remove('comp-picked');
+                void row.offsetWidth;
+                row.classList.add('comp-picked');
+            });
         },
         // closeEditor closes the editor; with changes not saved, it asks first
         // (confirmClose shows the question in the editor's head), unless
         // they're to be discarded (discard).
         closeEditor(discard = false) {
-            if (!discard && this.editing && (this.editorJSON() !== this.editing.clean || this.levelWriting)) {
+            if (!discard && this.editing && (this.editorChanged() || this.levelWriting)) {
                 this.confirmClose = true;
                 return;
             }

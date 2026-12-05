@@ -13,7 +13,8 @@ import (
 )
 
 // Carrying judges' levels over a rename (ADR 0017, 2026-11-13). A level
-// renamed on the events settings leaves the offers that said "up to" its old
+// renamed on the events settings, or an own trampoline level replaced by a
+// copy of another name (setLevels), leaves the offers that said "up to" its old
 // name flagged. The organiser is asked, once the change is saved, whether to
 // carry them to the new name; nothing is carried unless they say. A rename
 // they leave is kept with the competition's officials settings, so the
@@ -22,13 +23,16 @@ import (
 // carryKey is a rename as the form posts it: its discipline and old name.
 func carryKey(r competitions.LevelRename) string { return r.Discipline + ":" + r.From }
 
-// noteRenames keeps the levels the change renamed, to carry later. It says
-// whether any offer names one.
-func (p *competitionPages) noteRenames(ctx context.Context, c store.Competition, changed competitions.Competition) (bool, error) {
+// noteRenames keeps the levels the change renamed, to carry later: tumbling
+// and DMT's, found by comparing their lines, and trampoline's, own levels
+// replaced by a copy of another name (setLevels). It says whether any offer
+// names one.
+func (p *competitionPages) noteRenames(ctx context.Context, c store.Competition, changed competitions.Competition, trampoline [][2]string) (bool, error) {
 	settings := c.Officials
 	for _, d := range []string{competitions.Tumbling, competitions.DMT} {
 		settings.NoteRenames(d, competitions.RenamedLevels(c.LevelNames(d), changed.LevelNames(d)))
 	}
+	settings.NoteRenames(competitions.Trampoline, trampoline)
 	if slices.Equal(settings.Renamed, c.Officials.Renamed) {
 		return false, nil
 	}

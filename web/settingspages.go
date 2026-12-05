@@ -33,7 +33,7 @@ var settingsGroups = map[string]string{
 	"/links": "links", "/links/{id}/remove": "links", "/ties/remove": "links",
 	"/deadline": "deadlines", "/later-deadlines": "deadlines",
 	"/limits": "limits",
-	"/events": "events", "/split": "events",
+	"/levels": "events", "/events": "events", "/split": "events",
 	"/signoff": "signoff", "/approve-coaches": "signoff",
 	"/video": "video", "/live": "live", "/no-wait": "notify", "/individuals": "individuals",
 	"/messages":     "messages",
@@ -80,7 +80,7 @@ func (p *competitionPages) renderSettings(w http.ResponseWriter, r *http.Request
 		LiveDate: liveDate, LiveTime: liveTime,
 		NotifyOn: p.notifyLink("/") != "", NoWait: c.NoWait, Messages: c.Messages, ClubsSend: c.ClubsSend,
 		Limits: limitFields(c, entries), Video: videoForm(c.Video), Split: splitForm(c.Split, c.EventNames()),
-		Events: eventsForm(c.Competition), LevelOrder: levelOrderForm(c.Competition),
+		Levels: levelsForm(c.Competition), Events: eventsForm(c.Competition), LevelOrder: levelOrderForm(c.Competition),
 		Copy:      views.CopyRow{Show: can(r, "POST", "/copy"), Rehearsal: canRehearse(c, p.now())},
 		Rehearsal: c.Rehearsal(), RehearsalDeletes: c.DeletesAt.In(local).Format("Monday 2 January 2006"), RehearsalExtended: c.Extended,
 	}

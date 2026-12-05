@@ -476,3 +476,15 @@ func TestLevelOrderPages(t *testing.T) {
 		}
 	}
 }
+
+// A refused form keeps the own levels ticked (named for the page to tick again).
+func TestRefusedFormKeepsOwnLevelsTicked(t *testing.T) {
+	h := competitionServer(t)
+	bad := newCompetition()
+	bad.Set("name", "")
+	bad.Add("custom", `{"level":{"format":1,"name":"Club novice","first":{"options":["set-x"]}},"sets":{"set-x":{"format":1,"name":"Novice voluntary","rules":[]}}}`)
+	rec := do(t, h, http.MethodPost, "/competitions", bad)
+	if body := rec.Body.String(); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(body, `data-ticked="[&#34;Club novice&#34;]"`) {
+		t.Errorf("the refused form names the own levels ticked: %d %s", rec.Code, body)
+	}
+}
