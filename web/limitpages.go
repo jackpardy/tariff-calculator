@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 func (p *competitionPages) registerLimits(handle func(string, http.HandlerFunc)) {
 	handle("POST /competitions/admin/{token}/limits", p.setLimits)
 	handle("POST /competitions/admin/{token}/entries/{id}/let-in", p.letIn)
+	handle("POST /competitions/admin/{token}/entries/{id}/partner-dealt-with", p.partnerDealtWith)
 }
 
 // splitWaiting are the entries in, and those waiting.
@@ -255,6 +257,25 @@ func limitMovesText(in, out int, done bool) string {
 // (UCD), BUCS L3".
 func limitMoveName(e store.Entry) string {
 	return e.Entry.Gymnasts() + " (" + clubOf(e) + "), " + e.Entry.Event()
+}
+
+// partnerDealtWith clears the "may need a new partner" flag on a pair's
+// entry, for when the organiser has sorted the pair out some other way.
+func (p *competitionPages) partnerDealtWith(w http.ResponseWriter, r *http.Request) {
+	c, ok := p.admin(w, r)
+	if !ok {
+		return
+	}
+	switch err := p.st.PartnerDealtWith(r.Context(), c.ID, r.PathValue("id")); {
+	case errors.Is(err, store.ErrNotFound):
+		noteRefused(w)
+		seeOther(w, r, adminPath(r.PathValue("token"))+"/entries/"+r.PathValue("id"), "That pair isn't flagged; nothing was changed.")
+		return
+	case err != nil:
+		failed(w, r, err)
+		return
+	}
+	seeOther(w, r, adminPath(r.PathValue("token"))+"/entries/"+r.PathValue("id"), "Marked as dealt with: the pair isn't flagged any more.")
 }
 
 // letIn lets an entry in over its event's limit (on=1), or takes that back.

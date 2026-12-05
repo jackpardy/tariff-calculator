@@ -291,6 +291,7 @@ who.
 | Held for changes | On hold | "On hold: the organiser asks for changes" / "On hold: changed, send it again" |
 | Problems on its card | 1 problem, 2 problems | the problems listed under the chip |
 | Removed / withdrawn | Removed / Withdrawn | "Removed by the organiser" |
+| A late request the club closed by removing its member | Withdrawn by the club (stopped) | "Withdrawn: UCD removed Ann Ryan on 12 Nov (by Club admin); no fee." |
 | Removed by its club (the member or coach, or the club itself, removed after sending) | Removed by the club | "UCD removed Ann Ryan on 11 Nov, by Club admin, after entries closed" |
 | An official's offer their club took back | Offer taken back by the club | Officials' "Offers taken back by their club" list |
 

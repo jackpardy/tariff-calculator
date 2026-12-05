@@ -414,6 +414,17 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 	if t.late() {
 		canAsk = lateNewOpen(c, p.now()) && (t.entry.ID == "" || has)
 	}
+	// A request the club sent stays with the organiser: a member whose club
+	// doesn't let them send can answer on its thread, but changing it is for
+	// their comp sec.
+	kind := competitions.LateRoutines
+	if t.late() {
+		kind = competitions.LateNew
+	}
+	clubSent := has && latest.Open() && latest.Sent() && t.heldFor(kind)
+	if clubSent {
+		canAsk = false
+	}
 	if !canAsk && !has {
 		noteRefused(w)
 		message(w, r, http.StatusConflict, "No late changes", "Late changes can be asked for only after changes to entries close, where the organiser allows them. Until then, change the entry as usual.")
@@ -434,6 +445,10 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	var problems []string
 	if r.Method == http.MethodPost {
+		if clubSent {
+			refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; you can still answer on its thread. Nothing was changed.")
+			return
+		}
 		if !canAsk {
 			refuse(w, r, t.back, "That can't be asked for now; nothing was sent.")
 			return
@@ -459,6 +474,9 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case errors.Is(err, store.ErrNotAllowed):
 				problems = []string{err.Error()}
+			case errors.Is(err, store.ErrLateSent):
+				refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; nothing was changed.")
+				return
 			case err != nil:
 				failed(w, r, err)
 				return
@@ -575,6 +593,9 @@ func (p *competitionPages) askLate(w http.ResponseWriter, r *http.Request, t lat
 	held := t.heldFor(competitions.LateNew)
 	asked, err := p.st.AskToEnterLate(r.Context(), c.ID, t.member, discipline, posted, t.who, note, t.from, held)
 	switch {
+	case errors.Is(err, store.ErrLateSent):
+		refuse(w, r, t.back, "This request has gone to the organiser already. To change it, ask your club's competition secretary; nothing was changed.")
+		return
 	case errors.Is(err, store.ErrNotAllowed):
 		refuse(w, r, t.back, "The organiser isn't taking late entries; nothing was sent.")
 		return
@@ -713,6 +734,8 @@ func lateStatusText(c store.Competition, r store.LateRequest, signed bool) strin
 		return s
 	case store.LateRejected:
 		return what + ": turned down. " + r.Reason
+	case store.LateWithdrawn:
+		return what + ". Withdrawn: " + r.Reason + " on " + r.DecidedAt.In(local).Format("2 Jan") + " (by " + r.DecidedBy + "); no fee."
 	}
 	if !r.Sent() {
 		return what + ", saved " + r.At.In(local).Format("2 Jan, 15:04") + ": not sent yet. " + clubSendsLate
@@ -741,6 +764,8 @@ func lateState(c store.Competition, r store.LateRequest, signed bool) (string, v
 		return "Accepted", views.Done
 	case r.Status == store.LateRejected:
 		return "Turned down", views.Stopped
+	case r.Status == store.LateWithdrawn:
+		return "Withdrawn by the club", views.Stopped
 	case !r.Sent():
 		return "Not sent yet", views.NotYet
 	case !c.Signoff:
@@ -832,6 +857,9 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		v := views.LateRequestView{ID: req.ID, Who: req.Who, Kind: competitions.LateKindName(req.Kind), Gymnast: req.Entry.Gymnasts(),
 			From: e.Entry.Event(), To: req.Entry.Event(), Note: req.Note, At: req.At.In(local).Format("2 Jan, 15:04"),
 			Waiting: req.Open(), Status: lateStatusText(c, req, signed), Link: base + "/entries/" + req.EntryID}
+		if _, in := byID[req.EntryID]; !in {
+			v.Link = "" // a late entry the club withdrew: its copy went
+		}
 		if req.Kind == competitions.LateNew {
 			v.From = ""
 		}
@@ -847,6 +875,9 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		if c.Signoff {
 			v.Signoff = &views.SignoffView{Required: true, Signed: req.SignedOff(), By: req.SignedBy, Note: req.SignNote,
 				Unapproved: req.SignedOff() && !signed}
+			if again, ok := strings.CutPrefix(req.SignNote, store.SignoffAgainPrefix); ok && !req.SignedOff() {
+				v.Signoff.Note, v.Signoff.Again = "", again
+			}
 		}
 		if req.Thread != "" {
 			if k, err := p.st.Concern(ctx, c.ID, req.Thread); err == nil {
@@ -916,7 +947,8 @@ func (p *competitionPages) lateChecks(ctx context.Context, c store.Competition, 
 	if limit := c.Limits[event]; limit > 0 {
 		in, waiting := 0, 0
 		for _, o := range entries {
-			if o.ID != e.ID && o.Entry.Event() == event && !o.Withdrawn {
+			// One let in is over the limit and takes no place (markWaiting).
+			if o.ID != e.ID && o.Entry.Event() == event && !o.Withdrawn && !o.LetIn {
 				if o.Waiting > 0 {
 					waiting++
 				} else {
@@ -1032,6 +1064,9 @@ func (p *competitionPages) acceptLate(w http.ResponseWriter, r *http.Request) {
 		came(ctx)
 	}
 	switch {
+	case errors.Is(err, store.ErrLateGone):
+		refuse(w, r, back, "That entry is out of the competition, or its member has been removed by their club, so it can't be accepted: turn it down if it's still open; nothing was changed.")
+		return
 	case errors.Is(err, store.ErrNotFound):
 		refuse(w, r, back, "That request has been decided already, or its entry was withdrawn; nothing was changed.")
 		return

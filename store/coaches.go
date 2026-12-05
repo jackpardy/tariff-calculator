@@ -91,7 +91,8 @@ func (s *Store) CoachByLink(ctx context.Context, token string) (Coach, error) {
 		return Coach{}, err
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT id, club_id, name, signs_off, created_at, COALESCE(person_id, id),
-		(SELECT last_used FROM clubs WHERE clubs.id = coaches.club_id) FROM coaches WHERE `+where, args...).
+		(SELECT last_used FROM clubs WHERE clubs.id = coaches.club_id) FROM coaches WHERE (`+where+`)
+		AND NOT EXISTS (SELECT 1 FROM clubs WHERE clubs.id = coaches.club_id AND clubs.rehearsal_id IS NOT NULL)`, args...).
 		Scan(&c.ID, &c.ClubID, &c.Name, &c.SignsOff, &created, &c.PersonID, &used)
 	if err != nil {
 		return Coach{}, notFound(err)

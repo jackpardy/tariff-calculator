@@ -143,22 +143,23 @@ func (s *Store) ClubHeldOffers(ctx context.Context, clubID, competitionID string
 
 // sendOffers makes the competition's officials from a club exactly what its
 // members offer now, keeping the organiser's qualified marks. It's part of
-// sending the club's entries.
-func sendOffers(ctx context.Context, tx *sql.Tx, clubID, clubName, competitionID, now string) error {
+// sending the club's entries. With member, it's that member's offer alone.
+func sendOffers(ctx context.Context, tx *sql.Tx, clubID, clubName, competitionID, now, member string) error {
 	// An offer the club took back stays, marked, until the member offers
 	// again (keepOffers).
 	if _, err := tx.ExecContext(ctx, `DELETE FROM officials WHERE competition_id = $1 AND club_id = $2 AND NOT added AND taken_back_at = ''
+		AND ($3 = '' OR member_id = $3)
 		AND NOT EXISTS (SELECT 1 FROM member_offers mo WHERE mo.competition_id = $1 AND mo.member_id = officials.member_id)`,
-		competitionID, clubID); err != nil {
+		competitionID, clubID, member); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO officials (id, competition_id, club_id, member_id, club_name, name, offer, updated_at)
 		SELECT 'o' || $1 || mo.member_id, $1, $2, mo.member_id, $4, m.name, mo.offer, $3
 		FROM member_offers mo JOIN members m ON m.id = mo.member_id
-		WHERE m.club_id = $2 AND mo.competition_id = $1
+		WHERE m.club_id = $2 AND mo.competition_id = $1 AND ($5 = '' OR mo.member_id = $5)
 		ON CONFLICT (competition_id, member_id) DO UPDATE SET offer = excluded.offer, name = excluded.name,
 			club_name = excluded.club_name, updated_at = excluded.updated_at, taken_back_at = '', taken_back_by = '', person_key = ''`,
-		competitionID, clubID, now, clubName)
+		competitionID, clubID, now, clubName, member)
 	return err
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -61,7 +62,7 @@ func (s *Store) clubBy(ctx context.Context, where string, args ...any) (Club, er
 	var created, used string
 	ms := &c.MemberSends
 	err := s.db.QueryRowContext(ctx, `SELECT id, name, join_token, coaches_see_all, skills_open, created_at, last_used,
-		member_sends_entries, member_sends_changes, member_asks_late_changes, member_asks_late_entries FROM clubs WHERE `+where, args...).
+		member_sends_entries, member_sends_changes, member_asks_late_changes, member_asks_late_entries FROM clubs WHERE rehearsal_id IS NULL AND (`+where+`)`, args...).
 		Scan(&c.ID, &c.Name, &c.JoinLink, &c.CoachesSeeAll, &c.SkillsOpen, &created, &used, &ms.Entries, &ms.Changes, &ms.LateChanges, &ms.LateEntries)
 	if err != nil {
 		return Club{}, notFound(err)
@@ -120,8 +121,19 @@ func (s *Store) ClubByJoinLink(ctx context.Context, token string) (Club, error) 
 	return s.clubBy(ctx, "join_hash = $1", hash(token))
 }
 
+// ErrRehearsalClub is a club that belongs to a rehearsal copy of a
+// competition: no club link opens it, or is made for it.
+var ErrRehearsalClub = errors.New("that club belongs to a rehearsal copy, which no club link opens")
+
 // ReplaceClubAdmin gives a club a new admin link, which ends the old one.
 func (s *Store) ReplaceClubAdmin(ctx context.Context, id string) (string, error) {
+	var rehearsal sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT rehearsal_id FROM clubs WHERE id = $1`, id).Scan(&rehearsal); err != nil {
+		return "", notFound(err)
+	}
+	if rehearsal.Valid {
+		return "", ErrRehearsalClub
+	}
 	admin := newToken()
 	return admin, affected(s.db.ExecContext(ctx, `UPDATE clubs SET admin_hash = $1 WHERE id = $2`, hash(admin), id))
 }
@@ -200,7 +212,8 @@ func (s *Store) MemberByLink(ctx context.Context, token string) (Member, error) 
 		return Member{}, err
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT id, club_id, name, COALESCE(coach_id, ''), created_at, COALESCE(person_id, id),
-		(SELECT last_used FROM clubs WHERE clubs.id = members.club_id) FROM members WHERE `+where, args...).
+		(SELECT last_used FROM clubs WHERE clubs.id = members.club_id) FROM members WHERE (`+where+`)
+		AND NOT EXISTS (SELECT 1 FROM clubs WHERE clubs.id = members.club_id AND clubs.rehearsal_id IS NOT NULL)`, args...).
 		Scan(&m.ID, &m.ClubID, &m.Name, &m.CoachID, &created, &m.PersonID, &used)
 	if err != nil {
 		return Member{}, notFound(err)
@@ -529,6 +542,19 @@ func (s *Store) ClubEntries(ctx context.Context, clubID, competitionID string) (
 // sent for members who have since withdrawn or been removed. It says which
 // entries it sent and which it left out, and why.
 func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberIDs []string) (SendResult, error) {
+	return s.send(ctx, clubID, competitionID, memberIDs, "", false)
+}
+
+// SendOwn is a member sending what they just saved themselves: their entry
+// for one discipline, and their own offer to judge or help, if any, and
+// nothing of anyone else's, or of their other disciplines.
+func (s *Store) SendOwn(ctx context.Context, clubID, competitionID, memberID, discipline string) (SendResult, error) {
+	return s.send(ctx, clubID, competitionID, []string{memberID}, discipline, true)
+}
+
+// send is Send; with discipline, only that discipline's entries of those
+// members; with own, only those members' offers go with them.
+func (s *Store) send(ctx context.Context, clubID, competitionID string, memberIDs []string, discipline string, own bool) (SendResult, error) {
 	var result SendResult
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var name string
@@ -582,7 +608,7 @@ func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberID
 			}
 			chosen = nil
 			for _, p := range all {
-				if want[p.member] {
+				if want[p.member] && (discipline == "" || p.discipline == discipline) {
 					chosen = append(chosen, p)
 				}
 			}
@@ -652,7 +678,11 @@ func (s *Store) Send(ctx context.Context, clubID, competitionID string, memberID
 			return err
 		}
 		// What members offer to judge and help goes with the club's entries.
-		if err := sendOffers(ctx, tx, clubID, name, competitionID, now); err != nil {
+		offersOf := ""
+		if own {
+			offersOf = memberIDs[0]
+		}
+		if err := sendOffers(ctx, tx, clubID, name, competitionID, now, offersOf); err != nil {
 			return err
 		}
 		return touch(ctx, tx, clubID, now)

@@ -15,6 +15,9 @@ type Found struct {
 	Date  string    // a competition's day, as DateLayout; "" for a club
 	Used  time.Time // a club's last use; zero for a competition
 	Count int       // a competition's entries, or a club's members
+	// Note says what a competition is when it isn't a real one: "rehearsal
+	// copy of X" or "set-up kept"; "" otherwise.
+	Note string
 }
 
 // Find lists the competitions and clubs whose name contains every one of
@@ -31,16 +34,25 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 		return true
 	}
 	var out []Found
-	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.date, (SELECT COUNT(*) FROM entries e WHERE e.competition_id = c.id)
+	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.date, (SELECT COUNT(*) FROM entries e WHERE e.competition_id = c.id),
+		c.made_as, c.copied_from, c.setup_kept_at <> ''
 		FROM competitions c ORDER BY c.date, c.name`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		f := Found{Kind: "competition"}
-		if err := rows.Scan(&f.ID, &f.Name, &f.Date, &f.Count); err != nil {
+		var madeAs, copiedFrom string
+		var kept bool
+		if err := rows.Scan(&f.ID, &f.Name, &f.Date, &f.Count, &madeAs, &copiedFrom, &kept); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		switch {
+		case madeAs == MadeRehearsal:
+			f.Note = "rehearsal copy of " + copiedFrom
+		case kept:
+			f.Note = "set-up kept"
 		}
 		if match(f.Name) {
 			out = append(out, f)
@@ -51,7 +63,7 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 	}
 	rows.Close()
 	rows, err = s.db.QueryContext(ctx, `SELECT c.id, c.name, c.last_used, (SELECT COUNT(*) FROM members m WHERE m.club_id = c.id)
-		FROM clubs c ORDER BY c.name`)
+		FROM clubs c WHERE c.rehearsal_id IS NULL ORDER BY c.name`) // a rehearsal copy's clubs aren't real ones
 	if err != nil {
 		return nil, err
 	}

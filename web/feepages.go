@@ -125,12 +125,25 @@ func (p *competitionPages) accounts(ctx context.Context, c store.Competition) ([
 			payerOf[e.ID] = clubPayer(e.ClubID)
 		}
 	}
+	byEntry := map[string]store.Entry{}
+	for _, e := range all {
+		byEntry[e.ID] = e
+	}
 	for _, r := range late {
 		if r.Status != store.LateAccepted || r.Fee == 0 {
 			continue
 		}
+		what := competitions.LateKindName(r.Kind) + ": " + r.Entry.Gymnasts() + " · " + r.Entry.Event()
+		// Accepted, so the fee stays if the club later removed the entry.
+		if e := byEntry[r.EntryID]; e.ClubRemoved() && !e.Individual {
+			what += " (accepted; the club removed the entry afterwards)"
+			if _, ok := index[payerOf[r.EntryID]]; !ok {
+				index[payerOf[r.EntryID]] = len(out)
+				out = append(out, account{key: payerOf[r.EntryID], name: e.ClubName, club: true})
+			}
+		}
 		if i, ok := index[payerOf[r.EntryID]]; ok {
-			out[i].lines = append(out[i].lines, competitions.InvoiceLine{What: competitions.LateKindName(r.Kind) + ": " + r.Entry.Gymnasts() + " · " + r.Entry.Event(), Amount: r.Fee})
+			out[i].lines = append(out[i].lines, competitions.InvoiceLine{What: what, Amount: r.Fee})
 			out[i].due += r.Fee
 		}
 	}

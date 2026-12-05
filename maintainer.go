@@ -29,12 +29,28 @@ func findCommand(ctx context.Context, st *store.Store, args []string, out io.Wri
 	}
 	for _, f := range found {
 		if f.Kind == "competition" {
-			fmt.Fprintf(out, "competition  %s  %s  %d entries  %s\n", f.ID, orNone(f.Date), f.Count, f.Name)
+			note := ""
+			if f.Note != "" {
+				note = "  (" + f.Note + ")"
+			}
+			fmt.Fprintf(out, "competition  %s  %s  %d entries  %s%s\n", f.ID, orNone(f.Date), f.Count, f.Name, note)
 		} else {
 			fmt.Fprintf(out, "club         %s  last used %s  %d members  %s\n", f.ID, orNone(f.Used.Format("2006-01-02")), f.Count, f.Name)
 		}
 	}
 	return nil
+}
+
+// copyKind says what a competition that isn't a real one is: "a rehearsal
+// copy of X" or "a kept set-up"; "" for a real one.
+func copyKind(c store.Competition) string {
+	switch {
+	case c.Rehearsal():
+		return "a rehearsal copy of " + c.CopiedFrom
+	case c.SetupKept():
+		return "a kept set-up (its people were deleted)"
+	}
+	return ""
 }
 
 func orNone(s string) string {
@@ -61,6 +77,7 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 		return errors.New("usage: new-admin-link competition|club <id> [--yes]")
 	}
 	kind, id := rest[0], rest[1]
+	reader := bufio.NewReader(in)
 	var name string
 	if kind == "competition" {
 		c, err := st.Competition(ctx, id)
@@ -68,6 +85,15 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 			return fmt.Errorf("no competition with that id: %w", err)
 		}
 		name = c.Name
+		// Not a real competition: say what it is, and ask again, even with --yes.
+		if what := copyKind(c); what != "" {
+			fmt.Fprintf(out, "%s is %s, not a real competition. Its organiser link is rarely what anyone lost.\nType the name again to replace its link anyway: ", name, what)
+			line, _ := reader.ReadString('\n')
+			if strings.TrimSpace(line) != name {
+				return errors.New("the name didn't match; nothing was changed")
+			}
+			fmt.Fprintln(out)
+		}
 	} else {
 		var err error
 		if name, err = st.ClubName(ctx, id); err != nil {
@@ -76,7 +102,7 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 	}
 	if !yes {
 		fmt.Fprintf(out, "This replaces the %s's admin link: the old one stops working at once.\nType the name to go ahead: %s\n> ", kind, name)
-		line, _ := bufio.NewReader(in).ReadString('\n')
+		line, _ := reader.ReadString('\n')
 		if strings.TrimSpace(line) != name {
 			return errors.New("the name didn't match; nothing was changed")
 		}
@@ -89,7 +115,9 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 			err = st.Record(ctx, id, "Maintainer", "The maintainer replaced the admin link, at the organiser's request")
 		}
 	} else {
-		if token, err = st.ReplaceClubAdmin(ctx, id); err == nil {
+		if token, err = st.ReplaceClubAdmin(ctx, id); errors.Is(err, store.ErrRehearsalClub) {
+			return errors.New("that club belongs to a rehearsal copy of a competition, not a real club: find the real one with find; nothing was changed")
+		} else if err == nil {
 			path = web.ClubAdminLinkPath(token)
 			err = st.RecordClub(ctx, id, "Maintainer", "The maintainer replaced the admin link, at the club's request")
 		}
