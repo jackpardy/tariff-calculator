@@ -80,6 +80,9 @@ type Level struct {
 	Ref    string                      `json:"ref,omitempty"`    // "builtin-level:<id>"
 	Custom *requirements.Level         `json:"custom,omitempty"` // a coach's own level
 	Sets   map[string]requirements.Set `json:"sets,omitempty"`   // the custom requirements its options name, by id
+	// Own is the id the coach's own level has in the browser it was copied
+	// from, if known, so a later copy of it is found even when renamed.
+	Own string `json:"own,omitempty"`
 	// With are levels paired with this one in a synchro event, e.g. BUCS L2
 	// with BUCS L1 for "BUCS L1/L2": flighted and ranked together, each pair
 	// doing one of them.

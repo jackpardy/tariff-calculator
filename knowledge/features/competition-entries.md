@@ -40,6 +40,7 @@ are `views/competitions.templ` (the layout and shared parts),
     - [Late changes](#late-changes) (late requests: late entries too)
     - [Limits and waiting lists](#limits-and-waiting-lists)
     - [Entry fees](#entry-fees)
+    - [A new level from the new-competition form](#a-new-level-from-the-new-competition-form)
     - [Going live](#going-live)
     - [Dashboard](#dashboard)
     - [One entry](#one-entry)
@@ -96,7 +97,7 @@ its number, so the four sections fit at 375px.
 holds what used to fold away on the entries page, in groups with a list of
 jump links at the top: Links (helpers' links for the organiser, the club
 link, the link for entering on their own), Entries and deadlines, Limits and waiting
-lists, Events and levels (events, order of levels, men and women), Sign-off
+lists, Events and levels (trampoline levels, other events, order of levels, men and women), Sign-off
 and coaches, Video, Going live, Telling people about changes (when people
 can ask to hear), Entering on their own, Messages to you, and Admin link and deleting (the
 organiser only). Each setting is a row saying how it's set, with **Change**
@@ -723,6 +724,33 @@ individual on their entry. No money goes through the tools. The demo
 charges €12 an entry (€15 synchro, €10 tumbling and DMT) and €25 a club,
 with some clubs paid and some part paid.
 
+## A new level from the new-competition form
+
+The form's **Your own levels** group (the levels saved in this browser,
+`static/js/competitions.js` `newCompetition`) is always shown. With no own
+levels it says "Levels you make on the Requirements page appear here." and
+has a **+ New level** button after the list; it opens by default when there
+are none or it holds a level ticked.
+
+**+ New level** keeps the whole form as a draft in `sessionStorage`
+(`FormDraft` in `static/js/sets.js`: every field, the own levels ticked, and
+the page to return to; nothing goes in the URL), then opens
+`/requirements?new=level`. The Requirements page opens a new level editor at
+once. When a draft is pending its head says "Making a level for your
+competition · Back without saving" (back puts the form back with no new
+level; Close does the same; both ask about unsaved changes first), and
+saving the level records its id in the draft and returns to the
+form. `?new=level` with no pending draft just opens a new level editor;
+without it the page is as before.
+
+Back on the form the draft is put back and cleared, the new level is ticked,
+every group holding a ticked level opened, the own levels scrolled into view, with "Added <name>." above the form.
+A draft older than a day, or kept for another page, is ignored and cleared.
+`FormDraft` takes any form and return URL, so the competition Settings page
+can use it too. A refused form (problems listed) keeps its own levels ticked:
+`create` echoes the names of those posted (`CompetitionForm.Custom`, as the
+group's `data-ticked`) and the script ticks the matching levels.
+
 ## Going live
 
 A new competition starts **private** (roadmap 2026-10-07), unless the form
@@ -1024,6 +1052,47 @@ A competition offers **events**: a discipline at a level.
   levels the organiser names, which are a level only, not checked yet. The
   organiser picks them when creating the competition and can change synchro,
   tumbling and DMT on the Settings page.
+- **Changing the trampoline levels** (2026-11-30): Settings, Events and
+  levels, **Trampoline levels** ("4 levels: 3 built-in, 1 your own"), first
+  in the group, opens the creation form's ticks: the built-in levels, with
+  those offered ticked; **Your own levels in this competition**, each own
+  level the competition holds by name, ticked (the competition keeps its own
+  copy, so they show even where the browser no longer has them); and **Your
+  own levels**, the browser's others, filled by `static/js/competitions.js`
+  (`ownLevels`, which fills the new-competition form too), always shown with
+  **+ New level**: as on the new form, the form is kept (`FormDraft`, with
+  Settings' own path to come back to), the level made on the Requirements
+  page, and back on Settings the Trampoline levels row is open as it was
+  left, the new level ticked and "Added Club open." said. Where the browser
+  has a copy of a held level that differs, **Use my latest copy** sits
+  beside it ("(now called Club starter)" if renamed). A held level is the
+  browser's if it came from it: own levels are now copied in with their id
+  in the browser (`Level.Own`); one copied before, or from another browser,
+  matches by name. Copies are compared with keys sorted and empty values
+  left out. `POST .../levels` (`setLevels`, `Competition.WithLevels`,
+  `Store.SetLevels`) keeps the organiser's order for levels that stay, a
+  replaced level in its place, and places new ones as when creating; it is
+  refused, with a notice, when `Validate` refuses it (no level in any
+  event, say) or two levels share a name. Entries stay where they are: in a level taken away, each shows
+  "the competition doesn't offer the level" until moved or removed, and the
+  notice counts them by level as the events' change does; at a level with a
+  new copy they're checked against it at once, and the notice says how many
+  now show problems and how many did before. Coaches' sign-offs and the
+  organiser's checked marks are kept (the owner's decision). A replaced
+  level of another name is a **rename**: the men and women split and the
+  timetable's separate flights, events' own times and rules follow it
+  (`Split.Follow`, `Setup.FollowLevels`), a level taken away is split and
+  timed on its own no more (a rule about it stays, to be seen), and judges'
+  offers that name the old name are asked about as for tumbling and DMT
+  ([ADR 0017](../../docs/adr/0017-judge-levels-by-role.md)). The level's
+  entries move with it, in the same transaction as the levels
+  (`Store.SetLevels`): the competition's copies (club and individual), the
+  members' own copies (so a club's entries stay "sent") and late changes
+  still to decide; sign-offs and checked marks are kept, and the history
+  isn't rewritten. Its limit follows too. The notice says "Club novice is
+  now Club starter: its 4 entries moved with it." A drafted
+  timetable's flights for a level taken away or renamed are flagged, as for
+  the other events.
 - A gymnast can enter **several events**: a member's competition page has a row per
   discipline (enter, change, withdraw each on its own), the club page and
   dashboard list each entry under its event ("Synchro BUCS L3", "Tumbling
@@ -1119,7 +1188,8 @@ is open, so ticking someone qualified keeps the list as it was, back at their ro
   level any more: ask them, or set it** on the organiser's Officials page,
   on the judge's own page, and as the reason in the seat dropdown's ask; a
   seat they hold is reported like any seat someone can't take. Offers aren't
-  rewritten by themselves when a tumbling or DMT level is renamed, but the
+  rewritten by themselves when a tumbling or DMT level is renamed (or an
+  own trampoline level replaced by a copy of another name), but the
   organiser is asked **after saving** the events: "You renamed T2 to Tier 2.
   7 judges said they can judge up to T2. Carry them over to Tier 2, or leave
   them for each judge to set again?" (several renames at once, a tick each,
