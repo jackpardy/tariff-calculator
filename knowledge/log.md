@@ -7,6 +7,9 @@ New lines start as files in [log/](log/), one per change, and are moved here, un
 * **Update**: An organiser can [change the trampoline levels](features/competition-entries.md#events-and-synchro-adr-0005-step-2) after creating the competition: built-in and own levels added or taken away, and an own level replaced by the browser's latest copy, its entries checked against it at once (sign-offs and checks kept); a renamed copy takes its entries, limit, the split, the timetable's setup and the ask about judges' levels with it.
 * **Update**: Saving on the [Requirements page](features/competition-entries.md) closes the editor, scrolls to the saved level or requirements and picks it out for a moment; before, a new level stayed open and turned into an "Edit" form.
 
+## 2026-11-16
+* **Update**: [Late requests and removal by the club](features/competition-entries.md#late-changes) now meet: removing a member, taking them out or deleting the club withdraws their open late requests (no fee, the organiser told), accepting one for an entry that is out is refused, an accepted partner change clears the new-partner flag (which the organiser can also mark dealt with), asking for sign-offs again reaches late requests, a member's own send sends only their own entry and offer, a member asking again no longer pulls a sent request back, the late page ignores entries let in over the limit, and the maintainer's `find` and `new-admin-link` leave a rehearsal copy's clubs alone.
+
 ## 2026-11-15
 * **Update**: A test of the timetable's out-of-date forms looked for the word "Sunday" on the page, which every page now carries on a Sunday in its made-at time, so it failed (and so did every pull request) on Sundays; it now compares the page with that time left out, and [testing](architecture/testing.md) says not to assert on text the real clock can put on a page.
 
