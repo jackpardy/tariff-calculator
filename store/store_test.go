@@ -777,7 +777,9 @@ func TestDisciplines(t *testing.T) {
 	if got, _ := s.CompetitionByAdmin(ctx, admin); len(got.Tumbling) != 1 || len(got.Synchro) != 1 || got.Synchro[0].Ref != "builtin-level:bucs-l3" {
 		t.Errorf("the other events are kept: %+v", got)
 	}
-	must(t, s.SetEvents(ctx, c.ID, got0(comp.Synchro), []string{"Novice", "Elite"}, []string{"Open"}))
+	more := c.Competition
+	more.Tumbling, more.DMT = []string{"Novice", "Elite"}, []string{"Open"}
+	must(t, s.SetEvents(ctx, c.ID, more, nil))
 	if got, _ := s.CompetitionByAdmin(ctx, admin); len(got.Tumbling) != 2 || len(got.DMT) != 1 {
 		t.Errorf("and can be changed: %+v", got)
 	}
@@ -953,8 +955,6 @@ func TestLevelOrderMigration(t *testing.T) {
 	}
 }
 
-func got0[T any](v T) T { return v }
-
 func TestSetLevels(t *testing.T) {
 	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
 	s := open(t, &now)
@@ -1013,6 +1013,63 @@ func TestSetLevels(t *testing.T) {
 		t.Errorf("the member's own copy follows, still the same as sent: %+v", mine)
 	}
 	if err := s.SetLevels(ctx, "nope", changed, nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a competition that isn't there: %v", err)
+	}
+}
+
+// A tumbling level renamed moves its entries, the DMT level of the same name
+// staying where it is.
+func TestSetEventsRenames(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	s := open(t, &now)
+	comp := competition()
+	comp.Tumbling, comp.DMT = []string{"Novice"}, []string{"Novice"}
+	c, admin, err := s.CreateCompetition(ctx, comp)
+	must(t, err)
+	club, _, _ := s.CreateClub(ctx, "UCD")
+	a, _, _ := s.Join(ctx, club.ID, "A")
+	must(t, s.AttachClub(ctx, club.ID, c.ID))
+	must(t, s.SaveMemberEntry(ctx, a.ID, c.ID, competitions.Entry{Gymnast: "A", Discipline: competitions.Tumbling, Level: "Novice"}))
+	must(t, s.SaveMemberEntry(ctx, a.ID, c.ID, competitions.Entry{Gymnast: "A", Discipline: competitions.DMT, Level: "Novice"}))
+	_, err = s.Send(ctx, club.ID, c.ID, []string{a.ID})
+	must(t, err)
+	sent, err := s.Entries(ctx, c.ID)
+	must(t, err)
+	for _, e := range sent {
+		must(t, s.MarkChecked(ctx, c.ID, e.ID, true, ""))
+	}
+
+	changed := c.Competition
+	changed.Tumbling = []string{"Starter"}
+	changed.Split = competitions.Split{Mode: competitions.SplitSome, Levels: []string{"Tumbling Starter"}}
+	changed.Limits = map[string]int{"Tumbling Starter": 6}
+	must(t, s.SetEvents(ctx, c.ID, changed, []competitions.LevelRename{{Discipline: competitions.Tumbling, From: "Novice", To: "Starter"}}))
+	got, err := s.CompetitionByAdmin(ctx, admin)
+	must(t, err)
+	if !slices.Equal(got.Tumbling, []string{"Starter"}) || !slices.Equal(got.DMT, []string{"Novice"}) ||
+		!slices.Equal(got.Split.Levels, []string{"Tumbling Starter"}) || got.Limits["Tumbling Starter"] != 6 {
+		t.Errorf("the events, split and limits are changed: %v %v %+v %v", got.Tumbling, got.DMT, got.Split, got.Limits)
+	}
+	sent, err = s.Entries(ctx, c.ID)
+	must(t, err)
+	events := map[string]bool{}
+	for _, e := range sent {
+		events[e.Entry.Event()] = true
+		if e.CheckedAt.IsZero() {
+			t.Errorf("%s's checked mark is kept", e.Entry.Event())
+		}
+	}
+	if !events["Tumbling Starter"] || !events["DMT Novice"] || len(events) != 2 {
+		t.Errorf("the competition's copies: %v", events)
+	}
+	mine, err := s.MemberEntries(ctx, a.ID)
+	must(t, err)
+	for _, e := range mine {
+		if want := map[string]string{competitions.Tumbling: "Starter", competitions.DMT: "Novice"}[e.Entry.Discipline]; e.Entry.Level != want || !e.Checked {
+			t.Errorf("the member's own %s copy is at %s, the same as sent: %+v", e.Entry.Discipline, want, e)
+		}
+	}
+	if err := s.SetEvents(ctx, "nope", changed, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a competition that isn't there: %v", err)
 	}
 }

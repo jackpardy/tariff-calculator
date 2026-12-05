@@ -67,7 +67,14 @@ performed as written.
    tumbling and DMT levels, one a line, easiest first. Leave them empty for
    trampoline only. To run synchro levels together, pair them, one event a
    line: "BUCS L1 + BUCS L2" makes one event, "Synchro BUCS L1/L2", where each
-   pair says which level they're doing. If you later rename a tumbling or
+   pair says which level they're doing. To rename a tumbling or DMT level
+   later, on the Settings page, type over its line where it is: its entries,
+   with your checks and coaches' sign-offs, move to the new name, men and
+   women and its limit follow, and so do its flights in a planned or
+   published timetable. The notice says so: "Tumbling Novice is now Tumbling
+   Starter: its 2 entries moved with it." Taking a line away and adding
+   another somewhere else isn't a rename: entries at the old name stay, each
+   showing a problem until you move or remove it. If you rename a tumbling or
    DMT level that judges said they can judge up to, the page asks once the
    change is saved whether to **carry them over** to the new name; nothing is
    carried unless you choose it (tick each rename you want, or tap **Leave

@@ -1115,23 +1115,17 @@ func (s *Store) SetLevels(ctx context.Context, id string, c competitions.Competi
 			string(levels), string(split), string(limits), id)); err != nil {
 			return err
 		}
-		for _, t := range []struct{ query, update string }{
-			{`SELECT id, entry FROM entries WHERE competition_id = $1`, `UPDATE entries SET entry = $2 WHERE id = $1 AND competition_id = $3`},
-			{`SELECT member_id, entry FROM member_entries WHERE competition_id = $1 AND discipline = ''`,
-				`UPDATE member_entries SET entry = $2 WHERE member_id = $1 AND competition_id = $3 AND discipline = ''`},
-			{`SELECT id, entry FROM late_requests WHERE competition_id = $1 AND status = ''`, `UPDATE late_requests SET entry = $2 WHERE id = $1 AND competition_id = $3`},
-		} {
-			if err := renameEntries(ctx, tx, id, t.query, t.update, renames); err != nil {
-				return err
-			}
+		var moves []competitions.LevelRename
+		for _, r := range renames {
+			moves = append(moves, competitions.LevelRename{Discipline: competitions.Trampoline, From: r[0], To: r[1]})
 		}
-		return nil
+		return renameEntries(ctx, tx, id, moves)
 	})
 }
 
 // FollowLevels renames the events of a competition's timetable, the draft's
 // and the published copy's, and its simulated timetables, after a change to
-// its trampoline levels (Schedule.FollowLevels): a level renamed is the same
+// its levels (Schedule.FollowLevels): a level renamed is the same
 // level, so it needn't wait for a publish. Flights are known on the day by
 // ID, so what's happened to them stays. Without a timetable, nothing changes.
 func (s *Store) FollowLevels(ctx context.Context, id string, ch competitions.LevelChange) error {
@@ -1181,12 +1175,30 @@ func (s *Store) FollowLevels(ctx context.Context, id string, ch competitions.Lev
 	})
 }
 
-// renameEntries moves the entries a query finds (key, entry) at a renamed
-// trampoline level to its new name, with update (key, entry, competition).
-func renameEntries(ctx context.Context, tx *sql.Tx, competitionID, query, update string, renames [][2]string) error {
+// renameEntries moves a competition's entries at each renamed level to its
+// new name: the competition's copies, members' own and late changes still to
+// decide. Nothing else about an entry changes, so sign-offs and checks are
+// kept, and a member's copy stays the same as the one sent.
+func renameEntries(ctx context.Context, tx *sql.Tx, competitionID string, renames []competitions.LevelRename) error {
 	if len(renames) == 0 {
 		return nil
 	}
+	for _, t := range []struct{ query, update string }{
+		{`SELECT id, entry FROM entries WHERE competition_id = $1`, `UPDATE entries SET entry = $2 WHERE id = $1 AND competition_id = $3`},
+		{`SELECT rowid, entry FROM member_entries WHERE competition_id = $1`,
+			`UPDATE member_entries SET entry = $2 WHERE rowid = $1 AND competition_id = $3`},
+		{`SELECT id, entry FROM late_requests WHERE competition_id = $1 AND status = ''`, `UPDATE late_requests SET entry = $2 WHERE id = $1 AND competition_id = $3`},
+	} {
+		if err := renameIn(ctx, tx, competitionID, t.query, t.update, renames); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renameIn moves the entries a query finds (key, entry) at a renamed level
+// to its new name, with update (key, entry, competition).
+func renameIn(ctx context.Context, tx *sql.Tx, competitionID, query, update string, renames []competitions.LevelRename) error {
 	rows, err := tx.QueryContext(ctx, query, competitionID)
 	if err != nil {
 		return err
@@ -1203,12 +1215,9 @@ func renameEntries(ctx context.Context, tx *sql.Tx, competitionID, query, update
 			rows.Close()
 			return err
 		}
-		if e.Discipline != competitions.Trampoline {
-			continue
-		}
 		for _, r := range renames {
-			if e.Level == r[0] {
-				e.Level = r[1]
+			if e.Discipline == r.Discipline && e.Level == r.From {
+				e.Level = r.To
 				out, err := json.Marshal(e)
 				if err != nil {
 					rows.Close()
@@ -1278,11 +1287,28 @@ type otherEvents struct {
 	DMT      []string             `json:"dmt,omitempty"`
 }
 
-// SetEvents changes a competition's synchro, tumbling and DMT levels.
-func (s *Store) SetEvents(ctx context.Context, id string, synchro []competitions.Level, tumbling, dmt []string) error {
-	data, err := json.Marshal(otherEvents{synchro, tumbling, dmt})
+// SetEvents changes a competition's synchro, tumbling and DMT levels, with
+// the split and limits that follow them (competitions.Competition.FollowEvents),
+// and moves the entries at each renamed level to its new name, in one go
+// (renameEntries).
+func (s *Store) SetEvents(ctx context.Context, id string, c competitions.Competition, renames []competitions.LevelRename) error {
+	data, err := json.Marshal(otherEvents{c.Synchro, c.Tumbling, c.DMT})
 	if err != nil {
 		return err
 	}
-	return affected(s.db.ExecContext(ctx, `UPDATE competitions SET events = $1 WHERE id = $2`, string(data), id))
+	split, err := json.Marshal(c.Split)
+	if err != nil {
+		return err
+	}
+	limits, err := json.Marshal(c.Limits)
+	if err != nil {
+		return err
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := affected(tx.ExecContext(ctx, `UPDATE competitions SET events = $1, split = $2, limits = $3 WHERE id = $4`,
+			string(data), string(split), string(limits), id)); err != nil {
+			return err
+		}
+		return renameEntries(ctx, tx, id, renames)
+	})
 }

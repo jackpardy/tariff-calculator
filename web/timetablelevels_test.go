@@ -83,11 +83,12 @@ func TestRemovedLevelFlightsAreReported(t *testing.T) {
 	}
 }
 
-// The same for tumbling taken away through Events.
+// The same for tumbling taken away through Events. (Its line changed in
+// place would be a rename: TestRenameTypedLevel.)
 func TestRemovedTumblingLevelFlightsAreReported(t *testing.T) {
 	h := competitionServer(t)
 	form := newCompetition()
-	form.Set("tumbling", "Novice")
+	form.Set("tumbling", "Novice\nElite")
 	admin := created(t, h, form)
 	enter := pathIn(t, do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(), "/competitions/enter/")
 	redirected(t, h, enter, url.Values{"gymnast": {"Tia"}, "discipline": {"tumbling"}, "level": {"Novice"}})
