@@ -403,6 +403,38 @@ func TestWriteRequirementsInALevelInABrowser(t *testing.T) {
 	}
 }
 
+// Save on a new level closes the editor and lists the level, picked out.
+func TestSaveClosesTheLevelEditorInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, routes())
+	defer srv.Close()
+
+	var open, stayed bool
+	var rows int
+	var picked bool
+	step(t, ctx, "saving a new level",
+		chromedp.Navigate(srv.URL+"/requirements"),
+		chromedp.WaitReady(`[x-data]`, chromedp.ByQuery),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).newLevel()`, nil),
+		chromedp.WaitVisible(`#level-editor input[name=structure][value=voluntary]`, chromedp.ByQuery),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(`document.getElementById('level-name').value = 'Club open'`, nil),
+		// First try with problems: the editor stays. Then Save anyway closes it.
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).saveEditing()`, nil),
+		chromedp.Sleep(1*time.Second),
+		chromedp.Evaluate(`!!Alpine.$data(document.querySelector('[x-data]')).editing`, &stayed),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).saveEditing()`, nil),
+		chromedp.Poll(`(Alpine.$data(document.querySelector('[x-data]')).answerSaveAnyway(true), !Alpine.$data(document.querySelector('[x-data]')).editing)`, nil, chromedp.WithPollingInterval(50*time.Millisecond)),
+		chromedp.Evaluate(`!!document.getElementById('level-editor')`, &open),
+		chromedp.Evaluate(`Alpine.$data(document.querySelector('[x-data]')).levels.length`, &rows),
+		chromedp.Evaluate(`!!document.querySelector('[data-item-id].comp-picked')`, &picked),
+	)
+	if !stayed || open || rows != 1 || !picked {
+		t.Errorf("stayed open on problems %v, editor still open %v, levels saved %d, row picked out %v", stayed, open, rows, picked)
+	}
+}
+
 // A set routine is built on the requirements page, skill by skill, with the
 // builder's search and skill card, and saved with the rest.
 func TestBuildASetRoutineOnTheRequirementsPageInABrowser(t *testing.T) {
@@ -595,5 +627,151 @@ func TestPickerCategoriesOpenAndCloseInABrowser(t *testing.T) {
 	}
 	if expanded != "false,false,true,false,false" {
 		t.Errorf("the buttons should say which is open: %s", expanded)
+	}
+}
+
+// A level made from the new-competition form: the form is kept, the level made
+// and saved on the Requirements page, and back on the form its fields are as
+// they were and the new level is ticked, ready to create the competition.
+func TestNewLevelFromTheCompetitionFormInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, newTestServer(t).h)
+	defer srv.Close()
+
+	const app = `Alpine.$data(document.querySelector('[x-data]'))`
+	var openAtFirst, groupOpen bool
+	var hint, notice, name, date, tumbling, opens string
+	var ownOpen, builtinTicked, ownTicked, noticeBack bool
+	step(t, ctx, "filling in the form and asking for a new level",
+		chromedp.Navigate(srv.URL+"/competitions/new"),
+		chromedp.WaitVisible(`#own-levels summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#own-levels [data-own-none]').textContent.trim()`, &hint),
+		chromedp.Evaluate(`document.getElementById('own-levels').open`, &openAtFirst),
+		chromedp.SetValue(`#comp-name`, "Spring Open", chromedp.ByQuery),
+		chromedp.SetValue(`#comp-date`, "2030-03-16", chromedp.ByQuery),
+		chromedp.SetValue(`input[name=deadlineDate]`, "2030-03-09", chromedp.ByQuery),
+		chromedp.Click(`input[name=opens][value=now]`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('input[name=level][value="builtin-level:bucs-l3"]').checked = true`, nil),
+		chromedp.Evaluate(`document.querySelector('textarea[name=tumbling]') ? (document.querySelector('textarea[name=tumbling]').value = 'Open') : null`, nil),
+		chromedp.Click(`#own-levels [data-own-new]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#level-name`, chromedp.ByID),
+	)
+	if !strings.Contains(hint, "Levels you make on the Requirements page appear here") {
+		t.Errorf("the group is shown with no levels, saying where they come from: %q", hint)
+	}
+	step(t, ctx, "making and saving the level",
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Text(`.editor-head`, &notice, chromedp.ByQuery),
+		// The editor, as it opened for the form, but with both exercises chosen.
+		chromedp.Evaluate(app+`.openLevel({format: 1, name: 'Club open', first: {options: ['builtin:bucs-l7-second']}}, 'New level'); `+app+`.editing.forForm = true`, nil),
+		chromedp.Sleep(500*time.Millisecond),
+		chromedp.Evaluate(app+`.saveEditing()`, nil),
+		chromedp.WaitVisible(`#new-competition`, chromedp.ByID),
+		chromedp.Sleep(300*time.Millisecond),
+	)
+	if !strings.Contains(notice, "Making a level for your competition") || !strings.Contains(notice, "Back without saving") {
+		t.Errorf("the editor says who it's for: %q", notice)
+	}
+	step(t, ctx, "back on the form",
+		chromedp.Evaluate(`document.getElementById('comp-name').value`, &name),
+		chromedp.Evaluate(`document.getElementById('comp-date').value`, &date),
+		chromedp.Evaluate(`document.querySelector('input[name=opens]:checked').value`, &opens),
+		chromedp.Evaluate(`document.querySelector('textarea[name=tumbling]') ? document.querySelector('textarea[name=tumbling]').value : 'Open'`, &tumbling),
+		chromedp.Evaluate(`document.querySelector('input[name=level][value="builtin-level:bucs-l3"]').checked`, &builtinTicked),
+		chromedp.Evaluate(`document.querySelector('#own-levels').open`, &ownOpen),
+		chromedp.Evaluate(`document.querySelector('input[name=level][value="builtin-level:bucs-l3"]').closest('details').open`, &groupOpen),
+		chromedp.Evaluate(`!!document.querySelector('#own-levels input[name=custom]:checked')`, &ownTicked),
+		chromedp.Evaluate(`(document.querySelector('.notification.is-success')?.textContent.trim() ?? '') === 'Added Club open.'`, &noticeBack),
+	)
+	if name != "Spring Open" || date != "2030-03-16" || opens != "now" || tumbling != "Open" || !builtinTicked {
+		t.Errorf("the form is as it was: %q %q %q %q built-in ticked %v", name, date, opens, tumbling, builtinTicked)
+	}
+	if !openAtFirst || !groupOpen {
+		t.Errorf("own levels open with none made %v; the built-in group holding a tick open on return %v", openAtFirst, groupOpen)
+	}
+	if !ownOpen || !ownTicked || !noticeBack {
+		t.Errorf("the new level is shown, ticked and said: open %v ticked %v notice %v", ownOpen, ownTicked, noticeBack)
+	}
+
+	var dash string
+	step(t, ctx, "creating the competition",
+		chromedp.Evaluate(`document.getElementById('new-competition').requestSubmit()`, nil),
+		chromedp.Sleep(1500*time.Millisecond),
+		chromedp.Evaluate(`document.body.innerText`, &dash),
+	)
+	for _, want := range []string{"Spring Open", "Club open", "BUCS L3"} {
+		if !strings.Contains(dash, want) {
+			t.Errorf("the competition holds %q: %s", want, dash)
+		}
+	}
+}
+
+// A refused new-competition form comes back with the own levels still ticked,
+// and their group open.
+func TestRefusedFormKeepsOwnLevelsTickedInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, newTestServer(t).h)
+	defer srv.Close()
+
+	var ticked, open bool
+	step(t, ctx, "submitting a form with no name",
+		chromedp.Navigate(srv.URL+"/competitions/new"),
+		chromedp.WaitVisible(`#own-levels summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`localStorage.setItem('trampolineLevels', JSON.stringify([{id: 'l1', level: {format: 1, name: 'Club open', first: {options: ['builtin:bucs-l7-second']}}}]))`, nil),
+		chromedp.Navigate(srv.URL+"/competitions/new"),
+		chromedp.WaitVisible(`#own-levels summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#own-levels input[name=custom]').checked = true`, nil),
+		chromedp.SetValue(`input[name=date]`, "2030-03-16", chromedp.ByQuery),
+		chromedp.SetValue(`input[name=deadlineDate]`, "2030-03-09", chromedp.ByQuery),
+		chromedp.Evaluate(`document.getElementById('new-competition').noValidate = true; document.getElementById('new-competition').requestSubmit()`, nil),
+		chromedp.Sleep(1500*time.Millisecond),
+		chromedp.WaitVisible(`#own-levels summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`!!document.querySelector('#own-levels input[name=custom]:checked')`, &ticked),
+		chromedp.Evaluate(`document.getElementById('own-levels').open`, &open),
+	)
+	if !ticked || !open {
+		t.Errorf("after the refusal the own level is ticked %v and its group open %v", ticked, open)
+	}
+}
+
+// Close, and Back without saving, in a level editor opened for the form ask
+// about changes first, then go back to the form as it was, with no new level.
+func TestLeaveTheLevelEditorForTheFormInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, newTestServer(t).h)
+	defer srv.Close()
+
+	const app = `Alpine.$data(document.querySelector('[x-data]'))`
+	var asked, stayed, back bool
+	var name string
+	var levels int
+	step(t, ctx, "asking for a new level",
+		chromedp.Navigate(srv.URL+"/competitions/new"),
+		chromedp.WaitVisible(`#own-levels [data-own-new]`, chromedp.ByQuery),
+		chromedp.SetValue(`#comp-name`, "Spring Open", chromedp.ByQuery),
+		chromedp.Click(`#own-levels [data-own-new]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#level-name`, chromedp.ByID),
+		chromedp.Sleep(500*time.Millisecond),
+		// Typed as a person does, and Close clicked with no blur before it.
+		chromedp.Click(`#level-name`, chromedp.ByID),
+		chromedp.SendKeys(`#level-name`, "Half done", chromedp.ByID),
+		chromedp.Click(`.editor-head .buttons button:nth-child(2)`, chromedp.ByQuery),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(app+`.confirmClose`, &asked),
+		chromedp.Evaluate(`location.pathname === '/requirements'`, &stayed),
+	)
+	if !asked || !stayed {
+		t.Fatalf("Close asks first and stays: asked %v, still on Requirements %v", asked, stayed)
+	}
+	step(t, ctx, "discarding",
+		chromedp.Evaluate(app+`.leaveForForm(true)`, nil),
+		chromedp.WaitVisible(`#new-competition`, chromedp.ByID),
+		chromedp.Sleep(300*time.Millisecond),
+		chromedp.Evaluate(`location.pathname === '/competitions/new'`, &back),
+		chromedp.Evaluate(`document.getElementById('comp-name').value`, &name),
+		chromedp.Evaluate(`document.querySelectorAll('#own-levels input[name=custom]').length`, &levels),
+	)
+	if !back || name != "Spring Open" || levels != 0 {
+		t.Errorf("back on the form as it was, no new level: back %v, name %q, own levels %d", back, name, levels)
 	}
 }
