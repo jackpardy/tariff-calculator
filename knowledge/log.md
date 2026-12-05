@@ -3,6 +3,8 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-11-30
+* **Update**: The new-competition form's [Your own levels](features/competition-entries.md#a-new-level-from-the-new-competition-form) group is always shown, with a **+ New level** button: the form is kept, you make the level on the Requirements page and come back with everything restored and the new level ticked; a refused form also keeps its own levels ticked.
+* **Update**: An organiser can [change the trampoline levels](features/competition-entries.md#events-and-synchro-adr-0005-step-2) after creating the competition: built-in and own levels added or taken away, and an own level replaced by the browser's latest copy, its entries checked against it at once (sign-offs and checks kept); a renamed copy takes its entries, limit, the split, the timetable's setup and the ask about judges' levels with it.
 * **Update**: Saving on the [Requirements page](features/competition-entries.md) closes the editor, scrolls to the saved level or requirements and picks it out for a moment; before, a new level stayed open and turned into an "Edit" form.
 
 ## 2026-11-15
