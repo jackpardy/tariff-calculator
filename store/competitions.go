@@ -173,6 +173,12 @@ func scanCompetition(row interface{ Scan(...any) error }) (Competition, error) {
 	c.Deadline, c.CreatedAt, c.LiveAt, c.NotifyDue = parseTime(deadline), parseTime(created), parseTime(liveAt), parseTime(notifyDue)
 	c.ChangesUntil, c.SignoffsUntil = parseTime(changesUntil), parseTime(signoffsUntil)
 	c.SetupKeptAt, c.DeletesAt = parseTime(kept), parseTime(deletes)
+	// The timetables leave out what's planned for an event no longer offered.
+	for _, t := range []*competitions.Schedule{c.Timetable, c.Published} {
+		if t != nil {
+			t.SetOffered(c.EventNames())
+		}
+	}
 	return c, nil
 }
 
@@ -1120,6 +1126,58 @@ func (s *Store) SetLevels(ctx context.Context, id string, c competitions.Competi
 			}
 		}
 		return nil
+	})
+}
+
+// FollowLevels renames the events of a competition's timetable, the draft's
+// and the published copy's, and its simulated timetables, after a change to
+// its trampoline levels (Schedule.FollowLevels): a level renamed is the same
+// level, so it needn't wait for a publish. Flights are known on the day by
+// ID, so what's happened to them stays. Without a timetable, nothing changes.
+func (s *Store) FollowLevels(ctx context.Context, id string, ch competitions.LevelChange) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var draft, published, scenarios string
+		if err := tx.QueryRowContext(ctx, `SELECT timetable, published_timetable, scenarios FROM competitions WHERE id = $1`, id).
+			Scan(&draft, &published, &scenarios); err != nil {
+			return notFound(err)
+		}
+		for column, data := range map[string]string{"timetable": draft, "published_timetable": published} {
+			if data == "" {
+				continue
+			}
+			var t competitions.Schedule
+			if err := json.Unmarshal([]byte(data), &t); err != nil {
+				return fmt.Errorf("reading competition %s's %s: %w", id, column, err)
+			}
+			t.FollowLevels(ch)
+			b, err := json.Marshal(t)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE competitions SET `+column+` = $1 WHERE id = $2`, string(b), id); err != nil {
+				return err
+			}
+		}
+		if len(ch.Renamed) == 0 {
+			return nil
+		}
+		var all []competitions.Scenario
+		if err := json.Unmarshal([]byte(scenarios), &all); err != nil {
+			return fmt.Errorf("reading competition %s's scenarios: %w", id, err)
+		}
+		for i, sc := range all {
+			moved := map[string]int{}
+			for ev, n := range sc.Entries {
+				moved[ch.Name(ev)] += n
+			}
+			all[i].Entries = moved
+		}
+		b, err := json.Marshal(all)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE competitions SET scenarios = $1 WHERE id = $2`, string(b), id)
+		return err
 	})
 }
 

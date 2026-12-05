@@ -481,6 +481,9 @@ type Schedule struct {
 	Published      bool              `json:"published,omitempty"`
 	Planned        bool              `json:"planned,omitempty"` // planned at least once
 	Stale          bool              `json:"stale,omitempty"`   // the setup changed since it was planned
+	// offered is the events the competition offers (SetOffered), where known;
+	// nil means every event is. Not saved: it's set when the competition is read.
+	offered []string
 }
 
 // SchedEntry is an entry as the scheduler needs it: its event, discipline,

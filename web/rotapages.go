@@ -402,7 +402,7 @@ func hoursWord(minutes int) string {
 
 // seatsOf are a flight's seats as the pages show them. names are the names
 // of the people in the entries, by key, so a seat says who competes.
-func seatsOf(f competitions.ScheduledFlight, people []competitions.RotaPerson, names map[string]string) []views.SeatView {
+func seatsOf(f competitions.ScheduledFlight, offered bool, people []competitions.RotaPerson, names map[string]string) []views.SeatView {
 	byKey := map[string]competitions.RotaPerson{}
 	for _, o := range people {
 		byKey[o.Key] = o
@@ -421,11 +421,14 @@ func seatsOf(f competitions.ScheduledFlight, people []competitions.RotaPerson, n
 		}
 		if o, ok := byKey[d.Person]; ok {
 			seat.Name, seat.Club = o.Name, o.Club
-			if f.Event != "" && !o.Can(d.Role, f.Event) || f.Event == "" && !o.CanAny(d.Role) {
+			if offered && (f.Event != "" && !o.Can(d.Role, f.Event) || f.Event == "" && !o.CanAny(d.Role)) {
 				seat.Problem = "Can't take this seat"
 			}
 		} else if d.Person != "" {
-			seat.Name, seat.Problem = holderName(func(k string) string { return names[k] }, d), "Not an official any more"
+			seat.Name = holderName(func(k string) string { return names[k] }, d)
+			if offered {
+				seat.Problem = "Not an official any more"
+			}
 		}
 		out = append(out, seat)
 	}

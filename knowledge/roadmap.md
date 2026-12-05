@@ -223,7 +223,7 @@ Dates are when built, where known.
 - [Requirements and levels kept with the person](features/competition-entries.md#requirements-on-your-page-adr-0013) ([ADR 0013](../docs/adr/0013-requirements-with-the-person.md), 2026-10-15).
 - [Club levels](features/competition-entries.md#club-levels-adr-0011) edited on the club page, starting from a set routine (2026-10-15, 2026-10-16).
 - [Club skills](features/competition-entries.md#club-skills-adr-0011) and [sharing club levels](features/competition-entries.md#sharing-club-levels-adr-0011) (2026-10-15).
-- [Changing the trampoline levels](features/competition-entries.md#events-and-synchro-adr-0005-step-2) after creating, with the latest copy of an own level (2026-11-30).
+- [Changing the trampoline levels](features/competition-entries.md#events-and-synchro-adr-0005-step-2) after creating, with the latest copy of an own level (2026-11-30); the timetable follows a rename and reports flights of a level taken away (2026-12-05).
 
 ## Entries and clubs
 

@@ -107,13 +107,12 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	// The timetable's setup names levels too: it follows a rename and lets
-	// go of a level taken away. Flights already drafted for one are flagged.
-	if c.Timetable != nil && (len(ch.Renamed) > 0 || len(ch.Gone) > 0) {
-		if err := p.st.UpdateTimetable(r.Context(), c.ID, func(s *competitions.Schedule) error {
-			s.Setup.FollowLevels(ch)
-			return nil
-		}); err != nil {
+	// The timetable names levels too, the draft's and the published copy's: it
+	// follows a rename (its flights, and the setup's rules and times) and the
+	// setup lets go of a level taken away. Flights already drafted for one are
+	// flagged.
+	if len(ch.Renamed) > 0 || len(ch.Gone) > 0 {
+		if err := p.st.FollowLevels(r.Context(), c.ID, ch); err != nil {
 			failed(w, r, err)
 			return
 		}
@@ -127,7 +126,7 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 	}
 	rechecked := recheckedNotice(entries, c.Competition, changed, replaced)
 	entries, moved := movedEntries(entries, ch)
-	notice := "Trampoline levels changed." + moved + notOffered(entries, changed) + rechecked
+	notice := "Trampoline levels changed." + moved + notOffered(entries, changed) + timetableNotOffered(c, changed, ch) + rechecked
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)
 		return
@@ -196,4 +195,17 @@ func movedEntries(entries []store.Entry, ch competitions.LevelChange) ([]store.E
 func showsProblems(c competitions.Competition, e competitions.Entry) bool {
 	card, err := c.Check(e)
 	return err != nil || len(card.Problems()) > 0
+}
+
+// timetableNotOffered says how many flights the planned timetable has for
+// events the change left out ("" for none).
+func timetableNotOffered(c store.Competition, changed competitions.Competition, ch competitions.LevelChange) string {
+	if c.Timetable == nil {
+		return ""
+	}
+	t := *c.Timetable
+	t.Flights, t.Unplaced = slices.Clone(t.Flights), slices.Clone(t.Unplaced)
+	t.FollowLevels(ch)
+	t.SetOffered(changed.EventNames())
+	return t.NotOfferedNote()
 }
