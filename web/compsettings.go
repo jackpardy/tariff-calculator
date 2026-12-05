@@ -521,7 +521,7 @@ func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 			failed(w, r, err)
 			return
 		}
-		notice += notOffered(entries, changed)
+		notice += notOffered(entries, changed) + timetableNotOffered(c, changed, competitions.LevelChange{})
 	}
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)

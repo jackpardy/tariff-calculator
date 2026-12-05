@@ -63,7 +63,7 @@ func (c Competition) WithLevels(levels []Level, replaced map[string]Level) (Comp
 	if len(ch.Renamed) > 0 && len(c.Limits) > 0 {
 		out.Limits = map[string]int{}
 		for ev, n := range c.Limits {
-			out.Limits[ch.name(ev)] = n
+			out.Limits[ch.Name(ev)] = n
 		}
 	}
 	return out, ch, nil
@@ -81,13 +81,13 @@ func (s Split) Follow(ch LevelChange) Split {
 		if slices.Contains(ch.Gone, l) {
 			continue
 		}
-		out.Levels = append(out.Levels, ch.name(l))
+		out.Levels = append(out.Levels, ch.Name(l))
 	}
 	return out
 }
 
-// name is a level's name after the change.
-func (ch LevelChange) name(level string) string {
+// Name is a level's name after the change.
+func (ch LevelChange) Name(level string) string {
 	for _, r := range ch.Renamed {
 		if r[0] == level {
 			return r[1]
@@ -106,13 +106,13 @@ func (s *Setup) FollowLevels(ch LevelChange) {
 		times := map[string]EventTimes{}
 		for ev, t := range s.EventTimes {
 			if !slices.Contains(ch.Gone, ev) {
-				times[ch.name(ev)] = t
+				times[ch.Name(ev)] = t
 			}
 		}
 		s.EventTimes = times
 	}
 	s.Rules = slices.Clone(s.Rules)
 	for i := range s.Rules {
-		s.Rules[i].Event, s.Rules[i].Event2 = ch.name(s.Rules[i].Event), ch.name(s.Rules[i].Event2)
+		s.Rules[i].Event, s.Rules[i].Event2 = ch.Name(s.Rules[i].Event), ch.Name(s.Rules[i].Event2)
 	}
 }

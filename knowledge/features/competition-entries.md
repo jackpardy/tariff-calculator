@@ -1090,9 +1090,21 @@ A competition offers **events**: a discipline at a level.
   members' own copies (so a club's entries stay "sent") and late changes
   still to decide; sign-offs and checked marks are kept, and the history
   isn't rewritten. Its limit follows too. The notice says "Club novice is
-  now Club starter: its 4 entries moved with it." A drafted
-  timetable's flights for a level taken away or renamed are flagged, as for
-  the other events.
+  now Club starter: its 4 entries moved with it." A rename also renames the
+  event in the stored timetables, the draft's and the published copy's, in
+  the same save (`Store.FollowLevels`, `Schedule.FollowLevels`: flights,
+  unplaced flights, the setup's times, rules and separate flights, and the
+  simulated timetables' counts); it's the same level, so it needn't wait for
+  a publish. What's kept by a flight's ID (times, check-ins, who's up) stays.
+  Tumbling and DMT lines renamed on Events don't move their entries, so
+  their flights stay with them and count as a level taken away. Flights for a
+  level taken away (here or on Events) are left alone: the Flights card lists
+  them as a problem ("3 flights are for BUCS L5, which is no longer offered:
+  move or remove its entries, then plan again", `Schedule.NotOffered`), the
+  notice adds "The timetable has 3 flights for BUCS L5: ...", and the
+  officials report no seat problems, empty seats or broken rules for them
+  (`Schedule.SetOffered`, set when the competition is read; assigning
+  officials again skips their panels).
 - A gymnast can enter **several events**: a member's competition page has a row per
   discipline (enter, change, withdraw each on its own), the club page and
   dashboard list each entry under its event ("Synchro BUCS L3", "Tumbling

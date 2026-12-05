@@ -161,8 +161,12 @@ pair's one routine), checked as the Routine Builder checks them.
   sign-offs and your checks stay. Entries at a level you take away stay too,
   each showing a problem until you move or remove it. A copy with a new
   name renames the level: men and women and the timetable's setup follow,
-  its entries and limit move with it, and you're asked about judges who said
-  "up to" the old name.
+  its entries and limit move with it, its flights in a planned or published
+  timetable take the new name (it's the same level, so that needn't wait for
+  a publish), and you're asked about judges who said "up to" the old name.
+  If a level you take away has flights in the timetable, the notice says
+  so, and the timetable's Flights card lists them as a problem until you move
+  or remove its entries and plan again; no seat problems are shown for them.
 - **Links for your helpers** (under **Links** on the Settings page): tap
   **Make a link**, name it (who it's for) and choose what it can do: **Checking cards** (for
   difficulty judges: check cards, add notes, review videos), **Chairs of

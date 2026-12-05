@@ -170,7 +170,7 @@ func itemsOf(s competitions.Schedule, entries []store.Entry, people []competitio
 				if f.Day != d || f.Area != a.Name {
 					continue
 				}
-				it := views.ItemView{Flight: true, Index: i, Discipline: f.Discipline, Name: f.Name(), Seats: seatsOf(f, people, names),
+				it := views.ItemView{Flight: true, Index: i, Discipline: f.Discipline, Name: f.Name(), Seats: seatsOf(f, s.Offers(f.Event), people, names),
 					Pairs: f.Discipline == competitions.Synchro, InRun: f.Of > 1, Earlier: f.Number > 1, Times: timesForm(s.Setup, f)}
 				it.Start, it.Competing, it.End = flightClocks(s.Setup, f)
 				for n, id := range f.Entries {
@@ -190,7 +190,7 @@ func itemsOf(s competitions.Schedule, entries []store.Entry, people []competitio
 				if b.Day == d && slices.Contains(b.Areas, a.Name) {
 					it := views.ItemView{Index: i, Name: b.Name, Start: competitions.Clock(b.Start), End: competitions.Clock(b.End)}
 					if len(b.Officials) > 0 {
-						it.Seats = seatsOf(competitions.ScheduledFlight{Officials: b.Officials}, people, names)
+						it.Seats = seatsOf(competitions.ScheduledFlight{Officials: b.Officials}, true, people, names)
 					}
 					items = append(items, timed{b.Start, it})
 				}
@@ -258,7 +258,7 @@ func (p *competitionPages) timetable(w http.ResponseWriter, r *http.Request) {
 		page.Rota = rotaView(s, entries, officials, same)
 		people, names := clashPeople(entries, same)
 		report := s.Report(people)
-		page.Report = views.ReportView{Unplaced: report.Unplaced, Blocks: report.UnplacedBlocks, TooLong: report.TooLong, Broken: report.Broken, Problems: s.Problems(people, names)}
+		page.Report = views.ReportView{Unplaced: report.Unplaced, Blocks: report.UnplacedBlocks, TooLong: report.TooLong, Broken: report.Broken, Problems: append(s.Problems(people, names), s.NotOffered()...)}
 		for _, d := range report.Days {
 			page.Report.Days = append(page.Report.Days, views.DayFinish{Name: d.Name, Finish: d.Finish, End: d.End, Spare: d.SpareMinutes, FlightsEnd: d.FlightsEnd, Free: d.FreeMinutes})
 		}

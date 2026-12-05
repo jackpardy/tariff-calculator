@@ -231,6 +231,9 @@ func (s Schedule) rotaJobs(settings OfficialSettings) ([]ScheduledFlight, []rota
 	var meta []rotaJob
 	for _, seg := range s.segments() {
 		first, last := s.Flights[seg[0]], s.Flights[seg[len(seg)-1]]
+		if !s.Offers(first.Event) {
+			continue // an event no longer offered: its panel isn't staffed
+		}
 		span := ScheduledFlight{Flight: Flight{Event: first.Event, Category: first.Category, Number: 1, Of: 1}, Discipline: first.Discipline, Day: first.Day, Area: first.Area, Start: first.Start, End: last.End}
 		for _, i := range seg {
 			span.Entries = append(span.Entries, s.Flights[i].Entries...)
@@ -660,7 +663,10 @@ func (s Schedule) RotaReport(clubs map[string]string, officials []RotaPerson) Ro
 func (s Schedule) personRuleBroken(rule Rule) bool {
 	jobs, _ := s.jobs()
 	broken := false
-	for _, f := range jobs {
+	for i, f := range jobs {
+		if i < len(s.Flights) && !s.Offers(f.Event) {
+			continue
+		}
 		has, inRole := false, false
 		for _, d := range f.Officials {
 			if d.Person == rule.Person {
@@ -683,6 +689,9 @@ func (s Schedule) personRuleBroken(rule Rule) bool {
 func (s Schedule) seatStretches() []stretch {
 	var out []stretch
 	for i, f := range s.Flights {
+		if !s.Offers(f.Event) {
+			continue // no panel is kept for an event no longer offered
+		}
 		for seat := range f.Officials {
 			if prev := s.before(i); prev >= 0 && seat < len(s.Flights[prev].Officials) && s.Flights[prev].Officials[seat].same(f.Officials[seat]) {
 				continue // in the stretch that starts earlier
@@ -764,6 +773,9 @@ func (s Schedule) RotaBreaks(people map[string][]string, officials []RotaPerson,
 	}
 	jobs, _ := s.jobs()
 	for i, f := range jobs {
+		if i < len(s.Flights) && !s.Offers(f.Event) {
+			continue
+		}
 		iv := interval{f.Day, f.Start, f.End}
 		seated := map[string]bool{}
 		for _, d := range f.Officials {
