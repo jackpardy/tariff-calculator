@@ -2946,7 +2946,12 @@ levels to track gymnasts against ("Club Grade 1"), in order, up to 50.
   last; a change in place, `Store.UpdateClubLevel`). One copy, on any phone;
   the ways in from the Requirements page below stay.
 - **Written on the Requirements page.** A level is requirements in the usual
-  format, written in the Requirements page's editor, unchanged. Each saved set
+  format, written in the Requirements page's editor, unchanged. **Save** there
+  closes the editor (`saveLevel`, `saveEditing` in `static/js/requirements.js`),
+  scrolls to the saved row in its list and picks it out for a moment
+  (`showSaved`, `comp-picked`); with problems found, or no name, or Save
+  anyway declined, it stays open. Writing requirements for a level's
+  exercise (**Use in this level**) keeps the level editor open. Each saved set
   of requirements there has **Save to club levels** for each coach's page
   saved in the browser (`RoutineStore.coachLinks`: `trampolineCoachLinks`,
   and the member links in `trampolineMemberLinks` saved with `coach: true`,
