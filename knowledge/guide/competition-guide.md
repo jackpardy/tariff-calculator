@@ -271,7 +271,8 @@ pair's one routine), checked as the Routine Builder checks them.
   has removed stays, marked **Removed by the club**, and the sign-offs they
   gave still count; **Ask for these to be signed off again** on their row
   (asking first, naming the entries) sends those entries back to waiting for
-  another coach's sign-off, telling the club and gymnasts why. Only approved coaches can sign off, and only their
+  another coach's sign-off, telling the club and gymnasts why (late requests
+  they signed too). Only approved coaches can sign off, and only their
   sign-offs count:
   an entry signed off by anyone else says so. **Withdraw approval** stops a
   coach's sign-offs counting, at once, with **Undo** in the note that says
@@ -840,7 +841,9 @@ open them, so **tariff.pardy.ie/competitions** lists the club.
   on the competition's page ("1 late request to send") and sent with **Send
   new and changed**. A competition can take only what clubs send; then its
   page, and this row, say so, and members' entries and requests there wait
-  for you whatever you've ticked. **History**,
+  for you whatever you've ticked. A member sending their own entry sends only
+  that entry and their own offer to judge or help; other members' offers
+  wait for you. **History**,
   **Show**: what was changed through the club's links, when and by whom.
   **Club admin link**, **Replace**, and **Delete the club**, **Delete**, open
   to do it; replacing the club admin link asks first, as the old one stops

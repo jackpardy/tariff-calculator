@@ -1710,7 +1710,7 @@ func (p *competitionPages) saveOwnMemberEntry(w http.ResponseWriter, r *http.Req
 		ms, sent := memberSends(club, c), existing != nil && existing.Sent()
 		if (!sent && ms.Entries || sent && ms.Changes) && c.ChangesOpen(p.now()) {
 			came := p.notify.moving(r.Context(), c, cameFree)
-			result, err := p.st.Send(r.Context(), club.ID, c.ID, []string{m.ID})
+			result, err := p.st.SendOwn(r.Context(), club.ID, c.ID, m.ID, e.Discipline)
 			if err != nil {
 				failed(w, r, err)
 				return

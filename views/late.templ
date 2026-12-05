@@ -220,7 +220,12 @@ templ LateAdmin(p LateAdminPage) {
 		for _, r := range p.Requests {
 			<div class={ "box", templ.KV("has-text-grey", !r.Waiting) } id={ "late-" + r.ID }>
 				<p>
-					<strong><a href={ templ.SafeURL(r.Link) }>{ r.Gymnast }</a></strong> · { r.Kind }:
+					if r.Link != "" {
+						<strong><a href={ templ.SafeURL(r.Link) }>{ r.Gymnast }</a></strong>
+					} else {
+						<strong>{ r.Gymnast }</strong>
+					}
+					· { r.Kind }:
 					if r.From != "" && r.From != r.To {
 						{ r.From } → <strong>{ r.To }</strong>
 					} else {

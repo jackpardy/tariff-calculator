@@ -165,6 +165,7 @@ transaction, and marks their club used (once a day) only when it's due.
 | `POST /competitions/admin/{token}/late/{id}/reply` | `reply` | The organiser's reply to a request still to decide; the asker is told |
 | `POST /competitions/admin/{token}/later-deadlines` | `changesDate`, `changesTime`, `signoffsDate`, `signoffsTime` (empty: with the deadline) | When changes to entries, and coaches' sign-offs, close |
 | `POST /competitions/admin/{token}/limits` | `limit-<n>` for each event, in the competition's order (empty: none), `anyway=1` | Sets each event's limit (waiting lists). Limits that would let entries in from a waiting list, or move entries in onto one, show **Before you change it** (200), naming them, unless `anyway=1` |
+| `POST /competitions/admin/{token}/entries/{id}/partner-dealt-with` | none | Clears a pair's "may need a new partner" flag, for when the organiser has sorted it out some other way |
 | `POST /competitions/admin/{token}/entries/{id}/let-in` | `on` (`1`/`0`) | Lets a waiting entry in over the limit, or back |
 | `GET /competitions/admin/{token}/fees` | — | Entry fees: what's charged, and each club's and individual's account |
 | `POST /competitions/admin/{token}/fees/settings` | `currency` (`GBP` or not), `fee-<discipline>`, `club`, `charge_removed=1` (still charge an entry its club removes after entries close), `removed_fee` (a fee for removing one then), `instructions` | Sets the fees |

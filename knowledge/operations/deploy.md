@@ -295,7 +295,11 @@ docker compose exec tariff /app/tariffCalculator new-admin-link competition <id>
 `find` lists the competitions and clubs whose name has the words in it (case
 and accents ignored): the kind, the name, a competition's date and number of
 entries or a club's last use and members, and the id. Nothing secret is
-printed. `new-admin-link` asks for the name to be typed back (`--yes` skips
+printed. A rehearsal copy of a competition is marked "(rehearsal copy of X)",
+a kept set-up "(set-up kept)", and a rehearsal copy's clubs aren't listed:
+no club link opens them, and `new-admin-link club` refuses them.
+`new-admin-link competition` for a rehearsal copy or kept set-up says what it
+is and asks for the name again, even with `--yes`. `new-admin-link` asks for the name to be typed back (`--yes` skips
 that), replaces the link (the old one stops working at once, as the page's
 **Replace** does), prints the new one once (from `PUBLIC_URL`) and writes a
 line in the competition's or club's **History**: "The maintainer replaced the

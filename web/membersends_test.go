@@ -173,11 +173,17 @@ func TestMemberSendsLate(t *testing.T) {
 
 	// The override holds a late change whatever the club says.
 	redirected(t, h, s.admin+"/clubs-send", url.Values{"on": {"1"}})
-	if notice := noticeOf(t, redirected(t, h, unescape(gusAsk[1]), s.l4)); !strings.Contains(notice, "Your club's competition secretary sends it") {
-		t.Errorf("held for the club: %q", notice)
+	// Gus's request was sent already, so asking again can't pull it back out
+	// of the organiser's pile: the change goes through the comp sec.
+	loc := redirected(t, h, unescape(gusAsk[1]), s.l4)
+	if notice := noticeOf(t, loc); !strings.Contains(notice, "gone to the organiser already") {
+		t.Errorf("a sent request isn't replaced by a held one: %q", notice)
 	}
-	if len(pile()) != 1 {
-		t.Error("Gus's replaced request waits for the club, out of the pile")
+	if len(pile()) != 2 {
+		t.Error("Gus's sent request stays in the organiser's pile")
+	}
+	if page := unescape(do(t, h, http.MethodGet, unescape(gusAsk[1]), nil).Body.String()); !strings.Contains(page, "Reply to the organiser") || strings.Contains(page, "Ask the organiser") {
+		t.Errorf("Gus sees the sent request and can answer, but not change it: %s", page)
 	}
 }
 
