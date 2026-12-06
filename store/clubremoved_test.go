@@ -34,7 +34,7 @@ func clubWithEntries(t *testing.T, now *time.Time) (s *Store, c Competition, clu
 	must(t, s.SignOff(ctx, coach, b.ID, made.ID, competitions.Trampoline, true, ""))
 	_, err = s.Send(ctx, club.ID, made.ID, nil)
 	must(t, err)
-	must(t, s.SendCoaches(ctx, club.ID, made.ID, []string{ann.ID}))
+	sendCoaches(t, s, ctx, club.ID, made.ID, []string{ann.ID})
 	must(t, s.DecideCoach(ctx, made.ID, ann.ID, CoachApproved, "", false))
 	_, _, err = enter(s, made.ID, entry("I"))
 	must(t, err)
@@ -178,7 +178,7 @@ func TestRemovedCoachStays(t *testing.T) {
 		t.Errorf("her sign-offs keep counting: %+v", got)
 	}
 	// The club sending its coaches again doesn't take her back.
-	must(t, s.SendCoaches(ctx, club.ID, c.ID, nil))
+	sendCoaches(t, s, ctx, club.ID, c.ID, nil)
 	if sent, _ := s.CompetitionCoaches(ctx, c.ID); len(sent) != 1 {
 		t.Errorf("she stays: %+v", sent)
 	}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -168,6 +169,23 @@ func TestCoachApprovalPages(t *testing.T) {
 	}
 	if to := redirected(t, h, admin+"/coaches/"+cy, url.Values{"action": {"approve"}, "anyway": {"1"}}); noticeOf(t, to) != "Approved Cy, though their club hasn't sent any qualifications." || !strings.HasSuffix(to, "#coach-"+cy) {
 		t.Errorf("approving Cy says so: %s", to)
+	}
+
+	// Sending with none ticked takes back what was sent: a change, so it's
+	// recorded. With nothing sent and none ticked, it's refused, not recorded.
+	tickNone := club + "/competitions/" + comp[1] + "/coaches"
+	if to := redirected(t, h, tickNone, url.Values{}); noticeOf(t, to) != "Coaches taken back: the organiser no longer has them." {
+		t.Errorf("taking the coaches back says so: %s", to)
+	}
+	if !slices.ContainsFunc(clubHistoryOn(t, h, club), func(e [2]string) bool { return strings.HasPrefix(e[1], "Took back the coaches sent to ") }) {
+		t.Error("taking the coaches back is in the club's history")
+	}
+	before := len(clubHistoryOn(t, h, club))
+	if to := redirected(t, h, tickNone, url.Values{}); noticeOf(t, to) != "No coaches sent." {
+		t.Errorf("nothing sent, none ticked: %s", to)
+	}
+	if got := len(clubHistoryOn(t, h, club)); got != before {
+		t.Errorf("a refused send isn't recorded: %d entries, was %d", got, before)
 	}
 }
 

@@ -181,7 +181,7 @@ func TestLateChecks(t *testing.T) {
 	}
 
 	// Approved, the coach's sign-off stands.
-	if err := st.SendCoaches(ctx, clubs[0].ID, c.ID, []string{coach.ID}); err != nil {
+	if _, err := st.SendCoaches(ctx, clubs[0].ID, c.ID, []string{coach.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.DecideCoach(ctx, c.ID, coach.ID, store.CoachApproved, "", false); err != nil {

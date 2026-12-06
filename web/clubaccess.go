@@ -251,6 +251,9 @@ func (p *competitionPages) describeClub(r *http.Request, club store.Club, patter
 		}
 		return "Sent the new and changed entries to " + competition()
 	case "/competitions/{id}/coaches":
+		if f("coach") == "" { // none ticked: only recorded when it took some back
+			return "Took back the coaches sent to " + competition()
+		}
 		return "Sent coaches to " + competition()
 	case "/competitions/{id}/take-out":
 		name := "a member"

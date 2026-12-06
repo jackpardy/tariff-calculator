@@ -1822,14 +1822,19 @@ func (p *competitionPages) sendCoaches(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err)
 		return
 	}
-	if err := p.st.SendCoaches(r.Context(), club.ID, r.PathValue("id"), r.Form["coach"]); err != nil {
+	takenBack, err := p.st.SendCoaches(r.Context(), club.ID, r.PathValue("id"), r.Form["coach"])
+	if err != nil {
 		failed(w, r, err)
 		return
 	}
 	notice := "Coaches sent: the organiser approves them before they can sign off."
 	if len(r.Form["coach"]) == 0 {
-		noteRefused(w) // nothing to send
-		notice = "No coaches sent."
+		if takenBack > 0 {
+			notice = "Coaches taken back: the organiser no longer has them." // a change, so recorded
+		} else {
+			noteRefused(w) // nothing sent before, nothing to send
+			notice = "No coaches sent."
+		}
 	}
 	seeOther(w, r, clubCompetitionPath(r.PathValue("token"), r.PathValue("id"))+"/coaches", notice)
 }
