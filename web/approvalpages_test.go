@@ -180,6 +180,10 @@ func TestCoachApprovalPages(t *testing.T) {
 	if !slices.ContainsFunc(clubHistoryOn(t, h, club), func(e [2]string) bool { return strings.HasPrefix(e[1], "Took back the coaches sent to ") }) {
 		t.Error("taking the coaches back is in the club's history")
 	}
+	// A coach posted who doesn't sign off (Bob) isn't sent: nothing was done.
+	if to := redirected(t, h, tickNone, url.Values{"coach": {bobID}}); noticeOf(t, to) != "No coaches sent." {
+		t.Errorf("only a coach who doesn't sign off ticked: %s", to)
+	}
 	before := len(clubHistoryOn(t, h, club))
 	if to := redirected(t, h, tickNone, url.Values{}); noticeOf(t, to) != "No coaches sent." {
 		t.Errorf("nothing sent, none ticked: %s", to)

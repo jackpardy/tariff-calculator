@@ -84,8 +84,9 @@ func qualificationIDs(ctx context.Context, tx *sql.Tx, coachID string) (string, 
 // SendCoaches sends a club's coaches to a competition it's entered in: those
 // named, each one who signs off, become exactly what it has from the club. A
 // coach sent again with different qualifications waits for the organiser
-// again; one no longer named is taken back, and how many were is returned.
-func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, coachIDs []string) (takenBack int, err error) {
+// again; one no longer named is taken back. It returns how many were sent
+// (a coach named who doesn't sign off isn't) and how many were taken back.
+func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, coachIDs []string) (sentCount, takenBack int, err error) {
 	now := s.stamp()
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		var n int
@@ -146,13 +147,13 @@ func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, c
 				return err
 			}
 		}
-		takenBack = len(gone)
+		sentCount, takenBack = len(sent), len(gone)
 		return touch(ctx, tx, clubID, now)
 	})
 	if err != nil {
-		takenBack = 0
+		sentCount, takenBack = 0, 0
 	}
-	return takenBack, err
+	return sentCount, takenBack, err
 }
 
 const sentCoachColumns = `cc.competition_id, cc.coach_id, cc.club_id, COALESCE(cl.name, cc.club_name), cc.name, cc.qualifications, cc.sent_at, cc.status, cc.note, COALESCE(cc.decided_at, ''), cc.counts_from,

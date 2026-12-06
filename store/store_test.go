@@ -51,12 +51,13 @@ func enter(s *Store, competitionID string, e competitions.Entry) (Entry, string,
 	return got, Via(personal, got.ID), nil
 }
 
-// sendCoaches sends a club's coaches to a competition, and says how many it took back.
-func sendCoaches(t *testing.T, s *Store, ctx context.Context, clubID, competitionID string, coachIDs []string) int {
+// sendCoaches sends a club's coaches to a competition, and says how many it
+// sent and how many it took back.
+func sendCoaches(t *testing.T, s *Store, ctx context.Context, clubID, competitionID string, coachIDs []string) (sent, takenBack int) {
 	t.Helper()
-	n, err := s.SendCoaches(ctx, clubID, competitionID, coachIDs)
+	sent, takenBack, err := s.SendCoaches(ctx, clubID, competitionID, coachIDs)
 	must(t, err)
-	return n
+	return sent, takenBack
 }
 
 func must(t *testing.T, err error) {
@@ -1250,7 +1251,9 @@ func TestCoachApproval(t *testing.T) {
 	}
 
 	// Sent, only Ann (Bob doesn't sign off), waiting.
-	sendCoaches(t, s, ctx, club.ID, c.ID, []string{ann.ID, bob.ID})
+	if sent, back := sendCoaches(t, s, ctx, club.ID, c.ID, []string{ann.ID, bob.ID}); sent != 1 || back != 0 {
+		t.Errorf("Ann sent, Bob (who doesn't sign off) not: sent %d, taken back %d", sent, back)
+	}
 	sent, _ := s.CompetitionCoaches(ctx, c.ID)
 	if len(sent) != 1 || sent[0].Name != "Ann" || sent[0].ClubName != "UCD" || sent[0].Status != CoachWaiting || len(sent[0].Qualifications) != 1 || sent[0].Changed {
 		t.Fatalf("sent: %+v", sent)
@@ -1300,18 +1303,18 @@ func TestCoachApproval(t *testing.T) {
 		t.Errorf("waiting again: %+v", sent[c.ID])
 	}
 	// Taken back: no longer sent.
-	if n := sendCoaches(t, s, ctx, club.ID, c.ID, nil); n != 1 {
-		t.Errorf("taken back: %d", n)
+	if sent, n := sendCoaches(t, s, ctx, club.ID, c.ID, nil); sent != 0 || n != 1 {
+		t.Errorf("taken back: sent %d, taken back %d", sent, n)
 	}
 	if sent, _ := s.CompetitionCoaches(ctx, c.ID); len(sent) != 0 {
 		t.Errorf("taken back: %+v", sent)
 	}
-	if n := sendCoaches(t, s, ctx, club.ID, c.ID, nil); n != 0 {
-		t.Errorf("nothing left to take back: %d", n)
+	if sent, n := sendCoaches(t, s, ctx, club.ID, c.ID, nil); sent != 0 || n != 0 {
+		t.Errorf("nothing left to take back: sent %d, taken back %d", sent, n)
 	}
 	// A club not entered can't send.
 	far, _, _ := s.CreateClub(ctx, "Far")
-	if _, err := s.SendCoaches(ctx, far.ID, c.ID, nil); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.SendCoaches(ctx, far.ID, c.ID, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("not entered: %v", err)
 	}
 
