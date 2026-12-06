@@ -91,29 +91,46 @@ func (s *Store) SetLate(ctx context.Context, competitionID string, late competit
 	return affected(s.db.ExecContext(ctx, `UPDATE competitions SET late = $1 WHERE id = $2`, string(data), competitionID))
 }
 
+// lateAllowed checks inside tx whether competitionID allows late requests of kind.
+func lateAllowed(ctx context.Context, tx *sql.Tx, competitionID, kind string) error {
+	var raw string
+	if err := tx.QueryRowContext(ctx, `SELECT late FROM competitions WHERE id = $1`, competitionID).Scan(&raw); err != nil {
+		return notFound(err)
+	}
+	var late competitions.LateChanges
+	if err := json.Unmarshal([]byte(raw), &late); err != nil {
+		return err
+	}
+	if !late.Allowed(kind) {
+		return ErrNotAllowed
+	}
+	return nil
+}
+
 // RequestLateChange asks to change an entry after the deadline, from
 // someone (from, whose thread it is), replacing any request for it still
 // to be decided and keeping that one's thread.
 // With held, it's a member's that waits for their comp sec to send it
 // (LateClub).
 func (s *Store) RequestLateChange(ctx context.Context, competitionID, entryID string, e competitions.Entry, who, note string, from Sender, held bool) (LateRequest, error) {
-	c, err := s.Competition(ctx, competitionID)
-	if err != nil {
-		return LateRequest{}, err
-	}
-	current, err := s.CompetitionEntry(ctx, competitionID, entryID)
-	if err != nil {
-		return LateRequest{}, err
-	}
-	if current.Removal == Removed || current.Removal == Asked {
-		return LateRequest{}, ErrRemoved
-	}
-	kind := competitions.LateKind(current.Entry, e)
-	if !c.Late.Allowed(kind) {
-		return LateRequest{}, ErrNotAllowed
-	}
 	var r LateRequest
-	err = s.tx(ctx, func(tx *sql.Tx) error {
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var rawEntry, removal string
+		if err := tx.QueryRowContext(ctx, `SELECT entry, removal FROM entries WHERE competition_id = $1 AND id = $2`,
+			competitionID, entryID).Scan(&rawEntry, &removal); err != nil {
+			return notFound(err)
+		}
+		if removal == Removed || removal == Asked {
+			return ErrRemoved
+		}
+		var current competitions.Entry
+		if err := json.Unmarshal([]byte(rawEntry), &current); err != nil {
+			return err
+		}
+		kind := competitions.LateKind(current, e)
+		if err := lateAllowed(ctx, tx, competitionID, kind); err != nil {
+			return err
+		}
 		var err error
 		r, err = s.addLate(ctx, tx, competitionID, entryID, kind, e, who, note, from, held)
 		return err
@@ -212,15 +229,11 @@ func (s *Store) LateThread(ctx context.Context, competitionID, id string, from S
 // thread of its own, the one turned down staying as it was. ErrEntered if
 // the competition has the entry already.
 func (s *Store) AskToEnterLate(ctx context.Context, competitionID, memberID, discipline string, e *competitions.Entry, who, note string, from Sender, held bool) (LateRequest, error) {
-	c, err := s.Competition(ctx, competitionID)
-	if err != nil {
-		return LateRequest{}, err
-	}
-	if !c.Late.Allowed(competitions.LateNew) {
-		return LateRequest{}, ErrNotAllowed
-	}
 	var r LateRequest
-	err = s.tx(ctx, func(tx *sql.Tx) error {
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		if err := lateAllowed(ctx, tx, competitionID, competitions.LateNew); err != nil {
+			return err
+		}
 		var clubID, clubName, name string
 		if err := tx.QueryRowContext(ctx, `SELECT m.club_id, cl.name, m.name FROM members m JOIN clubs cl ON cl.id = m.club_id
 			JOIN club_competitions cc ON cc.club_id = m.club_id AND cc.competition_id = $2
@@ -293,15 +306,11 @@ func (s *Store) AskToEnterLate(ctx context.Context, competitionID, memberID, dis
 // have closed, as AddIndividualEntry enters: the entry is made, Asked, with
 // the request. The thread is theirs, as the individual the entry is.
 func (s *Store) AskToEnterLateOnOwn(ctx context.Context, competitionID, as string, e competitions.Entry, note string) (Entry, string, LateRequest, error) {
-	c, err := s.Competition(ctx, competitionID)
-	if err != nil {
-		return Entry{}, "", LateRequest{}, err
-	}
-	if !c.Late.Allowed(competitions.LateNew) {
-		return Entry{}, "", LateRequest{}, ErrNotAllowed
-	}
 	var r LateRequest
 	added, token, err := s.addIndividualEntry(ctx, competitionID, as, e, func(tx *sql.Tx, added Entry) error {
+		if err := lateAllowed(ctx, tx, competitionID, competitions.LateNew); err != nil {
+			return err
+		}
 		// The sender as a message from their own page names them (web's individualTeller).
 		from := Sender{Role: RoleIndividual, Name: e.Gymnast, ID: "individual:" + added.Key()}
 		var err error
@@ -316,19 +325,15 @@ func (s *Store) AskToEnterLateOnOwn(ctx context.Context, competitionID, as strin
 // entry becomes e, and the request is a new one (replacing one still to be
 // decided, with its thread; after a turn-down, with a thread of its own).
 func (s *Store) AskAgainOnOwn(ctx context.Context, competitionID, entryID string, e competitions.Entry, note string, from Sender) (LateRequest, error) {
-	c, err := s.Competition(ctx, competitionID)
-	if err != nil {
-		return LateRequest{}, err
-	}
-	if !c.Late.Allowed(competitions.LateNew) {
-		return LateRequest{}, ErrNotAllowed
-	}
 	data, err := json.Marshal(e)
 	if err != nil {
 		return LateRequest{}, err
 	}
 	var r LateRequest
 	err = s.tx(ctx, func(tx *sql.Tx) error {
+		if err := lateAllowed(ctx, tx, competitionID, competitions.LateNew); err != nil {
+			return err
+		}
 		if err := affected(tx.ExecContext(ctx, `UPDATE entries SET entry = $1, gymnast = $2, discipline = $3 WHERE competition_id = $4 AND id = $5 AND individual AND removal = 'asked'`,
 			string(data), e.Gymnast, e.Discipline, competitionID, entryID)); err != nil {
 			return ErrEntered

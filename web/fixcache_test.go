@@ -123,3 +123,32 @@ func TestAppFinishStopsBackgroundLoops(t *testing.T) {
 		t.Error("Finish should cancel background context")
 	}
 }
+
+func TestFactCacheBounded(t *testing.T) {
+	st, err := store.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	p := newCompetitionPages(st)
+	ctx := context.Background()
+	for i := range maxFactCache + 8 {
+		c, _, err := st.CreateCompetition(ctx, competitions.Competition{
+			Name:     fmt.Sprintf("Comp %d", i),
+			Date:     "2027-03-01",
+			Deadline: time.Date(2027, 2, 20, 18, 0, 0, 0, time.UTC),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.entriesOf(ctx, c.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.facts.mu.Lock()
+	n := len(p.facts.by)
+	p.facts.mu.Unlock()
+	if n > maxFactCache {
+		t.Errorf("factCache holds %d competitions, want at most %d", n, maxFactCache)
+	}
+}

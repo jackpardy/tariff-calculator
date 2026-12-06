@@ -230,12 +230,16 @@ func (s *Store) ReplaceCompetitionAdmin(ctx context.Context, id string) (string,
 // DeleteCompetition deletes a competition and everything entered for it,
 // with the ties to its admin and helper links on people's pages.
 func (s *Store) DeleteCompetition(ctx context.Context, id string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	err := s.tx(ctx, func(tx *sql.Tx) error {
 		if err := affected(tx.ExecContext(ctx, `DELETE FROM competitions WHERE id = $1`, id)); err != nil {
 			return err
 		}
 		return dropTies(ctx, tx)
 	})
+	if err == nil {
+		s.db.forget(id)
+	}
+	return err
 }
 
 // Entry is the competition's copy of an entry, as a club sent it or an

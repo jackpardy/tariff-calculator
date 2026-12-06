@@ -113,6 +113,14 @@ func (s *Store) Writes(competitionID string) uint64 {
 	return s.db.all.Load() + s.db.by[competitionID]
 }
 
+// forget drops a deleted competition's write counter so database.by doesn't
+// grow without bound over long uptime.
+func (d *database) forget(competitionID string) {
+	d.mu.Lock()
+	delete(d.by, competitionID)
+	d.mu.Unlock()
+}
+
 // ExecContext runs a statement, counting what it changed once it's done.
 func (d *database) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	var res sql.Result

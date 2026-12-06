@@ -26,6 +26,11 @@ import (
 // pointers, and rotaFacts' maps, are not. Tests check every page leaves the
 // cache as it found it (checkFacts).
 
+// maxFactCache caps the number of competitions held in factCache so long-lived
+// servers with many archived or sandbox competitions don't grow memory without
+// bound.
+const maxFactCache = 32
+
 // factCache is each competition's facts, by competition id.
 type factCache struct {
 	mu sync.Mutex
@@ -60,11 +65,6 @@ func (p *competitionPages) factsOf(ctx context.Context, id string) (*competition
 	if fc.by == nil {
 		fc.by = map[string]*competitionFacts{}
 	}
-	f, ok := fc.by[id]
-	if !ok {
-		f = &competitionFacts{}
-		fc.by[id] = f
-	}
 	for other, o := range fc.by {
 		if other == id || !o.mu.TryLock() {
 			continue
@@ -74,6 +74,22 @@ func (p *competitionPages) factsOf(ctx context.Context, id string) (*competition
 			delete(fc.by, other) // out of date: free it rather than keep it
 		}
 		o.mu.Unlock()
+	}
+	f, ok := fc.by[id]
+	if !ok {
+		if len(fc.by) >= maxFactCache {
+			for other, o := range fc.by {
+				if o.mu.TryLock() {
+					delete(fc.by, other)
+					o.mu.Unlock()
+					if len(fc.by) < maxFactCache {
+						break
+					}
+				}
+			}
+		}
+		f = &competitionFacts{}
+		fc.by[id] = f
 	}
 	fc.mu.Unlock()
 

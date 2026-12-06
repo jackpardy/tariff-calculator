@@ -1550,6 +1550,7 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 		MyLinks: p.competitionLinks(ctx, c, linksFor{base: own, key: store.MemberKey(m.ID), member: true,
 			people: []string{store.MemberKey(m.ID)}, clubs: clubIDs(m.ClubID), tell: memberTeller(m, club)})}
 	var sent []store.Entry
+	var latestLate map[string]store.LateRequest
 	var coaches []store.Coach // who can sign off, read once an entry needs it
 	seeAll := false
 	disciplines := c.Disciplines()
@@ -1570,7 +1571,9 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 			// isn't the entry: what the competition holds is.
 			if e.Sent() || unsentClosed(c, e, now) {
 				if sent == nil {
-					sent, _ = p.entriesOf(ctx, c.ID)
+					if sent, err = p.entriesOf(ctx, c.ID); err != nil {
+						return mc, err
+					}
 				}
 			}
 			e, lost := heldAs(c, e, sent, now, "You")
@@ -1581,7 +1584,15 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 				if s.MemberID == m.ID && s.Entry.Discipline == d {
 					ev.Placement, copyID, ev.Waiting = placement(c, s.ID), s.ID, waitingText(s, came, now)
 					place = s.Waiting
-					ev.Late = p.lateStatusOf(ctx, c, s.ID)
+					if latestLate == nil {
+						latestLate, _ = p.st.LatestLateRequests(ctx, c.ID)
+						if latestLate == nil {
+							latestLate = map[string]store.LateRequest{}
+						}
+					}
+					if lr, ok := latestLate[s.ID]; ok {
+						ev.Late = p.lateStatus(ctx, c, lr)
+					}
 					if lateOpen(c, now) || ev.Late.Text != "" {
 						ev.LateAsk = path + "/competitions/" + c.ID + "/late?discipline=" + url.QueryEscape(d)
 					}
