@@ -575,11 +575,19 @@ func (s *Store) CameOffWaitingList(ctx context.Context, competitionID string, si
 	return out, rows.Err()
 }
 
+// entryTail are the columns from signed_at onwards shared by entryColumns and
+// individualColumns, in the order scanEntry reads them.
+const entryTail = `COALESCE(signed_at, ''), signed_by, sign_note, signoff_token`
+
+const entryAfterCoach = `partner_token, partner_confirmed, COALESCE(partner_member, ''), COALESCE(partner_entry, ''), signed_coach, ` + signoffCounts + `, removal, removal_note, removal_to, resent, entered_at, let_in, COALESCE(individual_id, ''), person_key, ` + entryKeys
+
+// entryColumns are a row of entries as scanEntry reads it for competition queries.
+const entryColumns = `id, competition_id, COALESCE(club_id, ''), club_name, COALESCE(member_id, ''), individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note, ` +
+	withdrawnColumn + `, ` + entryTail + `, COALESCE((SELECT c.name FROM members m JOIN coaches c ON c.id = m.coach_id WHERE m.id = entries.member_id), ''), ` + entryAfterCoach
+
 // entriesWhere are the entries meeting a condition, by club then gymnast.
 func (s *Store) entriesWhere(ctx context.Context, where string, args ...any) ([]Entry, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, competition_id, COALESCE(club_id, ''), club_name, COALESCE(member_id, ''), individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note,
-		`+withdrawnColumn+`, COALESCE(signed_at, ''), signed_by, sign_note, signoff_token,
-		COALESCE((SELECT c.name FROM members m JOIN coaches c ON c.id = m.coach_id WHERE m.id = entries.member_id), ''), partner_token, partner_confirmed, COALESCE(partner_member, ''), COALESCE(partner_entry, ''), signed_coach, `+signoffCounts+`, removal, removal_note, removal_to, resent, entered_at, let_in, COALESCE(individual_id, ''), person_key, `+entryKeys+`
+	rows, err := s.db.QueryContext(ctx, `SELECT `+entryColumns+`
 		FROM entries WHERE `+where+`
 		ORDER BY individual, club_name, gymnast, id`, args...)
 	if err != nil {
@@ -645,9 +653,17 @@ func (s *Store) open(ctx context.Context, tx *sql.Tx, competitionID string, what
 		return notFound(err)
 	}
 	closes := parseTime(deadline)
-	switch later := map[int]string{changing: changesUntil, signing: signoffsUntil}[what]; {
-	case later != "" && parseTime(later).After(closes):
-		closes = parseTime(later)
+	var later string
+	switch what {
+	case changing:
+		later = changesUntil
+	case signing:
+		later = signoffsUntil
+	}
+	if later != "" {
+		if t := parseTime(later); t.After(closes) {
+			closes = t
+		}
 	}
 	now := s.now()
 	if !now.Before(closes) {
@@ -736,7 +752,7 @@ func (s *Store) addIndividualEntry(ctx context.Context, competitionID, as string
 
 // individualColumns are a row of entries as scanEntry reads it, for an
 // individual's own pages: no club, and never withdrawn.
-const individualColumns = `id, competition_id, '', club_name, '', individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note, FALSE, COALESCE(signed_at, ''), signed_by, sign_note, signoff_token, '', partner_token, partner_confirmed, COALESCE(partner_member, ''), COALESCE(partner_entry, ''), signed_coach, ` + signoffCounts + `, removal, removal_note, removal_to, resent, entered_at, let_in, COALESCE(individual_id, ''), person_key, ` + entryKeys
+const individualColumns = `id, competition_id, '', club_name, '', individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note, FALSE, ` + entryTail + `, '', ` + entryAfterCoach
 
 // IndividualEntry is the entry an individual's link opens: an entry link
 // from before one link a person, or a personal link's way to one of the
@@ -950,10 +966,7 @@ func (s *Store) SetIndividuals(ctx context.Context, id string, on bool) error {
 
 // CompetitionEntry is one of a competition's entries, by id.
 func (s *Store) CompetitionEntry(ctx context.Context, competitionID, id string) (Entry, error) {
-	return scanEntry(s.db.QueryRowContext(ctx, `SELECT id, competition_id, COALESCE(club_id, ''), club_name, COALESCE(member_id, ''), individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note,
-		`+withdrawnColumn+`, COALESCE(signed_at, ''), signed_by, sign_note, signoff_token,
-		COALESCE((SELECT c.name FROM members m JOIN coaches c ON c.id = m.coach_id WHERE m.id = entries.member_id), ''), partner_token, partner_confirmed, COALESCE(partner_member, ''), COALESCE(partner_entry, ''), signed_coach, `+signoffCounts+`, removal, removal_note, removal_to, resent, entered_at, let_in, COALESCE(individual_id, ''), person_key, `+entryKeys+`
-		FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, id))
+	return scanEntry(s.db.QueryRowContext(ctx, `SELECT `+entryColumns+` FROM entries WHERE competition_id = $1 AND id = $2`, competitionID, id))
 }
 
 // MarkChecked marks an entry checked (or not) with a note for the club or
@@ -1007,9 +1020,7 @@ func (s *Store) SetSignoff(ctx context.Context, id string, on bool) error {
 
 // EntryBySignoffLink is the individual's entry a coach's sign-off link opens.
 func (s *Store) EntryBySignoffLink(ctx context.Context, token string) (Entry, error) {
-	return scanEntry(s.db.QueryRowContext(ctx, `SELECT id, competition_id, '', club_name, '', individual, entry, sent_at, COALESCE(checked_at, ''), note, video_review, video_note, FALSE,
-		COALESCE(signed_at, ''), signed_by, sign_note, signoff_token, '', partner_token, partner_confirmed, COALESCE(partner_member, ''), COALESCE(partner_entry, ''), signed_coach, `+signoffCounts+`, removal, removal_note, removal_to, resent, entered_at, let_in, COALESCE(individual_id, ''), person_key, `+entryKeys+`
-		FROM entries WHERE signoff_hash = $1`, hash(token)))
+	return scanEntry(s.db.QueryRowContext(ctx, `SELECT `+individualColumns+` FROM entries WHERE signoff_hash = $1`, hash(token)))
 }
 
 // SignOffIndividual records a coach's sign-off of an individual's entry
