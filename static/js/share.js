@@ -28,8 +28,32 @@ const Share = (() => {
         const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
         return Uint8Array.from(binary, (c) => c.charCodeAt(0));
     }
-    async function pipe(bytes, stream) {
-        return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+    const maxShareBytes = 512 * 1024;
+    async function pipe(bytes, stream, maxBytes = 0) {
+        const readable = new Blob([bytes]).stream().pipeThrough(stream);
+        if (!maxBytes) {
+            return new Uint8Array(await new Response(readable).arrayBuffer());
+        }
+        const reader = readable.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) { break; }
+            total += value.byteLength;
+            if (total > maxBytes) {
+                await reader.cancel();
+                throw new Error('share link is too large');
+            }
+            chunks.push(value);
+        }
+        const out = new Uint8Array(total);
+        let at = 0;
+        for (const chunk of chunks) {
+            out.set(chunk, at);
+            at += chunk.byteLength;
+        }
+        return out;
     }
 
     // encode packs a share as "z<data>" (compressed) or "j<data>" (plain JSON,
@@ -43,7 +67,8 @@ const Share = (() => {
     }
     async function decode(text) {
         let bytes = fromBase64URL(text.slice(1));
-        if (text[0] === 'z') { bytes = await pipe(bytes, new DecompressionStream('deflate-raw')); }
+        if (text[0] === 'z') { bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), maxShareBytes); }
+        else if (bytes.byteLength > maxShareBytes) { throw new Error('share link is too large'); }
         const share = JSON.parse(new TextDecoder().decode(bytes));
         if (!share || share.v !== 1) { throw new Error('not a share link this app understands'); }
         const list = (v) => (Array.isArray(v) ? v : []);
@@ -257,7 +282,7 @@ const Share = (() => {
             const indexes = (kind) => ids.filter((id) => id[0] === kind).map((id) => +id.slice(1));
             const added = adopt(share, indexes('r'), indexes('s'), indexes('l'), indexes('e'));
             clearHash();
-            sessionStorage.setItem('shareAdded', added);
+            try { sessionStorage.setItem('shareAdded', added); } catch (e) { /* reload without toast */ }
             location.reload();
         });
     }
@@ -380,9 +405,14 @@ const Share = (() => {
 
     // After adding from a link, the page reloads; say what was added.
     function announce() {
-        const added = sessionStorage.getItem('shareAdded');
+        let added = null;
+        try {
+            added = sessionStorage.getItem('shareAdded');
+            if (added) { sessionStorage.removeItem('shareAdded'); }
+        } catch (e) {
+            return;
+        }
         if (!added) { return; }
-        sessionStorage.removeItem('shareAdded');
         const note = el('div', { class: 'notification is-success is-fixed-bottom-right share-added', role: 'status' }, `Added ${added}.`);
         document.body.append(note);
         setTimeout(() => note.remove(), 4000);

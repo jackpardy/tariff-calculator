@@ -102,13 +102,27 @@
         },
     }));
 
+    let pictureURL = '';
+    const clearPictureURL = () => {
+        if (pictureURL) {
+            URL.revokeObjectURL(pictureURL);
+            pictureURL = '';
+        }
+        img.removeAttribute('src');
+    };
+
     const capture = () => {
         figure.hidden = false;
-        img.removeAttribute('src');
+        clearPictureURL();
         caption.textContent = 'Taking a picture of the screen…';
         noPicture = '';
         picture = takePicture().then((blob) => {
-            img.src = URL.createObjectURL(blob);
+            clearPictureURL();
+            if (!details.open || (tick && !tick.checked)) {
+                return null;
+            }
+            pictureURL = URL.createObjectURL(blob);
+            img.src = pictureURL;
             caption.textContent = 'This picture goes with it.';
             return blob;
         }).catch((err) => {
@@ -170,6 +184,7 @@
 
     details.addEventListener('toggle', () => {
         if (!details.open) {
+            clearPictureURL();
             return;
         }
         said.textContent = '';
@@ -185,6 +200,7 @@
                 capture();
             } else {
                 picture = null;
+                clearPictureURL();
                 figure.hidden = true;
             }
         });
@@ -255,6 +271,7 @@
                 if (tick) {
                     tick.checked = false;
                 }
+                clearPictureURL();
                 figure.hidden = true;
                 picture = copy = null;
             }
