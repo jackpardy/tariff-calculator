@@ -349,111 +349,157 @@ func (p *competitionPages) day(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Days = append(page.Days, views.DayTab{Name: d.Name, Link: dayLink(i, tab), Active: i == day})
 	}
+	areaCtx := dayAreaCtx{
+		c: c, s: s, day: day, base: base, whatIf: whatIf, now: p.now(),
+		notify: notify, canDelay: can(r, "GET", "/timetable/delay"),
+		times: times, late: late, byID: byID, checkins: checkins,
+		scratched: scratched, ups: ups, official: official,
+		nameOf: nameOf, inClub: inClub, keys: keys,
+	}
 	for _, a := range s.Setup.Areas {
 		if focus != "" && a.Name != focus {
 			continue
 		}
-		area := views.DayArea{Name: a.Name, ID: areaID(a.Name), Link: dayLink(day, a.Name)}
-		var flights []competitions.ScheduledFlight
-		for _, f := range s.Flights {
-			if f.Day == day && f.Area == a.Name {
-				flights = append(flights, f)
-			}
+		if area, ok := dayAreaView(areaCtx, a.Name, dayLink(day, a.Name)); ok {
+			page.Areas = append(page.Areas, area)
 		}
-		if len(flights) == 0 {
-			continue
-		}
-		slices.SortStableFunc(flights, func(x, y competitions.ScheduledFlight) int { return x.Start - y.Start })
-		clock := func(t time.Time) string {
-			if t.IsZero() {
-				return ""
-			}
-			return t.In(local).Format("15:04")
-		}
-		for _, f := range flights {
-			t := times[competitions.FlightKey(f)]
-			df := views.DayFlight{
-				Key: competitions.FlightKey(f), ID: flightID(competitions.FlightKey(f)), Name: f.Name(),
-				Planned: competitions.Clock(f.Start) + "–" + competitions.Clock(f.End), Times: views.FlightTimes(flightClocks(s.Setup, f)),
-				Started: clock(t.Started), WarmUpOver: clock(t.WarmUpOver), Finished: clock(t.Finished), Who: t.Who,
-				CanStart: t.Started.IsZero(), CanFinish: !t.Started.IsZero() && t.Finished.IsZero(),
-			}
-			_, upTapped := ups[df.Key]
-			df.Stage = flightStage(t, upTapped)
-			// Warm-up over is offered until it's tapped, or who's up has
-			// reached a gymnast: skipped then, the warm-up is left unmeasured.
-			df.CanWarmUp = df.CanFinish && t.WarmUpOver.IsZero() && !upTapped
-			switch {
-			case !t.Finished.IsZero():
-				df.Undo = "undo-finish"
-			case !t.WarmUpOver.IsZero():
-				df.Undo = "undo-warm-up"
-			case !t.Started.IsZero():
-				df.Undo = "undo-start"
-			}
-			// Notify only once the flight's warm-up has begun: before then,
-			// not being here yet isn't news.
-			warming := notify && warmUpStarted(c.Competition, f, !t.Started.IsZero(), p.now())
-			df.Gymnasts = checkinOf(f, byID, checkins, keys, warming)
-			for i, g := range df.Gymnasts {
-				df.Gymnasts[i].Routines = strings.Join(competitions.RoutineNames(c.Competition, byID[g.Entry].Entry), "|")
-			}
-			switch {
-			case df.CanFinish:
-				up, tapped := ups[df.Key]
-				df.Up = dayUp(c.Competition, f, byID, scratched, up, tapped)
-				// Who's on, not checked in: said, so the marshal looks for them.
-				if df.Up.Entry != "" {
-					df.Up.NotHere = checkins[df.Up.Entry].Status == ""
-				}
-			case df.CanStart:
-				// Hidden, for the marshal to go on with if Started is tapped
-				// without signal (static/js/taps.js).
-				df.Up = dayUp(c.Competition, f, byID, scratched, store.Up{}, false)
-				df.Up.Waiting = true
-			}
-			df.Seats = panelOf(f, day, nameOf, inClub, official[competitions.FlightKey(f)], whatIf, warming)
-			area.Flights = append(area.Flights, df)
-		}
-		marked := slices.ContainsFunc(area.Flights, func(f views.DayFlight) bool { return f.Started != "" || f.Finished != "" })
-		if _, ok := late[a.Name]; !ok && marked {
-			// Times marked on another date (trying the page out before
-			// the day, say) say nothing about how late it's running.
-			area.Status = "Not measured: times marked on another date than " + s.Setup.Days[day].Name + "'s"
-		}
-		if l, ok := late[a.Name]; ok {
-			area.Status = lateText(l)
-			area.Late, area.Early = l.Minutes > 0, l.Minutes < 0
-			area.Since = fmt.Sprintf("measured from %s %s at %s", l.Flight, l.As, clock(l.At))
-			if !l.CompetingAt.IsZero() {
-				area.Since += fmt.Sprintf(" · competing began %s, %s", clock(l.CompetingAt), againstPlan(l.Competing))
-			}
-			if l.Minutes > 0 && can(r, "GET", "/timetable/delay") {
-				// From when it was planned to happen, so a flight planned to
-				// start after it, still waiting, moves later rather than
-				// counting as under way.
-				area.WhatIf = base + "/timetable/delay?" + url.Values{
-					"day": {strconv.Itoa(day)}, "area": {a.Name},
-					"from": {clock(l.At.Add(-time.Duration(l.Minutes) * time.Minute))}, "minutes": {strconv.Itoa(l.Minutes)},
-				}.Encode()
-			}
-		}
-		// Its blocked time that day, and who's on an event's panel.
-		for _, b := range s.Blocks {
-			if b.Day != day || len(b.Areas) > 0 && !slices.Contains(b.Areas, a.Name) {
-				continue
-			}
-			br := views.DayBreak{Name: b.Name, Times: competitions.Clock(b.Start) + "–" + competitions.Clock(b.End)}
-			for _, d := range b.Officials {
-				if d.Person != "" {
-					br.Officials = append(br.Officials, holderName(nameOf, d)+" ("+competitions.RoleWord(d.Role)+")")
-				}
-			}
-			area.Breaks = append(area.Breaks, br)
-		}
-		page.Areas = append(page.Areas, area)
 	}
 	render(w, r, views.Day(page))
+}
+
+// dayAreaCtx carries the competition day's state shared across areas rendered
+// on the on-the-day page.
+type dayAreaCtx struct {
+	c         store.Competition
+	s         *competitions.Schedule
+	day       int
+	base      string
+	whatIf    string
+	now       time.Time
+	notify    bool
+	canDelay  bool
+	times     map[string]store.FlightTime
+	late      map[string]competitions.AreaLateness
+	byID      map[string]store.Entry
+	checkins  map[string]store.Checkin
+	scratched map[string]bool
+	ups       map[string]store.Up
+	official  map[string]map[string]store.Checkin
+	nameOf    func(string) string
+	inClub    map[string]bool
+	keys      map[string][]string
+}
+
+func flightClock(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.In(local).Format("15:04")
+}
+
+// dayAreaView builds one area's flights, lateness status, and breaks for the
+// on-the-day page; ok is false when the area has no flights on that day.
+func dayAreaView(d dayAreaCtx, areaName, link string) (views.DayArea, bool) {
+	var flights []competitions.ScheduledFlight
+	for _, f := range d.s.Flights {
+		if f.Day == d.day && f.Area == areaName {
+			flights = append(flights, f)
+		}
+	}
+	if len(flights) == 0 {
+		return views.DayArea{}, false
+	}
+	slices.SortStableFunc(flights, func(x, y competitions.ScheduledFlight) int { return x.Start - y.Start })
+	area := views.DayArea{Name: areaName, ID: areaID(areaName), Link: link}
+	for _, f := range flights {
+		area.Flights = append(area.Flights, dayFlightView(d, f))
+	}
+	marked := slices.ContainsFunc(area.Flights, func(f views.DayFlight) bool { return f.Started != "" || f.Finished != "" })
+	if _, ok := d.late[areaName]; !ok && marked {
+		// Times marked on another date (trying the page out before
+		// the day, say) say nothing about how late it's running.
+		area.Status = "Not measured: times marked on another date than " + d.s.Setup.Days[d.day].Name + "'s"
+	}
+	if l, ok := d.late[areaName]; ok {
+		area.Status = lateText(l)
+		area.Late, area.Early = l.Minutes > 0, l.Minutes < 0
+		area.Since = fmt.Sprintf("measured from %s %s at %s", l.Flight, l.As, flightClock(l.At))
+		if !l.CompetingAt.IsZero() {
+			area.Since += fmt.Sprintf(" · competing began %s, %s", flightClock(l.CompetingAt), againstPlan(l.Competing))
+		}
+		if l.Minutes > 0 && d.canDelay {
+			// From when it was planned to happen, so a flight planned to
+			// start after it, still waiting, moves later rather than
+			// counting as under way.
+			area.WhatIf = d.base + "/timetable/delay?" + url.Values{
+				"day": {strconv.Itoa(d.day)}, "area": {areaName},
+				"from": {flightClock(l.At.Add(-time.Duration(l.Minutes) * time.Minute))}, "minutes": {strconv.Itoa(l.Minutes)},
+			}.Encode()
+		}
+	}
+	// Its blocked time that day, and who's on an event's panel.
+	for _, b := range d.s.Blocks {
+		if b.Day != d.day || len(b.Areas) > 0 && !slices.Contains(b.Areas, areaName) {
+			continue
+		}
+		br := views.DayBreak{Name: b.Name, Times: competitions.Clock(b.Start) + "–" + competitions.Clock(b.End)}
+		for _, o := range b.Officials {
+			if o.Person != "" {
+				br.Officials = append(br.Officials, holderName(d.nameOf, o)+" ("+competitions.RoleWord(o.Role)+")")
+			}
+		}
+		area.Breaks = append(area.Breaks, br)
+	}
+	return area, true
+}
+
+// dayFlightView builds one flight's live status, gymnast check-ins, up-now
+// state, and panel seats for the on-the-day page.
+func dayFlightView(d dayAreaCtx, f competitions.ScheduledFlight) views.DayFlight {
+	key := competitions.FlightKey(f)
+	t := d.times[key]
+	df := views.DayFlight{
+		Key: key, ID: flightID(key), Name: f.Name(),
+		Planned: competitions.Clock(f.Start) + "–" + competitions.Clock(f.End), Times: views.FlightTimes(flightClocks(d.s.Setup, f)),
+		Started: flightClock(t.Started), WarmUpOver: flightClock(t.WarmUpOver), Finished: flightClock(t.Finished), Who: t.Who,
+		CanStart: t.Started.IsZero(), CanFinish: !t.Started.IsZero() && t.Finished.IsZero(),
+	}
+	_, upTapped := d.ups[df.Key]
+	df.Stage = flightStage(t, upTapped)
+	// Warm-up over is offered until it's tapped, or who's up has
+	// reached a gymnast: skipped then, the warm-up is left unmeasured.
+	df.CanWarmUp = df.CanFinish && t.WarmUpOver.IsZero() && !upTapped
+	switch {
+	case !t.Finished.IsZero():
+		df.Undo = "undo-finish"
+	case !t.WarmUpOver.IsZero():
+		df.Undo = "undo-warm-up"
+	case !t.Started.IsZero():
+		df.Undo = "undo-start"
+	}
+	// Notify only once the flight's warm-up has begun: before then,
+	// not being here yet isn't news.
+	warming := d.notify && warmUpStarted(d.c.Competition, f, !t.Started.IsZero(), d.now)
+	df.Gymnasts = checkinOf(f, d.byID, d.checkins, d.keys, warming)
+	for i, g := range df.Gymnasts {
+		df.Gymnasts[i].Routines = strings.Join(competitions.RoutineNames(d.c.Competition, d.byID[g.Entry].Entry), "|")
+	}
+	switch {
+	case df.CanFinish:
+		up, tapped := d.ups[df.Key]
+		df.Up = dayUp(d.c.Competition, f, d.byID, d.scratched, up, tapped)
+		// Who's on, not checked in: said, so the marshal looks for them.
+		if df.Up.Entry != "" {
+			df.Up.NotHere = d.checkins[df.Up.Entry].Status == ""
+		}
+	case df.CanStart:
+		// Hidden, for the marshal to go on with if Started is tapped
+		// without signal (static/js/taps.js).
+		df.Up = dayUp(d.c.Competition, f, d.byID, d.scratched, store.Up{}, false)
+		df.Up.Waiting = true
+	}
+	df.Seats = panelOf(f, d.day, d.nameOf, d.inClub, d.official[key], d.whatIf, warming)
+	return df
 }
 
 // flightChange is what marking a flight would do.

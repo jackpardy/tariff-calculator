@@ -45,32 +45,19 @@ const maxCompetitionsPerHour = 5
 // included: the link is public, and the competition takes only so many.
 const maxIndividualEntriesPerHour = 20
 
-// competitionPages serves the competition pages from the store, which is nil
-// when storage is off.
-type competitionPages struct {
-	st                                *store.Store
+// rateLimiters holds the per-address and per-link rate limiters shared by
+// competitionPages handlers.
+type rateLimiters struct {
 	limiter, clubLimiter, joinLimiter *limiter
 	enterLimiter                      *limiter // entries made through the individual link, per address
 	emailLimiter                      *limiter // confirmation emails asked for, per address
-	now                               func() time.Time
-	yearsAhead                        int                                    // how far ahead a competition's first day can be (competitions.MaxYearsAhead)
-	notify                            *notifier                              // nil when storage is off
-	facts                             factCache                              // what the pages work out from each competition's entries
-	fixes                             fixCache                               // changes that might make each timetable fit
-	feedbackTo                        string                                 // where feedback is emailed (FEEDBACK_EMAIL); "" for nowhere
-	feedbackLimiter                   *limiter                               // feedback without a link, per address
-	feedbackLinkAddrLimiter           *limiter                               // feedback under a link, per address
-	feedbackLinkLimiter               *limiter                               // feedback under a link, per link
-	siteFeedback                      atomic.Pointer[store.FeedbackSettings] // the maintainer's choices, once read
-	pages                             map[string]bool                        // the GET patterns of the pages here, which can send feedback
-	clubPatterns                      []string                               // the routes under a club's link, each through clubGate
-	sandbox                           *sandboxState                          // nil unless the app is the sandbox (ADR 0016)
-	problems                          *problems                              // what's gone wrong, told to the maintainer (problems.go)
+	feedbackLimiter                   *limiter // feedback without a link, per address
+	feedbackLinkAddrLimiter           *limiter // feedback under a link, per address
+	feedbackLinkLimiter               *limiter // feedback under a link, per link
 }
 
-func newCompetitionPages(st *store.Store) *competitionPages {
-	p := &competitionPages{
-		st:                      st,
+func newRateLimiters() rateLimiters {
+	return rateLimiters{
 		limiter:                 newLimiter(maxCompetitionsPerHour, time.Hour),
 		clubLimiter:             newLimiter(maxClubsPerHour, time.Hour),
 		joinLimiter:             newLimiter(maxJoinsPerHour, time.Hour),
@@ -79,10 +66,35 @@ func newCompetitionPages(st *store.Store) *competitionPages {
 		feedbackLimiter:         newLimiter(maxFeedbackPerHour, time.Hour),
 		feedbackLinkAddrLimiter: newLimiter(maxFeedbackUnderLinkPerHour, time.Hour),
 		feedbackLinkLimiter:     newLimiter(maxFeedbackPerLinkPerDay, 24*time.Hour),
-		now:                     time.Now,
-		yearsAhead:              competitions.MaxYearsAhead,
-		feedbackTo:              os.Getenv("FEEDBACK_EMAIL"),
-		pages:                   map[string]bool{},
+	}
+}
+
+// competitionPages serves the competition pages from the store, which is nil
+// when storage is off.
+type competitionPages struct {
+	st *store.Store
+	rateLimiters
+	now          func() time.Time
+	yearsAhead   int                                    // how far ahead a competition's first day can be (competitions.MaxYearsAhead)
+	notify       *notifier                              // nil when storage is off
+	facts        factCache                              // what the pages work out from each competition's entries
+	fixes        fixCache                               // changes that might make each timetable fit
+	feedbackTo   string                                 // where feedback is emailed (FEEDBACK_EMAIL); "" for nowhere
+	siteFeedback atomic.Pointer[store.FeedbackSettings] // the maintainer's choices, once read
+	pages        map[string]bool                        // the GET patterns of the pages here, which can send feedback
+	clubPatterns []string                               // the routes under a club's link, each through clubGate
+	sandbox      *sandboxState                          // nil unless the app is the sandbox (ADR 0016)
+	problems     *problems                              // what's gone wrong, told to the maintainer (problems.go)
+}
+
+func newCompetitionPages(st *store.Store) *competitionPages {
+	p := &competitionPages{
+		st:           st,
+		rateLimiters: newRateLimiters(),
+		now:          time.Now,
+		yearsAhead:   competitions.MaxYearsAhead,
+		feedbackTo:   os.Getenv("FEEDBACK_EMAIL"),
+		pages:        map[string]bool{},
 	}
 	p.problems = newProblems(func() time.Time { return p.now() })
 	if st != nil {

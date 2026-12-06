@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"tariffCalculator/competitions"
 	"tariffCalculator/store"
@@ -484,6 +485,22 @@ func coachAnchor(id string) string { return "coach-" + id }
 // club's home page, which shows how many entries each has, how many to send
 // and with problems, and its messages; or one's (only), with all its page
 // shows.
+// clubCompetitionCtx holds the club-scoped inputs shared across competitions
+// rendered by clubCompetitions.
+type clubCompetitionCtx struct {
+	club                       store.Club
+	base                       string
+	members                    []store.Member
+	coaches                    []store.Coach
+	quals                      map[string][]store.CoachQualification
+	pairs                      []store.PairEntry
+	ours                       map[string]bool
+	byID                       map[string]store.Member
+	seen                       *competitionsSeen
+	home                       bool // the counts alone (views.ClubAdmin): faster with many entries
+	enter, fees, organiser     bool // link role permissions (ADR 0015)
+}
+
 func (p *competitionPages) clubCompetitions(r *http.Request, club store.Club, base string, members []store.Member, coaches []store.Coach,
 	quals map[string][]store.CoachQualification, only string) ([]views.ClubCompetition, error) {
 	ctx := r.Context()
@@ -500,223 +517,247 @@ func (p *competitionPages) clubCompetitions(r *http.Request, club store.Club, ba
 	for _, m := range members {
 		ours[m.ID], byID[m.ID] = true, m
 	}
-	seen := p.seenFor(r)
-	home := only == "" // the counts alone (views.ClubAdmin): faster with many entries
-	// What the link's role offers (ADR 0015): a role without a permission
-	// sees the entries, not the ways to change them.
-	enter, fees, organiser := clubCan(r, store.ClubEnter), clubCan(r, store.ClubFees), clubCan(r, store.ClubOrganiser)
+	ccCtx := clubCompetitionCtx{
+		club: club, base: base, members: members, coaches: coaches, quals: quals,
+		pairs: pairs, ours: ours, byID: byID, seen: p.seenFor(r), home: only == "",
+		// What the link's role offers (ADR 0015): a role without a permission
+		// sees the entries, not the ways to change them.
+		enter: clubCan(r, store.ClubEnter), fees: clubCan(r, store.ClubFees), organiser: clubCan(r, store.ClubOrganiser),
+	}
 	var out []views.ClubCompetition
 	for _, c := range comps {
 		if only != "" && c.ID != only {
 			continue
 		}
-		mine, err := p.st.ClubEntries(ctx, club.ID, c.ID)
+		cc, err := p.clubCompetitionView(r, ccCtx, c)
 		if err != nil {
 			return nil, err
-		}
-		sent, err := p.entriesOf(ctx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		cc := views.ClubCompetition{ID: c.ID, Competition: summary(c, p.now()), ApproveCoaches: c.ApproveCoaches && c.Signoff,
-			EnterMember: base + "/competitions/" + c.ID + "/enter-member",
-			MyLinks: p.competitionLinks(ctx, c, linksFor{base: base + "/competitions/" + c.ID,
-				people: memberKeys(members), clubs: clubIDs(club.ID), staff: clubIDs(club.ID)})}
-		if !organiser {
-			cc.Notify = ""
-		}
-		if !home {
-			if organiser {
-				cc.Tell = p.tellForm(ctx, c, base+"/competitions/"+c.ID, clubTeller(club.ID, club.Name, clubLinkOf(r).Who()))
-			}
-			if fees {
-				cc.Fees = p.feesSummary(ctx, c, clubPayer(club.ID), base+"/competitions/"+c.ID+"/invoice")
-			}
-			if cc.Pairs, err = seen.pairViews(pairs, func(pe store.PairEntry) bool { return pe.CompetitionID != c.ID || ours[pe.EntrantMemberID] }); err != nil {
-				return nil, err
-			}
-		}
-		cc.NoSigner = c.Signoff && !slices.ContainsFunc(coaches, func(co store.Coach) bool { return co.SignsOff })
-		if cc.LateToSend, err = p.st.ClubLateToSend(ctx, club.ID, c.ID); err != nil {
-			return nil, err
-		}
-		if c.ClubsSend && club.MemberSends != (store.MemberSends{}) {
-			cc.ClubsSend = clubsSendLine(c)
-		}
-		// To enter a member: who, and in what, while entries are open (or, closed, to ask to enter them late).
-		if (cc.Competition.Open || lateNewOpen(c, p.now())) && enter {
-			for _, m := range members {
-				cc.Members = append(cc.Members, views.FlightOption{Value: m.ID, Label: m.Name})
-			}
-			for _, d := range c.Disciplines() {
-				cc.Disciplines = append(cc.Disciplines, views.FlightOption{Value: d, Label: competitions.DisciplineName(d)})
-			}
-		}
-		waitingPlace := map[string]int{} // member and discipline → place on a waiting list
-		copyOf := map[string]string{}    // member and discipline → the competition's copy
-		copyEvent := map[string]string{} // and the event it's at
-		for _, e := range sent {
-			if e.ClubID == club.ID {
-				waitingPlace[e.MemberID+"/"+e.Entry.Discipline] = e.Waiting
-				copyOf[e.MemberID+"/"+e.Entry.Discipline] = e.ID
-				copyEvent[e.MemberID+"/"+e.Entry.Discipline] = e.Entry.Event()
-			}
-		}
-		removals, err := p.st.ClubRemovals(ctx, club.ID, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		all := enteredAll(c.Competition, sent)
-		var late map[string]store.LateRequest // each entry's latest late change
-		if !home {
-			if late, err = p.st.LatestLateRequests(ctx, c.ID); err != nil {
-				return nil, err
-			}
-		}
-		has := map[string]bool{} // by member and discipline: a member may have withdrawn one of several
-		for _, e := range mine {
-			has[e.MemberID+"/"+e.Discipline] = true
-			toSend := cc.ToSend // counted on, if this one is to send
-			// What can't go any more (changes or new entries have closed) isn't
-			// the entry: the competition's copy is.
-			e, lost := heldAs(c, e, sent, p.now(), e.MemberName)
-			goes := cc.Competition.ChangesOpen // what sending can take
-			row := views.ClubEntryRow{Member: e.MemberName, Level: e.Entry.Event(), Status: "Sent", Note: e.Note, Signoff: memberSignoff(c.Competition, e)}
-			// Who signs it off, only where no one can: it's the same on every row otherwise.
-			if !cc.NoSigner {
-				whoSignsOff(&row.Signoff, byID[e.MemberID], coaches, club.CoachesSeeAll, base+"/coaches")
-				if row.Signoff.Coaches == "" {
-					row.Signoff.Waiting = ""
-				}
-			}
-			if e.Entry.Partner != nil {
-				row.Partner, row.Unconfirmed = e.Entry.Partner.Name, !e.PartnerConfirmed
-			}
-			// The coach's chip opens their row on the club's Coaches page.
-			if i := slices.IndexFunc(coaches, func(co store.Coach) bool { return co.Name == e.SignedBy }); e.SignedBy != "" && i >= 0 {
-				row.Signoff.Link = base + "/coaches#" + coachAnchor(coaches[i].ID)
-			}
-			rem, removed := removals[e.MemberID+"/"+e.Discipline]
-			place := waitingPlace[e.MemberID+"/"+e.Discipline]
-			state := lost.state(memberState(e, rem, removed, place))
-			row.State = stateOfStanding(state)
-			row.Unsent, row.PartnerGone = lost.Line, partnerGoneForThem(e.PartnerGone)
-			switch state {
-			case entryRemoved, entryHeld:
-				row.Status = removalStatus(rem, e.ChangedSinceSent())
-				if rem.Resent {
-					row.State = views.InProgress // sent again, waiting for the organiser
-				}
-				if rem.ForClub() && rem.RemovalNote != "" {
-					row.Note = strings.TrimSpace(row.Note + " " + rem.RemovalNote)
-				}
-				if rem.Removal == store.Held && e.ChangedSinceSent() && !rem.Resent && goes {
-					cc.ToSend++
-				}
-			case entryNotSent:
-				row.Status = "Not sent"
-				if goes {
-					cc.ToSend++
-				}
-			case entryUnsent:
-				row.Status = "Not sent, not in the competition"
-			case entryWaiting:
-				row.Status = "Waiting list, " + waitingWord(place)
-			case entryChanged:
-				row.Status = "Changed since sent"
-				if goes {
-					cc.ToSend++
-				}
-			case entryChecked:
-				row.Status = "Checked"
-			}
-			row.Problems = len(memberProblems(c.Competition, e, sent, all))
-			if checked, err := c.Check(e.Entry); err == nil {
-				if competitions.VideoMissing(e.Entry, c.VideoNeeds(checked)) {
-					row.Video = "missing"
-				}
-			}
-			if row.Video == "" && e.VideoReview == store.VideoMore && !e.ChangedSinceSent() {
-				row.Video, row.Note = "need more", strings.TrimSpace(row.Note+" "+e.VideoNote)
-			}
-			if cc.Competition.ChangesOpen && enter && !lost.Never {
-				row.Edit = base + "/members/" + e.MemberID + "/competitions/" + c.ID + "?discipline=" + e.Discipline
-			}
-			lateURL := base + "/members/" + e.MemberID + "/competitions/" + c.ID + "/late?discipline=" + url.QueryEscape(e.Discipline)
-			if id := copyOf[e.MemberID+"/"+e.Discipline]; id != "" && !home {
-				if lr, ok := late[id]; ok {
-					row.Late = p.lateStatus(ctx, c, lr)
-				}
-				if (lateOpen(c, p.now()) || row.Late.Text != "") && enter {
-					row.LateAsk = lateURL
-				}
-			}
-			// Asked to enter late: where it stands, and the way to its replies.
-			if state == entryAsked && !home {
-				if lr, ok := late[rem.ID]; ok {
-					row.Late = p.lateStatus(ctx, c, lr)
-				}
-				row.Status = "Asked to enter late"
-				if enter {
-					row.LateAsk = lateURL
-				}
-			}
-			if lost.Never && enter && !home && lateNewOpen(c, p.now()) {
-				row.AskLate = strings.TrimSuffix(lateURL, "?discipline="+url.QueryEscape(e.Discipline))
-				row.Discipline = e.Discipline
-			}
-			// Its flight, while it's still at the level sent: changed to another,
-			// the old flight isn't theirs to go to.
-			if at := placement(c, copyOf[e.MemberID+"/"+e.Discipline]); at != nil && copyEvent[e.MemberID+"/"+e.Discipline] == e.Entry.Event() {
-				// The level is in its own column: the line needn't repeat it.
-				row.Flight = strings.TrimPrefix(fmt.Sprintf("%s · %s · warm-up %s · competing %s", at.Part, at.Panel, at.Time, at.Competing), " · ")
-			}
-			row.List = views.ListRow{Name: row.Member, Values: map[string][]string{"problems": {hasValue(row.Problems > 0)}, "sent": {sentValue(cc.ToSend > toSend)}}}
-			cc.Rows = append(cc.Rows, row)
-		}
-		// Entries the club sent for members who've since withdrawn or left.
-		for _, e := range sent {
-			if e.ClubID == club.ID && !has[e.MemberID+"/"+e.Entry.Discipline] {
-				row := views.ClubEntryRow{Member: e.Entry.Gymnasts(), Level: e.Entry.Event(), Status: "Withdrawn (still sent)", State: views.Stopped}
-				row.List = views.ListRow{Name: row.Member, Values: map[string][]string{"problems": {hasValue(false)}, "sent": {"sent"}}}
-				cc.Rows = append(cc.Rows, row)
-			}
-		}
-		cc.Tools = views.ListTools{ID: "entries-" + c.ID, Noun: "entries", Total: len(cc.Rows), Filters: []views.ListFilter{
-			hasFilter("problems", "Problems", "Problems or not", "Has problems", "No problems"),
-			{Key: "sent", Label: "Sending", Any: "Sent or not", Options: []views.ListOption{{Value: "tosend", Label: "To send"}, {Value: "sent", Label: "Sent"}}},
-		}}
-		if cc.ApproveCoaches && !home {
-			if cc.Coaches, err = p.clubSendCoaches(r, club, c.ID, coaches, quals, members, mine); err != nil {
-				return nil, err
-			}
-		}
-		// Offers waiting to be sent count on the home page too.
-		if cc.Offers, cc.NoOffer, cc.OffersToSend, err = p.clubOffers(r, base, club, c, members); err != nil {
-			return nil, err
-		}
-		// Taking a member out of it: who has something here, while changes
-		// are open (as withdrawing).
-		if enter && !home {
-			inEntries, inOffers, err := p.st.InCompetition(ctx, club.ID, c.ID)
-			if err != nil {
-				return nil, err
-			}
-			for _, m := range members {
-				if !inEntries[m.ID] && !inOffers[m.ID] {
-					continue
-				}
-				if !c.ChangesOpen(p.now()) {
-					cc.TakeOutClosed = "Changes to entries have closed, so the club can't take anyone out of this competition now: tell the organiser, or remove the member from the club."
-					break
-				}
-				cc.TakeOut = append(cc.TakeOut, views.FlightOption{Value: m.ID, Label: m.Name})
-			}
-			cc.TakeOutAction = clubCompetitionPath(r.PathValue("token"), c.ID) + "/take-out"
 		}
 		out = append(out, cc)
 	}
 	return out, nil
+}
+
+// clubCompetitionView builds one competition's summary and entry rows for the
+// club home or competition detail page.
+func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompetitionCtx, c store.Competition) (views.ClubCompetition, error) {
+	ctx := r.Context()
+	club, base, members, coaches := ccCtx.club, ccCtx.base, ccCtx.members, ccCtx.coaches
+	mine, err := p.st.ClubEntries(ctx, club.ID, c.ID)
+	if err != nil {
+		return views.ClubCompetition{}, err
+	}
+	sent, err := p.entriesOf(ctx, c.ID)
+	if err != nil {
+		return views.ClubCompetition{}, err
+	}
+	now := p.now()
+	cc := views.ClubCompetition{ID: c.ID, Competition: summary(c, now), ApproveCoaches: c.ApproveCoaches && c.Signoff,
+		EnterMember: base + "/competitions/" + c.ID + "/enter-member",
+		MyLinks: p.competitionLinks(ctx, c, linksFor{base: base + "/competitions/" + c.ID,
+			people: memberKeys(members), clubs: clubIDs(club.ID), staff: clubIDs(club.ID)})}
+	if !ccCtx.organiser {
+		cc.Notify = ""
+	}
+	if !ccCtx.home {
+		if ccCtx.organiser {
+			cc.Tell = p.tellForm(ctx, c, base+"/competitions/"+c.ID, clubTeller(club.ID, club.Name, clubLinkOf(r).Who()))
+		}
+		if ccCtx.fees {
+			cc.Fees = p.feesSummary(ctx, c, clubPayer(club.ID), base+"/competitions/"+c.ID+"/invoice")
+		}
+		if cc.Pairs, err = ccCtx.seen.pairViews(ccCtx.pairs, func(pe store.PairEntry) bool { return pe.CompetitionID != c.ID || ccCtx.ours[pe.EntrantMemberID] }); err != nil {
+			return views.ClubCompetition{}, err
+		}
+	}
+	cc.NoSigner = c.Signoff && !slices.ContainsFunc(coaches, func(co store.Coach) bool { return co.SignsOff })
+	if cc.LateToSend, err = p.st.ClubLateToSend(ctx, club.ID, c.ID); err != nil {
+		return views.ClubCompetition{}, err
+	}
+	if c.ClubsSend && club.MemberSends != (store.MemberSends{}) {
+		cc.ClubsSend = clubsSendLine(c)
+	}
+	// To enter a member: who, and in what, while entries are open (or, closed, to ask to enter them late).
+	if (cc.Competition.Open || lateNewOpen(c, now)) && ccCtx.enter {
+		for _, m := range members {
+			cc.Members = append(cc.Members, views.FlightOption{Value: m.ID, Label: m.Name})
+		}
+		for _, d := range c.Disciplines() {
+			cc.Disciplines = append(cc.Disciplines, views.FlightOption{Value: d, Label: competitions.DisciplineName(d)})
+		}
+	}
+	waitingPlace := map[string]int{} // member and discipline → place on a waiting list
+	copyOf := map[string]string{}    // member and discipline → the competition's copy
+	copyEvent := map[string]string{} // and the event it's at
+	for _, e := range sent {
+		if e.ClubID == club.ID {
+			waitingPlace[e.MemberID+"/"+e.Entry.Discipline] = e.Waiting
+			copyOf[e.MemberID+"/"+e.Entry.Discipline] = e.ID
+			copyEvent[e.MemberID+"/"+e.Entry.Discipline] = e.Entry.Event()
+		}
+	}
+	removals, err := p.st.ClubRemovals(ctx, club.ID, c.ID)
+	if err != nil {
+		return views.ClubCompetition{}, err
+	}
+	all := enteredAll(c.Competition, sent)
+	var late map[string]store.LateRequest // each entry's latest late change
+	if !ccCtx.home {
+		if late, err = p.st.LatestLateRequests(ctx, c.ID); err != nil {
+			return views.ClubCompetition{}, err
+		}
+	}
+	has := map[string]bool{} // by member and discipline: a member may have withdrawn one of several
+	for _, e := range mine {
+		has[e.MemberID+"/"+e.Discipline] = true
+		row, needsSend := p.clubEntryRow(ctx, ccCtx, c, cc, now, e, sent, all, removals, waitingPlace, copyOf, copyEvent, late)
+		if needsSend {
+			cc.ToSend++
+		}
+		cc.Rows = append(cc.Rows, row)
+	}
+	// Entries the club sent for members who've since withdrawn or left.
+	for _, e := range sent {
+		if e.ClubID == club.ID && !has[e.MemberID+"/"+e.Entry.Discipline] {
+			row := views.ClubEntryRow{Member: e.Entry.Gymnasts(), Level: e.Entry.Event(), Status: "Withdrawn (still sent)", State: views.Stopped}
+			row.List = views.ListRow{Name: row.Member, Values: map[string][]string{"problems": {hasValue(false)}, "sent": {"sent"}}}
+			cc.Rows = append(cc.Rows, row)
+		}
+	}
+	cc.Tools = views.ListTools{ID: "entries-" + c.ID, Noun: "entries", Total: len(cc.Rows), Filters: []views.ListFilter{
+		hasFilter("problems", "Problems", "Problems or not", "Has problems", "No problems"),
+		{Key: "sent", Label: "Sending", Any: "Sent or not", Options: []views.ListOption{{Value: "tosend", Label: "To send"}, {Value: "sent", Label: "Sent"}}},
+	}}
+	if cc.ApproveCoaches && !ccCtx.home {
+		if cc.Coaches, err = p.clubSendCoaches(r, club, c.ID, coaches, ccCtx.quals, members, mine); err != nil {
+			return views.ClubCompetition{}, err
+		}
+	}
+	// Offers waiting to be sent count on the home page too.
+	if cc.Offers, cc.NoOffer, cc.OffersToSend, err = p.clubOffers(r, base, club, c, members); err != nil {
+		return views.ClubCompetition{}, err
+	}
+	// Taking a member out of it: who has something here, while changes
+	// are open (as withdrawing).
+	if ccCtx.enter && !ccCtx.home {
+		inEntries, inOffers, err := p.st.InCompetition(ctx, club.ID, c.ID)
+		if err != nil {
+			return views.ClubCompetition{}, err
+		}
+		for _, m := range members {
+			if !inEntries[m.ID] && !inOffers[m.ID] {
+				continue
+			}
+			if !c.ChangesOpen(now) {
+				cc.TakeOutClosed = "Changes to entries have closed, so the club can't take anyone out of this competition now: tell the organiser, or remove the member from the club."
+				break
+			}
+			cc.TakeOut = append(cc.TakeOut, views.FlightOption{Value: m.ID, Label: m.Name})
+		}
+		cc.TakeOutAction = clubCompetitionPath(r.PathValue("token"), c.ID) + "/take-out"
+	}
+	return cc, nil
+}
+
+// clubEntryRow builds one member's entry row for a club competition table and
+// reports whether the entry still needs to be sent to the competition.
+func (p *competitionPages) clubEntryRow(ctx context.Context, ccCtx clubCompetitionCtx, c store.Competition, cc views.ClubCompetition, now time.Time,
+	e store.MemberEntry, sent []store.Entry, all []competitions.Entered, removals map[string]store.Entry,
+	waitingPlace map[string]int, copyOf, copyEvent map[string]string, late map[string]store.LateRequest) (views.ClubEntryRow, bool) {
+	// What can't go any more (changes or new entries have closed) isn't
+	// the entry: the competition's copy is.
+	e, lost := heldAs(c, e, sent, now, e.MemberName)
+	goes := cc.Competition.ChangesOpen // what sending can take
+	row := views.ClubEntryRow{Member: e.MemberName, Level: e.Entry.Event(), Status: "Sent", Note: e.Note, Signoff: memberSignoff(c.Competition, e)}
+	// Who signs it off, only where no one can: it's the same on every row otherwise.
+	if !cc.NoSigner {
+		whoSignsOff(&row.Signoff, ccCtx.byID[e.MemberID], ccCtx.coaches, ccCtx.club.CoachesSeeAll, ccCtx.base+"/coaches")
+		if row.Signoff.Coaches == "" {
+			row.Signoff.Waiting = ""
+		}
+	}
+	if e.Entry.Partner != nil {
+		row.Partner, row.Unconfirmed = e.Entry.Partner.Name, !e.PartnerConfirmed
+	}
+	// The coach's chip opens their row on the club's Coaches page.
+	if i := slices.IndexFunc(ccCtx.coaches, func(co store.Coach) bool { return co.Name == e.SignedBy }); e.SignedBy != "" && i >= 0 {
+		row.Signoff.Link = ccCtx.base + "/coaches#" + coachAnchor(ccCtx.coaches[i].ID)
+	}
+	key := e.MemberID + "/" + e.Discipline
+	rem, removed := removals[key]
+	place := waitingPlace[key]
+	state := lost.state(memberState(e, rem, removed, place))
+	row.State = stateOfStanding(state)
+	row.Unsent, row.PartnerGone = lost.Line, partnerGoneForThem(e.PartnerGone)
+	needsSend := false
+	switch state {
+	case entryRemoved, entryHeld:
+		row.Status = removalStatus(rem, e.ChangedSinceSent())
+		if rem.Resent {
+			row.State = views.InProgress // sent again, waiting for the organiser
+		}
+		if rem.ForClub() && rem.RemovalNote != "" {
+			row.Note = strings.TrimSpace(row.Note + " " + rem.RemovalNote)
+		}
+		if rem.Removal == store.Held && e.ChangedSinceSent() && !rem.Resent && goes {
+			needsSend = true
+		}
+	case entryNotSent:
+		row.Status = "Not sent"
+		needsSend = goes
+	case entryUnsent:
+		row.Status = "Not sent, not in the competition"
+	case entryWaiting:
+		row.Status = "Waiting list, " + waitingWord(place)
+	case entryChanged:
+		row.Status = "Changed since sent"
+		needsSend = goes
+	case entryChecked:
+		row.Status = "Checked"
+	}
+	row.Problems = len(memberProblems(c.Competition, e, sent, all))
+	if checked, err := c.Check(e.Entry); err == nil {
+		if competitions.VideoMissing(e.Entry, c.VideoNeeds(checked)) {
+			row.Video = "missing"
+		}
+	}
+	if row.Video == "" && e.VideoReview == store.VideoMore && !e.ChangedSinceSent() {
+		row.Video, row.Note = "need more", strings.TrimSpace(row.Note+" "+e.VideoNote)
+	}
+	if cc.Competition.ChangesOpen && ccCtx.enter && !lost.Never {
+		row.Edit = ccCtx.base + "/members/" + e.MemberID + "/competitions/" + c.ID + "?discipline=" + e.Discipline
+	}
+	lateURL := ccCtx.base + "/members/" + e.MemberID + "/competitions/" + c.ID + "/late?discipline=" + url.QueryEscape(e.Discipline)
+	if id := copyOf[key]; id != "" && !ccCtx.home {
+		if lr, ok := late[id]; ok {
+			row.Late = p.lateStatus(ctx, c, lr)
+		}
+		if (lateOpen(c, now) || row.Late.Text != "") && ccCtx.enter {
+			row.LateAsk = lateURL
+		}
+	}
+	// Asked to enter late: where it stands, and the way to its replies.
+	if state == entryAsked && !ccCtx.home {
+		if lr, ok := late[rem.ID]; ok {
+			row.Late = p.lateStatus(ctx, c, lr)
+		}
+		row.Status = "Asked to enter late"
+		if ccCtx.enter {
+			row.LateAsk = lateURL
+		}
+	}
+	if lost.Never && ccCtx.enter && !ccCtx.home && lateNewOpen(c, now) {
+		row.AskLate = strings.TrimSuffix(lateURL, "?discipline="+url.QueryEscape(e.Discipline))
+		row.Discipline = e.Discipline
+	}
+	// Its flight, while it's still at the level sent: changed to another,
+	// the old flight isn't theirs to go to.
+	if at := placement(c, copyOf[key]); at != nil && copyEvent[key] == e.Entry.Event() {
+		// The level is in its own column: the line needn't repeat it.
+		row.Flight = strings.TrimPrefix(fmt.Sprintf("%s · %s · warm-up %s · competing %s", at.Part, at.Panel, at.Time, at.Competing), " · ")
+	}
+	row.List = views.ListRow{Name: row.Member, Values: map[string][]string{"problems": {hasValue(row.Problems > 0)}, "sent": {sentValue(needsSend)}}}
+	return row, needsSend
 }
 
 // sentValue is an entry row's value for the Sending filter: "tosend" for one

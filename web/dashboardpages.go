@@ -457,46 +457,50 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 			d.Shown++
 		}
 		sentAt[j.ID] = j.SentAt
-		row := views.DashboardRow{
-			ID: j.ID, Gymnast: j.Entry.Entry.Gymnasts(), Club: j.club, Problems: j.problems, Coach: j.CoachName(),
-			Sent: j.SentAt.In(local).Format("2 Jan, 15:04"), Checked: j.Checked(), Note: j.Note, Withdrawn: j.Withdrawn, ClubRemoved: clubRemovedText(j.Entry),
-			Video: videoStatus(c.Competition, j), Signoff: storedSignoff(c.Competition, j.Entry), Category: j.Entry.Entry.Category,
-		}
-		if k := j.Entry.SignerKey(); k != "" {
-			row.Signoff.Link = personPath(d.Base, k)
-		}
-		if j.ClubRemoved() {
-			row.Person = personPath(d.Base, j.Entry.Key()) // their page says what the club removed
-		} else if ks := people[j.ID]; len(ks) > 0 {
-			row.Person = personPath(d.Base, ks[0])
-			if len(ks) > 1 {
-				row.Partner = personPath(d.Base, ks[1])
-			}
-		}
-		if j.err == nil && !j.card.Unchecked {
-			for i, ex := range []requirements.Checked{j.card.First, j.card.Second} {
-				if !j.card.Does(i) {
-					continue
-				}
-				row.Met, row.Rules = row.Met+ex.Met(), row.Rules+len(ex.Results)
-				// "option 2", not "BUCS L7 · option 2": the table is the level's.
-				row.Exercises[i] = strings.TrimPrefix(exerciseSummary(j.Entry.Entry.Exercises[i], ex), j.Entry.Entry.Event()+" · ")
-			}
-		}
+		row := dashboardRow(c.Competition, d.Base, j, people)
 		n := section(j.Entry.Entry.Event(), categoryOf(c.Competition, j.Entry.Entry))
 		d.Levels[n].Rows = append(d.Levels[n].Rows, row)
 	}
-	for i := range d.Levels {
-		l := &d.Levels[i]
-		l.NoFirst, l.NoSecond, l.NoRules = len(l.Rows) > 0, len(l.Rows) > 0, len(l.Rows) > 0
-		for _, row := range l.Rows {
-			l.NoFirst = l.NoFirst && row.Exercises[0] == ""
-			l.NoSecond = l.NoSecond && row.Exercises[1] == ""
-			l.NoRules = l.NoRules && row.Rules == 0
-		}
-	}
 	slices.SortFunc(d.Coaches, competitions.CompareNames)
 	slices.SortFunc(d.Clubs, competitions.CompareNames)
+	finishDashboardLevels(c, &d, entries, sentAt)
+	render(w, r, views.CompetitionDashboard(d))
+}
+
+// dashboardRow builds one entries-table row for a judged competition entry.
+func dashboardRow(c competitions.Competition, base string, j judged, people map[string][]string) views.DashboardRow {
+	row := views.DashboardRow{
+		ID: j.ID, Gymnast: j.Entry.Entry.Gymnasts(), Club: j.club, Problems: j.problems, Coach: j.CoachName(),
+		Sent: j.SentAt.In(local).Format("2 Jan, 15:04"), Checked: j.Checked(), Note: j.Note, Withdrawn: j.Withdrawn, ClubRemoved: clubRemovedText(j.Entry),
+		Video: videoStatus(c, j), Signoff: storedSignoff(c, j.Entry), Category: j.Entry.Entry.Category,
+	}
+	if k := j.Entry.SignerKey(); k != "" {
+		row.Signoff.Link = personPath(base, k)
+	}
+	if j.ClubRemoved() {
+		row.Person = personPath(base, j.Entry.Key()) // their page says what the club removed
+	} else if ks := people[j.ID]; len(ks) > 0 {
+		row.Person = personPath(base, ks[0])
+		if len(ks) > 1 {
+			row.Partner = personPath(base, ks[1])
+		}
+	}
+	if j.err == nil && !j.card.Unchecked {
+		for i, ex := range []requirements.Checked{j.card.First, j.card.Second} {
+			if !j.card.Does(i) {
+				continue
+			}
+			row.Met, row.Rules = row.Met+ex.Met(), row.Rules+len(ex.Results)
+			// "option 2", not "BUCS L7 · option 2": the table is the level's.
+			row.Exercises[i] = strings.TrimPrefix(exerciseSummary(j.Entry.Entry.Exercises[i], ex), j.Entry.Entry.Event()+" · ")
+		}
+	}
+	return row
+}
+
+// finishDashboardLevels populates empty-column flags, section anchors, totals,
+// capacity labels, and row ordering across every dashboard level section.
+func finishDashboardLevels(c store.Competition, d *views.Dashboard, entries []store.Entry, sentAt map[string]time.Time) {
 	totals, inLevel := map[string]int{}, map[string]int{}
 	for _, e := range entries {
 		if !e.Withdrawn {
@@ -506,6 +510,12 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range d.Levels {
 		l := &d.Levels[i]
+		l.NoFirst, l.NoSecond, l.NoRules = len(l.Rows) > 0, len(l.Rows) > 0, len(l.Rows) > 0
+		for _, row := range l.Rows {
+			l.NoFirst = l.NoFirst && row.Exercises[0] == ""
+			l.NoSecond = l.NoSecond && row.Exercises[1] == ""
+			l.NoRules = l.NoRules && row.Rules == 0
+		}
 		l.Anchor, l.Total = "level-"+strconv.Itoa(i), totals[sectionKey(l.Level, l.Category)]
 		if limit := c.Limits[l.Level]; limit > 0 {
 			l.Places = fmt.Sprintf("%d of %d places", inLevel[l.Level], limit)
@@ -513,9 +523,8 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 				l.Places = l.Level + ": " + l.Places // a limit is the level's, men and women together
 			}
 		}
-		sortRows(d.Levels[i].Rows, sentAt, d.Sort)
+		sortRows(l.Rows, sentAt, d.Sort)
 	}
-	render(w, r, views.CompetitionDashboard(d))
 }
 
 // sectionKey is an entries page section's key: a level, and its category
