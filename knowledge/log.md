@@ -2,6 +2,9 @@
 
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
+## 2026-12-06
+* **Update**: Fixes from an outside code review: sending a club's coaches now says what was done: coaches sent, or [taken back](features/competition-entries.md) when none ticked (or none that sign off) leaves those sent before taken back, recorded in the club's history ("Coaches taken back: the organiser no longer has them."), and "No coaches sent." only when nothing changed; the [offline copies](features/competition-entries.md#offline) keep pages only, not certificates, CSVs or calendars, and phones drop the ones kept before; a data race in the pages' facts cache, the start-up order of the sandbox flags and the expiry job, and a query per entry in the notifier are fixed; the runtime image is Alpine 3.23; CI runs the tests again with the race detector (the browser tests skip themselves under it) and no longer deploys for `.claude/` or the guide's PDF script; the [load test](operations/deploy.md#load-test) now changes a watched table, so it rebuilds the pages' cache; the routine tools' link to Competitions and clubs is no longer described as missing.
+
 ## 2026-12-05
 * **Update**: A [trampoline level renamed](features/competition-entries.md#events-and-synchro-adr-0005-step-2) in Settings renames its flights in the planned and published timetables too, so nothing shows as moved; a level taken away (there or on Events) now shows on the Flights card as a problem and in the Settings notice, with no seat problems for its flights, and its flights are left for the organiser.
 
