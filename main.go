@@ -124,16 +124,17 @@ func main() {
 		return
 	}
 	app := web.New(st)
-	// Only when serving: the one-off commands above close the store straight away.
-	if st != nil {
-		go app.DeleteExpired()
-	}
 	// SANDBOX=1 makes this the sandbox, a second instance with its own
 	// DATA_DIR and address (ADR 0016): nothing is emailed or pushed, and
 	// every page says so.
 	if sandbox {
 		app.Sandbox()
 		log.Print("This is the sandbox: nothing is emailed or pushed")
+	}
+	// Only when serving: the one-off commands above close the store straight away.
+	// After Sandbox, whose flags this reads.
+	if st != nil {
+		go app.DeleteExpired()
 	}
 	app.Notify()
 	mux := http.NewServeMux()
