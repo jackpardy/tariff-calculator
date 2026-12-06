@@ -60,7 +60,8 @@ the required check), so docs-only PRs can still merge, and nothing deploys
   Go or a module (added 2026-10-15).
 
 **race** job, beside the tests: `go test -race` over everything but the
-sandbox's tests and the headless-browser ones (`-skip`), so a data race shows
+sandbox's tests (`-skip`; the headless-browser tests skip themselves under
+`-race`, `web/race_on_test.go`), so a data race shows
 on the pull request (about 13 minutes, so with a 25-minute timeout). The deploy doesn't wait for it, and it isn't a required
 check (2026-12-06).
 

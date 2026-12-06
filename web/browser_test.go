@@ -43,9 +43,13 @@ func findChrome() string {
 }
 
 // browser starts headless Chrome for a test, or skips the test without one
-// (fails it, in CI).
+// (fails it, in CI), or when built with -race: Chrome's timings under the
+// detector fail them by timing alone, and they test the page, not the race.
 func browser(t *testing.T) context.Context {
 	t.Helper()
+	if raceDetector {
+		t.Skip("browser tests aren't run under the race detector (too slow to time)")
+	}
 	chrome := findChrome()
 	switch {
 	case chrome == "" && os.Getenv("CI") != "":
