@@ -47,7 +47,7 @@ The jobs (2026-10-23): **changes** looks at what changed; then **test** and
 
 **changes**: checks the log's new lines (`scripts/log-entries.py --check`,
 [the log](../log/README.md)); if only documents changed (`knowledge/`,
-`docs/`, any `.md` or `.pdf`), the rest is skipped: **test** still runs and passes in seconds (it's
+`docs/`, any `.md` or `.pdf`, `.claude/` and `scripts/guide-pdfs.py`), the rest is skipped: **test** still runs and passes in seconds (it's
 the required check), so docs-only PRs can still merge, and nothing deploys
 (2026-10-08).
 
@@ -58,6 +58,11 @@ the required check), so docs-only PRs can still merge, and nothing deploys
 - `go test ./...`,
 - `govulncheck`, which fails on any known vulnerability our code can reach in
   Go or a module (added 2026-10-15).
+
+**race** job, beside the tests: `go test -race` over everything but the
+sandbox's tests and the headless-browser ones (`-skip`), so a data race shows
+on the pull request. The deploy doesn't wait for it, and it isn't a required
+check (2026-12-06).
 
 **image** job, beside the tests: builds the Docker image (buildx, its layers
 cached between runs in GitHub's cache), labelled
@@ -417,9 +422,13 @@ club, the organiser's On the day page and the venue screen). Then, at once:
 - **steady use** for `-steady`: each opens it again every `-think` or so,
   `-staff` people reload On the day every 10 seconds, and `-screens` venue
   screens refresh every 30 seconds;
-- **taps**: a gymnast checked in or cleared every `-taps`, from the first
-  day's area pages (where the check-ins are), so the pages' cache is
-  refreshed as it would be on the day.
+- **taps**: every `-taps`, a gymnast checked in or cleared (from the first
+  day's area pages, where the check-ins are) and a card marked checked or
+  unmarked. Check-ins aren't in the tables the pages' cache is worked out
+  from, so only the card taps change it: each moves the competition's count
+  and the next page opened works its facts out again, as a change on the
+  day would. Each card marked is unmarked by the next tap on it and in a
+  last pass.
 
 It ends with each kind of page's loads, failures, median, 90th and 99th
 percentile and slowest time. **Never point it at the live site**: the taps
@@ -451,6 +460,11 @@ heaviest pages' work done once):
 | Taps | median 5–7 ms | median 6 ms |
 | The server's processor time, all of it | 26 s | 15 s |
 | The server's memory at most | 150–194 MB | 175–179 MB |
+
+Those runs (19 October) tapped check-ins only, which never changed the
+cache, so the "After" numbers are for pages with the cache never rebuilt;
+the load test now rebuilds it with every card tap (2026-12-06), so run it
+again before comparing.
 
 None failed either way. Twice the crowd, 800 people within 2 seconds, each
 opening their page again every 5 seconds or so and a tap every second:
