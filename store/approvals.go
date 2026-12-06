@@ -142,6 +142,9 @@ func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, c
 			return err
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		for _, id := range gone {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM competition_coaches WHERE competition_id = $1 AND coach_id = $2`, competitionID, id); err != nil {
 				return err
@@ -191,22 +194,24 @@ func (s *Store) sentCoaches(ctx context.Context, where string, args ...any) ([]S
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range out {
-		if out[i].Removed() {
-			continue // their qualifications went with them
-		}
-		now, err := s.coachQualifications(ctx, out[i].CoachID)
+	if slices.ContainsFunc(out, func(c SentCoach) bool { return !c.Removed() }) {
+		byCoach, err := s.coachQualificationsWhere(ctx, where, args...)
 		if err != nil {
 			return nil, err
 		}
-		var nowIDs []string
-		for _, q := range now {
-			nowIDs = append(nowIDs, q.ID)
-			if slices.Contains(sentIDs[i], q.ID) {
-				out[i].Qualifications = append(out[i].Qualifications, q)
+		for i := range out {
+			if out[i].Removed() {
+				continue // their qualifications went with them
 			}
+			var nowIDs []string
+			for _, q := range byCoach[out[i].CoachID] {
+				nowIDs = append(nowIDs, q.ID)
+				if slices.Contains(sentIDs[i], q.ID) {
+					out[i].Qualifications = append(out[i].Qualifications, q)
+				}
+			}
+			out[i].Changed = !slices.Equal(nowIDs, sentIDs[i])
 		}
-		out[i].Changed = !slices.Equal(nowIDs, sentIDs[i])
 	}
 	slices.SortStableFunc(out, func(a, b SentCoach) int {
 		return cmp.Or(competitions.CompareNames(a.ClubName, b.ClubName), competitions.CompareNames(a.Name, b.Name))
@@ -214,15 +219,17 @@ func (s *Store) sentCoaches(ctx context.Context, where string, args ...any) ([]S
 	return out, nil
 }
 
-// coachQualifications are a coach's qualifications, oldest first.
-func (s *Store) coachQualifications(ctx context.Context, coachID string) ([]CoachQualification, error) {
+// coachQualificationsWhere are the qualifications of the non-removed coaches
+// matching where (on competition_coaches cc), by coach id, oldest first.
+func (s *Store) coachQualificationsWhere(ctx context.Context, where string, args ...any) (map[string][]CoachQualification, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, coach_id, qualification, cert_type, uploaded_at FROM coach_qualifications
-		WHERE coach_id = $1 ORDER BY uploaded_at, rowid`, coachID)
+		WHERE coach_id IN (SELECT cc.coach_id FROM competition_coaches cc WHERE `+where+` AND cc.removed_at = '')
+		ORDER BY uploaded_at, rowid`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []CoachQualification
+	out := map[string][]CoachQualification{}
 	for rows.Next() {
 		var q CoachQualification
 		var at string
@@ -230,7 +237,7 @@ func (s *Store) coachQualifications(ctx context.Context, coachID string) ([]Coac
 			return nil, err
 		}
 		q.UploadedAt = parseTime(at)
-		out = append(out, q)
+		out[q.CoachID] = append(out[q.CoachID], q)
 	}
 	return out, rows.Err()
 }

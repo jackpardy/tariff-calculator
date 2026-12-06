@@ -18,14 +18,19 @@ import (
 
 const adminPrefix = "/competitions/admin/{token}"
 
-// linkKey is the context key of the admin link a request came by.
-type linkKey struct{}
+// adminKey is the context key of the competition and admin link a request came by.
+type adminKey struct{}
+
+type adminAt struct {
+	c    store.Competition
+	link store.Link
+}
 
 // linkOf is the admin link a request came by (the organiser's, outside the
 // gate).
 func linkOf(r *http.Request) store.Link {
-	if l, ok := r.Context().Value(linkKey{}).(store.Link); ok {
-		return l
+	if at, ok := r.Context().Value(adminKey{}).(adminAt); ok {
+		return at.link
 	}
 	return store.Link{Name: "Organiser", Kind: store.LinkOrganiser}
 }
@@ -104,6 +109,8 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // gate lets a request through to an admin route only by a link that can use
 // it, and records each change it makes in the competition's history.
 func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.HandlerFunc {
@@ -132,7 +139,7 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			}
 			return
 		}
-		r = r.WithContext(context.WithValue(r.Context(), linkKey{}, link))
+		r = r.WithContext(context.WithValue(r.Context(), adminKey{}, adminAt{c: c, link: link}))
 		if c.Rehearsal() {
 			r = r.WithContext(views.WithRehearsal(r.Context(), rehearsalLine(c)))
 		}
@@ -141,17 +148,28 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			h(w, r)
 			return
 		}
-		r.ParseForm() // for describing it after, whatever the handler reads
-		what := p.describe(r, c, pattern)
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		h(rec, r)
-		// A handler that turns a change down says so (noteRefused). The
-		// words of a notice are a last resort, for a refusal not marked.
-		to := strings.ToLower(rec.Header().Get("Location"))
-		refused := rec.refused || strings.Contains(to, "nothing+was+changed") || strings.Contains(to, "n%27t+changed")
-		if rec.status < 400 && !refused && !rec.asked && what != "" && !strings.HasSuffix(pattern, "/delete") {
-			p.st.Record(context.WithoutCancel(r.Context()), c.ID, link.Name, what)
-		}
+		recordPost(w, r, pattern, h,
+			func() string { return p.describe(r, c, pattern) },
+			[]string{"nothing+was+changed", "n%27t+changed"},
+			func(ctx context.Context, what string) { p.st.Record(ctx, c.ID, link.Name, what) },
+		)
+	}
+}
+
+// recordPost runs a POST handler under a statusRecorder and appends a history
+// entry via record when the handler succeeded without asking for confirmation
+// or refusing the change.
+func recordPost(w http.ResponseWriter, r *http.Request, pattern string, h http.HandlerFunc, describe func() string, refusedPhrases []string, record func(context.Context, string)) {
+	r.ParseForm() // for describing it after, whatever the handler reads
+	what := describe()
+	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	h(rec, r)
+	// A handler that turns a change down says so (noteRefused). The
+	// words of a notice are a last resort, for a refusal not marked.
+	to := strings.ToLower(rec.Header().Get("Location"))
+	refused := rec.refused || slices.ContainsFunc(refusedPhrases, func(s string) bool { return strings.Contains(to, s) })
+	if rec.status < 400 && !refused && !rec.asked && what != "" && !strings.HasSuffix(pattern, "/delete") {
+		record(context.WithoutCancel(r.Context()), what)
 	}
 }
 

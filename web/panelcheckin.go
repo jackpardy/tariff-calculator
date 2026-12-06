@@ -209,20 +209,7 @@ func (p *competitionPages) clubOfPerson(r *http.Request, c store.Competition, en
 	if kind != store.KindMember {
 		return "", nil
 	}
-	clubs, err := p.st.CompetitionClubs(r.Context(), c.ID)
-	if err != nil {
-		return "", err
-	}
-	for _, cl := range clubs {
-		members, err := p.st.Members(r.Context(), cl.ID)
-		if err != nil {
-			return "", err
-		}
-		if slices.ContainsFunc(members, func(m store.Member) bool { return m.ID == id }) {
-			return cl.ID, nil
-		}
-	}
-	return "", nil
+	return p.st.MemberClubInCompetition(r.Context(), c.ID, id)
 }
 
 // notifyDraft is a Notify message ready to send, or what's wrong with the

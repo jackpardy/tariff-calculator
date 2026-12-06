@@ -88,8 +88,8 @@ templ calculator(groups []requirements.BuiltinGroup) {
 			</div>
 			<div class="tabs is-toggle is-small builder-mode">
 				<ul>
-					<li x-bind:class="mode === 'routines' && 'is-active'"><a x-on:click="setMode('routines')">Routines</a></li>
-					<li x-bind:class="mode === 'levels' && 'is-active'"><a x-on:click="setMode('levels')">Levels</a></li>
+					<li x-bind:class="mode === 'routines' && 'is-active'"><a href="#" x-on:click.prevent="setMode('routines')">Routines</a></li>
+					<li x-bind:class="mode === 'levels' && 'is-active'"><a href="#" x-on:click.prevent="setMode('levels')">Levels</a></li>
 				</ul>
 			</div>
 			<div x-show="mode === 'routines'">
@@ -149,8 +149,8 @@ templ calculator(groups []requirements.BuiltinGroup) {
 			// On phones the two columns are tabs, one shown at a time.
 			<div class="tabs is-toggle is-small is-fullwidth compare-tabs" x-show="twoColumns()" x-cloak>
 				<ul>
-					<li x-bind:class="mobileTab === 'a' && 'is-active'"><a x-on:click="mobileTab = 'a'" x-text="columnTitle('a')"></a></li>
-					<li x-bind:class="mobileTab === 'b' && 'is-active'"><a x-on:click="mobileTab = 'b'" x-text="columnTitle('b')"></a></li>
+					<li x-bind:class="mobileTab === 'a' && 'is-active'"><a href="#" x-on:click.prevent="mobileTab = 'a'" x-text="columnTitle('a')"></a></li>
+					<li x-bind:class="mobileTab === 'b' && 'is-active'"><a href="#" x-on:click.prevent="mobileTab = 'b'" x-text="columnTitle('b')"></a></li>
 				</ul>
 			</div>
 			<div class="builder-columns" x-show="mode === 'routines' || entry()" x-bind:class="{ 'is-comparing': twoColumns(), 'shows-b': mobileTab === 'b', 'shades-diffs': shadeDiffs }">
@@ -298,7 +298,7 @@ templ levelsBar(groups []requirements.BuiltinGroup) {
 					<ul>
 						<template x-for="tab in entryTabs()" x-bind:key="tab.key">
 							<li x-bind:class="{ 'is-active': tab.key === entry().open, 'is-beside': tab.key === entry().beside }">
-								<a x-on:click="openTab(tab)" x-bind:title="(tab.exercise === 1 ? 'First' : 'Second') + ' exercise'">
+								<a href="#" x-on:click.prevent="openTab(tab)" x-bind:title="(tab.exercise === 1 ? 'First' : 'Second') + ' exercise'">
 									<span x-text="tab.label"></span>
 									<span class="tab-chosen" x-show="isChosenTab(tab)" title="The set routine chosen for this exercise" aria-label="chosen">●</span>
 								</a>

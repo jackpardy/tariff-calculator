@@ -10,7 +10,7 @@
 // The select stays, beside it, for whoever would rather scroll. Run on load
 // and on whatever htmx swaps in.
 (function () {
-    const plain = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const most = 12;
 
     function enhance(select) {

@@ -97,8 +97,6 @@
   .is-levels .level-tabs .tabs li.is-beside a { background: none; color: inherit; }
 }
 
-.has-text-danger { color: #cc0f35 !important; }
-
 
 /* --- Drag to reorder (SortableJS) --- */
 /* The placeholder showing where the dragged card will land. */
@@ -217,8 +215,6 @@ a.tool-banner-name:hover { color: #fff; text-decoration: underline; }
 .skill-builder:not([open]) ~ .skill-readout { display: none; }
 /* Add a skill's one line while the form is in a card. */
 .builder-add-waiting { color: #555; }
-.routine-skill-container.sortable-ghost .routine-skill { opacity: 0.4; }
-.routine-skill-container.sortable-chosen .routine-skill { cursor: grabbing; }
 .card-head { display: flex; align-items: center; gap: 0.5rem; }
 .card-toggle {
     flex: 1 1 auto; min-width: 0; min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0;
@@ -1276,7 +1272,6 @@ html:has(.set-editor) { overflow-anchor: none; }
 .comp-removed-who a { margin-right: 0.35rem; }
 .comp-removed-state { flex: 2 1 16rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .comp-removed-row > form { margin-left: auto; }
-.comp-nowrap { white-space: nowrap; }
 
 /* Dates and times are short: as wide as they need, not the whole row. */
 input.input[type="date"], input.input[type="time"] { width: auto; max-width: 100%; }

@@ -248,6 +248,19 @@ func (s *Store) Members(ctx context.Context, clubID string) ([]Member, error) {
 	return out, rows.Err()
 }
 
+// MemberClubInCompetition is the club id of memberID if that club is entered
+// in competitionID, or "" otherwise.
+func (s *Store) MemberClubInCompetition(ctx context.Context, competitionID, memberID string) (string, error) {
+	var clubID string
+	err := s.db.QueryRowContext(ctx, `SELECT m.club_id FROM members m
+		JOIN club_competitions cc ON cc.club_id = m.club_id
+		WHERE m.id = $1 AND cc.competition_id = $2`, memberID, competitionID).Scan(&clubID)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return clubID, err
+}
+
 // ReplaceMemberLink gives a club's member a new personal link, which ends the
 // old one: for the comp sec to send to a member who lost theirs. Only hashes
 // are kept, so the old link can't be shown again. The comp sec holds the new

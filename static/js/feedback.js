@@ -102,16 +102,35 @@
         },
     }));
 
-    const capture = () => {
-        figure.hidden = false;
+    let pictureURL = '';
+    let captureSeq = 0;
+    const clearPictureURL = () => {
+        if (pictureURL) {
+            URL.revokeObjectURL(pictureURL);
+            pictureURL = '';
+        }
         img.removeAttribute('src');
+    };
+
+    const capture = () => {
+        const seq = ++captureSeq;
+        figure.hidden = false;
+        clearPictureURL();
         caption.textContent = 'Taking a picture of the screen…';
         noPicture = '';
         picture = takePicture().then((blob) => {
-            img.src = URL.createObjectURL(blob);
+            if (seq !== captureSeq || (tick && !tick.checked)) {
+                return null;
+            }
+            clearPictureURL();
+            pictureURL = URL.createObjectURL(blob);
+            img.src = pictureURL;
             caption.textContent = 'This picture goes with it.';
             return blob;
         }).catch((err) => {
+            if (seq !== captureSeq) {
+                return null;
+            }
             noPicture = String((err && err.message) || err).slice(0, 200);
             figure.hidden = true;
             return null;
@@ -184,7 +203,9 @@
             if (tick.checked) {
                 capture();
             } else {
+                captureSeq++;
                 picture = null;
+                clearPictureURL();
                 figure.hidden = true;
             }
         });
@@ -255,6 +276,8 @@
                 if (tick) {
                     tick.checked = false;
                 }
+                captureSeq++;
+                clearPictureURL();
                 figure.hidden = true;
                 picture = copy = null;
             }

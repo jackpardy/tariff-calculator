@@ -399,6 +399,19 @@ func (s *Store) Concern(ctx context.Context, competitionID, id string) (Concern,
 	return all[0], nil
 }
 
+// LateConcerns are a competition's late-request threads, by concern id.
+func (s *Store) LateConcerns(ctx context.Context, competitionID string) (map[string]Concern, error) {
+	all, err := s.concerns(ctx, `competition_id = $1 AND late`, competitionID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Concern, len(all))
+	for _, c := range all {
+		out[c.ID] = c
+	}
+	return out, nil
+}
+
 // Acknowledge says the organiser has received a message: ErrNotFound if
 // it isn't there, or has been acknowledged or resolved already.
 func (s *Store) Acknowledge(ctx context.Context, competitionID, id, who string) error {

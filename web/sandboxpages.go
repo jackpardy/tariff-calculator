@@ -191,13 +191,20 @@ func (p *competitionPages) sandboxReset(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	go func() {
-		took, err := p.resetSandbox(context.Background())
+		var err error
+		defer func() {
+			if v := recover(); v != nil {
+				err = reportJobPanic(p.problems, "resetting the sandbox", v)
+			}
+			p.sandbox.end(err)
+		}()
+		took, rerr := p.resetSandbox(context.Background())
+		err = rerr
 		if err != nil {
 			log.Printf("Resetting the sandbox: %v", err)
 		} else {
 			log.Printf("Reset the sandbox in %s", took.Round(time.Second))
 		}
-		p.sandbox.end(err)
 	}()
 	seeOther(w, r, back, "Resetting the sandbox: it takes about half a minute. The old one works until the new one is ready.")
 }
@@ -215,11 +222,18 @@ func (p *competitionPages) sandboxRestart(w http.ResponseWriter, r *http.Request
 		return
 	}
 	go func() {
-		_, err := p.restartDay(context.Background(), time.Now(), true)
+		var err error
+		defer func() {
+			if v := recover(); v != nil {
+				err = reportJobPanic(p.problems, "restarting the sandbox's day", v)
+			}
+			p.sandbox.end(err)
+		}()
+		_, rerr := p.restartDay(context.Background(), time.Now(), true)
+		err = rerr
 		if err != nil {
 			log.Printf("Restarting the sandbox's day: %v", err)
 		}
-		p.sandbox.end(err)
 	}()
 	seeOther(w, r, back, "Restarting the day: it takes a few seconds.")
 }
@@ -317,21 +331,34 @@ func (p *competitionPages) restartDay(ctx context.Context, now time.Time, force 
 }
 
 // rollDay restarts the sandbox's day once its days are over: when the app
-// starts and every hour. It never returns: run it in a goroutine.
-func (p *competitionPages) rollDay() {
+// starts and every hour until ctx is cancelled.
+func (p *competitionPages) rollDay(ctx context.Context) {
 	for {
 		if p.sandbox.begin("Restarting the day") {
-			did, err := p.restartDay(context.Background(), time.Now(), false)
-			switch {
-			case err != nil:
-				log.Printf("Restarting the sandbox's day: %v", err)
-				p.problems.job("the sandbox's daily restart", err)
-			case did:
-				log.Print("Restarted the sandbox's day")
-			}
-			p.sandbox.end(err)
+			func() {
+				var err error
+				defer func() {
+					if v := recover(); v != nil {
+						err = reportJobPanic(p.problems, "the sandbox's daily restart", v)
+					}
+					p.sandbox.end(err)
+				}()
+				did, rerr := p.restartDay(ctx, time.Now(), false)
+				err = rerr
+				switch {
+				case err != nil && ctx.Err() != nil:
+					return // stopping
+				case err != nil:
+					log.Printf("Restarting the sandbox's day: %v", err)
+					p.problems.job("the sandbox's daily restart", err)
+				case did:
+					log.Print("Restarted the sandbox's day")
+				}
+			}()
 		}
-		time.Sleep(time.Hour)
+		if !sleepCtx(ctx, time.Hour) {
+			return
+		}
 	}
 }
 

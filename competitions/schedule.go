@@ -502,16 +502,29 @@ func overlaps(a, b interval) bool { return a.day == b.day && a.start < b.end && 
 
 // planner is one attempt at a schedule.
 type planner struct {
-	setup   Setup
-	areas   []Area
-	days    [][2]int              // each day's start and end
-	busy    map[string][]interval // by area
-	people  map[string][]interval // by person
-	staff   *Staffing
-	placed  []ScheduledFlight
-	blocks  []ScheduledBlock
-	byEvent map[string][]ScheduledFlight
-	cost    float64
+	setup       Setup
+	areas       []Area
+	days        [][2]int              // each day's start and end
+	busy        map[string][]interval // by area
+	people      [][]interval          // by dense person index
+	staffJudges map[string][]int      // by event: dense person indices of judges
+	staffNeed   map[string]int        // by discipline
+	placed      []ScheduledFlight
+	blocks      []ScheduledBlock
+	byEvent     map[string][]ScheduledFlight
+	cost        float64
+}
+
+// runPlan holds the invariant per-run data precomputed once across all
+// scheduling attempts.
+type runPlan struct {
+	flights  []ScheduledFlight
+	whos     [][]int  // unique person indices per flight
+	whoHas   [][]bool // per flight: person index in flight (when staff != nil)
+	allHas   []bool   // union of all flights in run (when staff != nil)
+	lengths  []int    // setup.duration per flight
+	leads    []int    // setup.lead per flight
+	totalLen int      // sum of lengths
 }
 
 // flightsOf builds each event's flights, in event order, with their people.
@@ -571,21 +584,104 @@ func planStaffed(entries []SchedEntry, eventOrder []string, setup Setup, staff *
 		keep(flights)
 	}
 	runs := runsOf(flights)
+	// Assign dense integer indices to every competitor and judge, and
+	// precompute invariant per-run data once across all 40 attempts.
+	personIdx := map[string]int{}
+	idxOf := func(key string) int {
+		if id, ok := personIdx[key]; ok {
+			return id
+		}
+		id := len(personIdx)
+		personIdx[key] = id
+		return id
+	}
+	for _, run := range runs {
+		for _, f := range run {
+			for _, id := range f.Entries {
+				for _, person := range people[id] {
+					idxOf(person)
+				}
+			}
+		}
+	}
+	var staffJudges map[string][]int
+	var staffNeed map[string]int
+	if staff != nil {
+		staffJudges = make(map[string][]int, len(staff.Judges))
+		staffNeed = staff.Need
+		for ev, keys := range staff.Judges {
+			ids := make([]int, len(keys))
+			for i, k := range keys {
+				ids[i] = idxOf(k)
+			}
+			staffJudges[ev] = ids
+		}
+	}
+	numPeople := len(personIdx)
+	runPlans := make([]runPlan, len(runs))
+	for i, run := range runs {
+		rp := runPlan{
+			flights: run,
+			whos:    make([][]int, len(run)),
+			lengths: make([]int, len(run)),
+			leads:   make([]int, len(run)),
+		}
+		if staff != nil {
+			rp.whoHas = make([][]bool, len(run))
+			rp.allHas = make([]bool, numPeople)
+		}
+		seen := make([]bool, numPeople)
+		for k, f := range run {
+			clear(seen)
+			var who []int
+			for _, id := range f.Entries {
+				for _, person := range people[id] {
+					pi := personIdx[person]
+					if !seen[pi] {
+						seen[pi] = true
+						who = append(who, pi)
+					}
+				}
+			}
+			rp.whos[k] = who
+			if staff != nil {
+				has := make([]bool, numPeople)
+				for _, pi := range who {
+					has[pi] = true
+					rp.allHas[pi] = true
+				}
+				rp.whoHas[k] = has
+			}
+			rp.lengths[k] = setup.duration(f)
+			rp.leads[k] = setup.lead(f)
+			rp.totalLen += rp.lengths[k]
+		}
+		runPlans[i] = rp
+	}
+	days := make([][2]int, len(setup.Days))
+	for i, d := range setup.Days {
+		start, end := d.Hours()
+		days[i] = [2]int{start, end}
+	}
 	// Longest first packs the days best, after the events a must ties to a
 	// day or area, which have least choice.
 	longest := make([]int, len(runs))
+	isTied := make([]bool, len(runs))
 	for i := range longest {
 		longest[i] = i
-	}
-	tied := func(i int) bool {
-		return slices.ContainsFunc(setup.Rules, func(r Rule) bool {
+		isTied[i] = slices.ContainsFunc(setup.Rules, func(r Rule) bool {
 			return r.Must && r.Event == runs[i][0].Event && (r.Kind == RuleDay || r.Kind == RuleArea)
 		})
 	}
-	slices.SortStableFunc(longest, func(a, b int) int { return setup.runLength(runs[b]) - setup.runLength(runs[a]) })
+	slices.SortStableFunc(longest, func(a, b int) int { return runPlans[b].totalLen - runPlans[a].totalLen })
 	slices.SortStableFunc(longest, func(a, b int) int {
-		ta, tb := tied(a), tied(b)
-		return map[bool]int{true: 0, false: 1}[ta] - map[bool]int{true: 0, false: 1}[tb]
+		if isTied[a] == isTied[b] {
+			return 0
+		}
+		if isTied[a] {
+			return -1
+		}
+		return 1
 	})
 	var best *planner
 	var bestUnplaced []ScheduledFlight
@@ -596,8 +692,9 @@ func planStaffed(entries []SchedEntry, eventOrder []string, setup Setup, staff *
 		case attempt == 0:
 			order = slices.Clone(longest)
 		case attempt == 1: // the events' order
+			order = make([]int, len(runs))
 			for i := range runs {
-				order = append(order, i)
+				order[i] = i
 			}
 		case squeaky != nil && attempt%2 == 1:
 			order = slices.Clone(squeaky)
@@ -605,7 +702,7 @@ func planStaffed(entries []SchedEntry, eventOrder []string, setup Setup, staff *
 			order = slices.Clone(longest)
 			weight := make([]float64, len(runs))
 			for i := range runs {
-				weight[i] = float64(setup.runLength(runs[i])) * (1 + 0.3*rng.Float64())
+				weight[i] = float64(runPlans[i].totalLen) * (1 + 0.3*rng.Float64())
 			}
 			slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(weight[b], weight[a]) })
 		}
@@ -614,12 +711,11 @@ func planStaffed(entries []SchedEntry, eventOrder []string, setup Setup, staff *
 		if attempt >= 2 {
 			jumble = rng
 		}
-		p := newPlanner(setup, jumble)
-		p.staff = staff
+		p := newPlanner(setup, days, numPeople, staffJudges, staffNeed, jumble)
 		var unplaced []ScheduledFlight
 		var missed []int
 		for _, i := range order {
-			if !p.placeRun(runs[i], people) {
+			if !p.placeRun(&runPlans[i]) {
 				unplaced = append(unplaced, runs[i]...)
 				missed = append(missed, i)
 			}
@@ -668,15 +764,6 @@ func runsOf(flights []ScheduledFlight) [][]ScheduledFlight {
 	return out
 }
 
-// runLength is how long a run takes, without breaks.
-func (s Setup) runLength(run []ScheduledFlight) int {
-	n := 0
-	for _, f := range run {
-		n += s.duration(f)
-	}
-	return n
-}
-
 // beforeOrder moves runs (by index) so every "before" must's first event
 // comes ahead of its second, keeping the order otherwise. (A prefer is
 // scored instead.)
@@ -695,11 +782,14 @@ func beforeOrder(order []int, runs [][]ScheduledFlight, rules []Rule) []int {
 
 // newPlanner starts an attempt with the blocks placed; with rng, windowed
 // blocks try a random time in their window first.
-func newPlanner(setup Setup, rng *rand.Rand) *planner {
-	p := &planner{setup: setup, areas: setup.Areas, busy: map[string][]interval{}, people: map[string][]interval{}, byEvent: map[string][]ScheduledFlight{}}
-	for _, d := range setup.Days {
-		start, end := d.Hours()
-		p.days = append(p.days, [2]int{start, end})
+func newPlanner(setup Setup, days [][2]int, numPeople int, staffJudges map[string][]int, staffNeed map[string]int, rng *rand.Rand) *planner {
+	p := &planner{
+		setup: setup, areas: setup.Areas, days: days,
+		busy:        make(map[string][]interval, len(setup.Areas)),
+		people:      make([][]interval, numPeople),
+		staffJudges: staffJudges,
+		staffNeed:   staffNeed,
+		byEvent:     map[string][]ScheduledFlight{},
 	}
 	p.placeBlocks(rng)
 	return p
@@ -744,7 +834,13 @@ func (p *planner) placeBlocks(rng *rand.Rand) {
 			free := true
 			for _, a := range areas {
 				for _, used := range p.busy[a] {
-					free = free && !overlaps(iv, used)
+					if overlaps(iv, used) {
+						free = false
+						break
+					}
+				}
+				if !free {
+					break
 				}
 			}
 			if free {
@@ -760,44 +856,33 @@ func (p *planner) placeBlocks(rng *rand.Rand) {
 
 // placeRun puts an event's flights, in order, back to back on one area and
 // day (ADR 0006 Decision 2), where they fit best, if they fit anywhere.
-func (p *planner) placeRun(run []ScheduledFlight, people map[string][]string) bool {
-	whos := make([]map[string]bool, len(run))
-	lengths := make([]int, len(run))
-	for k, f := range run {
-		whos[k] = map[string]bool{}
-		for _, id := range f.Entries {
-			for _, person := range people[id] {
-				whos[k][person] = true
-			}
-		}
-		lengths[k] = p.setup.duration(f)
-	}
-	event := run[0].Event
+func (p *planner) placeRun(rp *runPlan) bool {
+	event := rp.flights[0].Event
 	bestCost := math.Inf(1)
 	var best []ScheduledFlight
 	for day := range p.days {
 		for _, a := range p.areas {
-			if !a.runs(run[0].Discipline) || !p.setup.Days[day].uses(a.Name) || p.broken(event, a.Name, day, true) {
+			if !a.runs(rp.flights[0].Discipline) || !p.setup.Days[day].uses(a.Name) || p.broken(event, a.Name, day, true) {
 				continue
 			}
-			cand, ok := p.earliestRun(run, whos, lengths, a.Name, day)
+			cand, ok := p.earliestRun(rp, a.Name, day)
 			if !ok {
 				continue
 			}
 			cost := 0.0
-			all := map[string]bool{}
 			for k, f := range cand {
-				cost += p.score(f, whos[k])
-				for person := range whos[k] {
-					all[person] = true
+				var whoHas []bool
+				if rp.whoHas != nil {
+					whoHas = rp.whoHas[k]
 				}
+				cost += p.score(f, rp.whos[k], whoHas)
 			}
 			// One panel judges the whole run: too few of its judges free
 			// for all of it costs too.
-			if p.staff != nil {
+			if p.staffJudges != nil {
 				span := cand[0]
 				span.End = cand[len(cand)-1].End
-				cost += 30 * float64(p.short(span, interval{span.Day, span.Start, span.End}, all))
+				cost += 30 * float64(p.short(span, interval{span.Day, span.Start, span.End}, rp.allHas))
 			}
 			if cost < bestCost {
 				bestCost, best = cost, cand
@@ -816,7 +901,7 @@ func (p *planner) placeRun(run []ScheduledFlight, people map[string][]string) bo
 		p.placed = append(p.placed, f)
 		p.byEvent[f.Event] = append(p.byEvent[f.Event], f)
 		iv := interval{f.Day, f.Start, f.End}
-		for person := range whos[k] {
+		for _, person := range rp.whos[k] {
 			p.people[person] = append(p.people[person], iv)
 		}
 	}
@@ -844,13 +929,13 @@ func (p *planner) broken(event, area string, day int, mustOnly bool) bool {
 // must), and the order rules. Flights follow each other without a gap; where
 // the organiser lets events run across breaks, a flight that would overlap
 // blocked time waits for it instead.
-func (p *planner) earliestRun(run []ScheduledFlight, whos []map[string]bool, lengths []int, area string, day int) ([]ScheduledFlight, bool) {
+func (p *planner) earliestRun(rp *runPlan, area string, day int) ([]ScheduledFlight, bool) {
 	dayStart, dayEnd := p.days[day][0], p.days[day][1]
 	rest := 0
 	if p.setup.RestMust {
 		rest = p.setup.Rest
 	}
-	notBefore, notAfter, apart, ok := p.orderLimits(run[0].Event, day)
+	notBefore, notAfter, apart, ok := p.orderLimits(rp.flights[0].Event, day)
 	if !ok {
 		return nil, false
 	}
@@ -863,8 +948,8 @@ func (p *planner) earliestRun(run []ScheduledFlight, whos []map[string]bool, len
 		}
 	}
 	offset := 0
-	for k := range run {
-		for person := range whos[k] {
+	for k := range rp.flights {
+		for _, person := range rp.whos[k] {
 			for _, iv := range p.people[person] {
 				if iv.day == day {
 					candidates = append(candidates, iv.end+rest-offset)
@@ -876,18 +961,23 @@ func (p *planner) earliestRun(run []ScheduledFlight, whos []map[string]bool, len
 				candidates = append(candidates, iv.end-offset)
 			}
 		}
-		offset += lengths[k]
+		offset += rp.lengths[k]
 	}
 	sort.Ints(candidates)
 	candidates = slices.Compact(candidates)
+	endLimit := min(dayEnd, notAfter)
+	laid := make([]ScheduledFlight, len(rp.flights))
 	for _, t := range candidates {
 		if t < dayStart || t < notBefore {
 			continue
 		}
-		laid, fits := p.layout(run, lengths, area, day, t), true
+		p.layoutInto(laid, rp, area, day, t)
+		fits := true
 		for k, f := range laid {
-			iv := interval{day, f.Start, f.End}
-			fits = fits && f.End <= min(dayEnd, notAfter) && p.clear(iv, area, whos[k], rest, apart)
+			if f.End > endLimit || !p.clear(interval{day, f.Start, f.End}, area, rp.whos[k], rest, apart) {
+				fits = false
+				break
+			}
 		}
 		if fits {
 			return laid, true
@@ -896,20 +986,18 @@ func (p *planner) earliestRun(run []ScheduledFlight, whos []map[string]bool, len
 	return nil, false
 }
 
-// layout places a run's flights one after another on an area from t; where
-// events can run across breaks, a flight overlapping blocked time on the
-// area starts after it.
-func (p *planner) layout(run []ScheduledFlight, lengths []int, area string, day, t int) []ScheduledFlight {
-	out := make([]ScheduledFlight, len(run))
-	for k, f := range run {
+// layoutInto places a run's flights one after another on an area from t into
+// out; where events can run across breaks, a flight overlapping blocked time
+// on the area starts after it.
+func (p *planner) layoutInto(out []ScheduledFlight, rp *runPlan, area string, day, t int) {
+	for k, f := range rp.flights {
 		if p.setup.AcrossBreaks {
-			t = p.afterBlocks(area, day, t, lengths[k])
+			t = p.afterBlocks(area, day, t, rp.lengths[k])
 		}
 		out[k] = f
-		out[k].Day, out[k].Area, out[k].Start, out[k].End, out[k].CompetingAt = day, area, t, t+lengths[k], t+p.setup.lead(f)
-		t += lengths[k]
+		out[k].Day, out[k].Area, out[k].Start, out[k].End, out[k].CompetingAt = day, area, t, t+rp.lengths[k], t+rp.leads[k]
+		t += rp.lengths[k]
 	}
-	return out
 }
 
 // afterBlocks is the earliest start from t that a flight of length minutes
@@ -969,14 +1057,14 @@ func (p *planner) orderLimits(event string, day int) (notBefore, notAfter int, a
 
 // clear says whether a span is free on an area, for the people (with rest
 // either side), and apart from the events it mustn't share time with.
-func (p *planner) clear(iv interval, area string, who map[string]bool, rest int, apart []interval) bool {
+func (p *planner) clear(iv interval, area string, who []int, rest int, apart []interval) bool {
 	for _, used := range p.busy[area] {
 		if overlaps(iv, used) {
 			return false
 		}
 	}
 	wide := interval{iv.day, iv.start - rest, iv.end + rest}
-	for person := range who {
+	for _, person := range who {
 		for _, used := range p.people[person] {
 			if overlaps(wide, used) {
 				return false
@@ -993,14 +1081,14 @@ func (p *planner) clear(iv interval, area string, who map[string]bool, rest int,
 
 // score is how good a placement is: lower is better. Earlier is better
 // (later days much worse), and each broken prefer costs.
-func (p *planner) score(f ScheduledFlight, who map[string]bool) float64 {
+func (p *planner) score(f ScheduledFlight, who []int, whoHas []bool) float64 {
 	cost := float64(f.Day*24*60 + f.End)
 	if p.broken(f.Event, f.Area, f.Day, false) {
 		cost += 120
 	}
 	// Rest, as a prefer: each minute short costs.
 	if !p.setup.RestMust && p.setup.Rest > 0 {
-		for person := range who {
+		for _, person := range who {
 			for _, iv := range p.people[person] {
 				if iv.day != f.Day {
 					continue
@@ -1018,13 +1106,13 @@ func (p *planner) score(f ScheduledFlight, who map[string]bool) float64 {
 	// Too few of an event's judges free, this one's or one already placed at
 	// the same time (whose judges this one's gymnasts would take): each judge
 	// short costs.
-	if p.staff != nil {
+	if p.staffJudges != nil {
 		iv := interval{f.Day, f.Start, f.End}
-		cost += 30 * float64(p.short(f, iv, who))
+		cost += 30 * float64(p.short(f, iv, whoHas))
 		for _, g := range p.placed {
 			giv := interval{g.Day, g.Start, g.End}
 			if overlaps(iv, giv) {
-				cost += 30 * float64(p.short(g, giv, who)-p.short(g, giv, nil))
+				cost += 30 * float64(p.short(g, giv, whoHas)-p.short(g, giv, nil))
 			}
 		}
 	}
@@ -1063,21 +1151,31 @@ func (p *planner) score(f ScheduledFlight, who map[string]bool) float64 {
 
 // short is how many judges a flight's panel would be short of, counting as
 // busy whoever competes then, and also the people in who.
-func (p *planner) short(f ScheduledFlight, iv interval, who map[string]bool) int {
+func (p *planner) short(f ScheduledFlight, iv interval, who []bool) int {
+	need := p.staffNeed[f.Discipline]
+	if need <= 0 {
+		return 0
+	}
 	free := 0
-	for _, key := range p.staff.Judges[f.Event] {
-		if who[key] {
+	for _, key := range p.staffJudges[f.Event] {
+		if who != nil && who[key] {
 			continue
 		}
 		busy := false
 		for _, used := range p.people[key] {
-			busy = busy || overlaps(iv, used)
+			if overlaps(iv, used) {
+				busy = true
+				break
+			}
 		}
 		if !busy {
 			free++
+			if free >= need {
+				return 0
+			}
 		}
 	}
-	return max(0, p.staff.Need[f.Discipline]-free)
+	return need - free
 }
 
 // sortFlights orders flights by day, area, then time.

@@ -4,7 +4,7 @@
 // whole event greys out its entries, which it covers. Without it, every
 // choice shows and the server drops entries a ticked event covers.
 (() => {
-    const plain = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     for (const form of document.querySelectorAll('form[data-tell]')) {
         if ('tellReady' in form.dataset) {
             continue;

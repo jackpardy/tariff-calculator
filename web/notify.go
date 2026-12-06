@@ -464,11 +464,16 @@ func (n *notifier) members(ctx context.Context, clubID string, cache map[string]
 	return ms
 }
 
-// run tells what's due every half minute, until the server stops.
-func (n *notifier) run() {
+// run tells what's due every half minute, until ctx is cancelled.
+func (n *notifier) run(ctx context.Context) {
 	for {
-		n.tell(context.Background())
-		time.Sleep(30 * time.Second)
+		func() {
+			defer recoverJob(n.problems, "the notifier")
+			n.tell(ctx)
+		}()
+		if !sleepCtx(ctx, 30*time.Second) {
+			return
+		}
 	}
 }
 
@@ -478,6 +483,9 @@ func (n *notifier) run() {
 func (n *notifier) tell(ctx context.Context) {
 	due, err := n.st.DueChanges(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return // stopping
+		}
 		log.Printf("Notifications: %v", err)
 		n.problems.job("the notifier", err)
 		return
@@ -485,6 +493,9 @@ func (n *notifier) tell(ctx context.Context) {
 	for _, d := range due {
 		ds, err := n.tellCompetition(ctx, d)
 		if err != nil {
+			if ctx.Err() != nil {
+				return // stopping
+			}
 			log.Printf("Notifications: %s: %v", d.CompetitionID, err)
 			n.problems.job("the notifier", err)
 			continue
@@ -492,6 +503,9 @@ func (n *notifier) tell(ctx context.Context) {
 		// Nothing is kept in the sandbox or about a rehearsal copy (keep).
 		kept := n.keep(ds)
 		if _, err := n.st.ToldChanges(ctx, d, kept); err != nil {
+			if ctx.Err() != nil {
+				return // stopping
+			}
 			log.Printf("Notifications: %s: %v", d.CompetitionID, err)
 			n.problems.job("the notifier", err)
 			continue

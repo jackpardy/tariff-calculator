@@ -109,7 +109,10 @@
         fit();
     }
 
+    let refreshing = false;
     async function refresh() {
+        if (refreshing) { return; }
+        refreshing = true;
         try {
             const response = await fetch(location.href, { cache: 'no-store' });
             if (!response.ok) { return; }
@@ -131,13 +134,20 @@
         } catch (e) {
             // Offline or the server didn't answer: keep what's shown; tick says how old it is.
         } finally {
+            refreshing = false;
             tick();
         }
     }
 
+    let resizeTimer = 0;
+    const onResize = () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(fit, 100);
+    };
+
     showNotice();
     fit();
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', onResize);
     tick();
     setInterval(tick, 1000);
     setInterval(refresh, every);
