@@ -22,7 +22,7 @@ The `Dockerfile` builds in two stages:
    (`CGO_ENABLED=0`, `-trimpath`, stripped), with Go's module and build
    caches kept between builds. It doesn't run the tests: CI has (until
    2026-10-23 it did, so a deploy ran them three times).
-2. `alpine:3.20` gets that one binary, running as non-root `app` (uid 1000) on
+2. `alpine:3.23` gets that one binary, running as non-root `app` (uid 1000) on
    `PORT=8080`, with a `HEALTHCHECK` that runs `wget` against `/healthz`. That answers 200 while the app is fit to serve, and 503 when `DATA_DIR` is set but competition storage didn't open or isn't answering (a migration that failed on deploy, say). The calculator still works then, as ADR 0004 Decision 8 has it, but the container shows as unhealthy and the deploy job fails. On SIGTERM the app stops taking requests and waits for those under way to finish (up to 15 seconds), stops sending and waits up to 20 seconds for the emails and pushes being sent at that moment, and only then closes the database. The rest stay in the database and are sent when it starts again. A page whose handler panics answers "Something went wrong" (500) rather than dropping the connection, and the log has the route's pattern (never its path, which can hold a secret link), the panic and a stack.
 
 Templates and assets are compiled or embedded into the binary, so nothing else
