@@ -331,10 +331,26 @@ page can make 10 to 100 MB of garbage on the way, so at Go's defaults the
 collector ran 14 times a second under load. The app sets its own defaults
 (`gcDefaults` in `main.go`): `GOGC=300` (the heap grows to four times what's
 kept before a collection) and `GOMEMLIMIT=400MiB` (it collects sooner rather
-than grow past that). The reviewer measured these cutting each page's
-processor time by a third or more. Setting `GOGC` or `GOMEMLIMIT` in the
-environment overrides them, e.g. a lower `GOMEMLIMIT` on a server with less
-memory to spare; nothing needs setting otherwise.
+than grow past that), or half the container's memory limit where that's
+less (read from `/sys/fs/cgroup/memory.max`, or cgroup v1's
+`memory.limit_in_bytes`): 64 MiB under Compose's `mem_limit: 128m`. Half,
+as SQLite's memory, the program itself and the like are outside the
+collector's count (about 35 MB in the load test). Before
+6 December 2026 the app didn't know of the container's limit, so in a burst
+the heap grew past 128 MB and the container was killed. The reviewer
+measured these cutting each page's processor time by a third or more.
+Setting `GOGC` or `GOMEMLIMIT` in the environment overrides them; nothing
+needs setting otherwise.
+
+A limit is only safe if what the app holds stays well under it, and in a
+burst that's set by how many pages are being worked out at once: each holds
+a few megabytes while it is (copies of the competition's entries and cards).
+So pages under a link (`GET` and `HEAD`) take turns, two per processor at
+once (`web/pagegate.go`, four on the server), and the rest wait holding next
+to nothing; a tap, a form or anything else sent (`POST`) never waits behind
+them. What the app keeps after each collection then stays around 15 to
+20 MB however many people open their pages together
+([load test](#memory-in-a-burst-6-december-2026)).
 
 # Demo competition
 
@@ -472,6 +488,50 @@ opening their page again every 5 seconds or so and a tap every second:
 before, the burst's median was 959 ms and its slowest 6.1 s, the server used
 68 s of processor time and up to 641 MB; after, 11 ms and 105 ms, 31 s and
 190 MB.
+
+## Memory in a burst (6 December 2026)
+
+On the server that day (a test copy, 400 people within 2 seconds, a card
+tap every 2 seconds) the container, held to `mem_limit: 128m`, was killed
+for running out of memory in the burst; with no limit it peaked at 314 MB.
+What the app holds grew with how many pages were being worked out at once
+(each a few megabytes), and a burst on two processors queues hundreds; the
+collector, told 400 MiB, let the heap grow to four times that. So pages
+now [take turns, and the collector keeps to half the container's
+limit](#garbage-collector).
+
+The same M2 laptop, `GOMAXPROCS=2`, the full demo, each run on a fresh copy:
+everyone opening their page within 2 seconds, 40 seconds of steady use,
+each opening it again every 5 seconds or so, and a tap every second (card
+taps rebuild the cache). "After" is with `GOMEMLIMIT=64MiB`, what the app
+now picks in a 128 MB container (the laptop has none). Memory is the peak
+footprint from `/usr/bin/time -l` (close to what the container counts;
+the resident size, which also counts the program's own file, is about
+25 MB more); two runs each for 400 and 800:
+
+| | Before (669d781) | After |
+|---|---|---|
+| **400 people**: memory at most | 174–183 MB | 102–103 MB |
+| Gymnasts' pages in the burst | median 3–6 ms, slowest 116–145 ms | median 4–5 ms, slowest 100–117 ms |
+| Processor time | 24 s | 24–25 s |
+| **800 people**: memory at most | 291–306 MB | 99–103 MB |
+| Gymnasts' pages in the burst | median 66–85 ms, slowest 218–240 ms | median 84–103 ms, slowest 199–329 ms |
+| Processor time | 34 s | 36–37 s |
+| Card taps | median 4 ms, slowest 8–9 ms | median 4 ms, slowest 12–34 ms |
+| **1600 people**: memory at most | 947 MB | 99 MB |
+| Gymnasts' pages in the burst | median 5.5 s, slowest 17 s | median 1.3 s, slowest 4.7 s |
+| Card taps | none got through in the 42 s | median 9 ms, slowest 16 ms |
+| Processor time | 81 s | 82 s |
+
+None failed. Memory no longer grows with the crowd: what the app keeps
+after each collection stays around 15 to 20 MB, and taps don't wait behind
+the pages. The tighter limit costs a little: at 800 people the burst is
+about 20 ms slower in the middle and the processor does about 8% more; with
+the turns alone and the old 400 MiB (the laptop's default), 800 people
+peaked at 174–175 MB with the burst's median 57–60 ms. The limit alone,
+without the turns, was worse than neither: 800 people with
+`GOMEMLIMIT=96MiB` on the old app peaked at 476 MB, the burst's median 2.3
+s, as the collector ran without end while the queue grew.
 
 The server is slower per processor than the laptop and shared with other
 services, so run it there too before the dry run, on a test copy: the steps
