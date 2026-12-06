@@ -12,7 +12,7 @@ sources:
 ---
 
 **Live on tariff.pardy.ie since 2026-10-06**, at `/competitions`; the
-calculator doesn't link to it yet. This is card collection, the first item on
+routine tools link to it (Competitions and clubs). This is card collection, the first item on
 the [roadmap](../roadmap.md). Storage, links, clubs, video proof and coach
 sign-off are decided in ADR 0004.[^adr-0004]
 

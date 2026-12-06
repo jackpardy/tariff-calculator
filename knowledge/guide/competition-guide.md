@@ -12,7 +12,7 @@ checked in the Routine Builder: see the [routine builder guide](routine-guide.md
 
 Competitions collect every gymnast's card before the day, each checked against
 its level, so the difficulty judges don't have to. They're at
-<https://tariff.pardy.ie/competitions>. The calculator doesn't link there yet.
+<https://tariff.pardy.ie/competitions>. The routine tools link there too (Competitions and clubs).
 
 There are no accounts. Each person gets a **private link** instead: whoever has
 it can use that page, so keep yours to yourself, and don't post anyone else's

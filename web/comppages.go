@@ -19,8 +19,8 @@ import (
 )
 
 // The competition pages (ADR 0004 step 3): create a competition, the
-// organiser's dashboard and each entry, and individual entry. They aren't
-// linked from the calculator until storage is durable (Decision 8).
+// organiser's dashboard and each entry, and individual entry. The routine
+// tools link to them (Competitions and clubs, in views/tool.templ).
 //
 // This file has what they share: the routes, the organiser's link, an
 // entry's card and the entry form. The rest is in compsettings.go,

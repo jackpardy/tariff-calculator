@@ -39,8 +39,7 @@ the competition and club routes are registered by each page file in `web/`
 ## Competition pages
 
 [Competition entries](../features/competition-entries.md) (`web/comppages.go`
-and the files beside it, `web/clubpages.go`), reached at `/competitions`; the calculator doesn't link to
-them, for now. `{token}` is a secret link (ADR 0004). These
+and the files beside it, `web/clubpages.go`), reached at `/competitions`, which the routine tools link to. `{token}` is a secret link (ADR 0004). These
 pages send `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
 `X-Robots-Tag: noindex`. A wrong or replaced link gets 404, and without storage
 every page answers 503.
