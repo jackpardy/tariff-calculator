@@ -885,6 +885,25 @@ func (s *Store) RestoreIndividualEntry(ctx context.Context, token string) error 
 	})
 }
 
+// deleteIDs runs a DELETE ... RETURNING id statement inside tx and returns the
+// deleted ids.
+func deleteIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // DeleteExpired deletes the people of competitions past their retention
 // date, keeping their set-up (keepSetups), and deletes rehearsal copies and
 // kept set-ups past theirs, clubs unused
@@ -894,17 +913,18 @@ func (s *Store) RestoreIndividualEntry(ctx context.Context, token string) error 
 // their people) and clubs it deleted.
 func (s *Store) DeleteExpired(ctx context.Context) (comps, clubs int64, err error) {
 	now := s.now()
+	var deleted []string
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		// A rehearsal copy, a kept set-up and the sandbox's competitions go
 		// whole; any other keeps its set-up, its people deleted.
-		res, err := tx.ExecContext(ctx, `DELETE FROM competitions WHERE delete_after <= $1
-			AND (made_as = 'rehearsal' OR setup_kept_at <> '' OR id IN (SELECT id FROM sandbox_items WHERE kind = 'competition'))`, now.Format(timeLayout))
+		var err error
+		deleted, err = deleteIDs(ctx, tx, `DELETE FROM competitions WHERE delete_after <= $1
+			AND (made_as = 'rehearsal' OR setup_kept_at <> '' OR id IN (SELECT id FROM sandbox_items WHERE kind = 'competition'))
+			RETURNING id`, now.Format(timeLayout))
 		if err != nil {
 			return err
 		}
-		if comps, err = res.RowsAffected(); err != nil {
-			return err
-		}
+		comps = int64(len(deleted))
 		kept, err := s.keepSetups(ctx, tx, `delete_after <= $1 AND setup_kept_at = ''`, now.Format(timeLayout))
 		if err != nil {
 			return err
@@ -914,7 +934,8 @@ func (s *Store) DeleteExpired(ctx context.Context) (comps, clubs int64, err erro
 		if err := keepClubs(ctx, tx, s.stamp(), "", `last_used <= $3`, unusedClubs); err != nil {
 			return err
 		}
-		if res, err = tx.ExecContext(ctx, `DELETE FROM clubs WHERE last_used <= $1`, unusedClubs); err != nil {
+		res, err := tx.ExecContext(ctx, `DELETE FROM clubs WHERE last_used <= $1`, unusedClubs)
+		if err != nil {
 			return err
 		}
 		if clubs, err = res.RowsAffected(); err != nil {
@@ -929,6 +950,11 @@ func (s *Store) DeleteExpired(ctx context.Context) (comps, clubs int64, err erro
 		}
 		return dropLeftovers(ctx, tx, now)
 	})
+	if err == nil {
+		for _, id := range deleted {
+			s.db.forget(id)
+		}
+	}
 	return comps, clubs, err
 }
 

@@ -33,14 +33,16 @@ const maxFactCache = 32
 
 // factCache is each competition's facts, by competition id.
 type factCache struct {
-	mu sync.Mutex
-	by map[string]*competitionFacts
+	mu   sync.Mutex
+	by   map[string]*competitionFacts
+	used uint64
 }
 
 // competitionFacts are what one competition's pages share, as read when the
 // store's count of its changes stood at writes.
 type competitionFacts struct {
 	mu     sync.Mutex // held while they're read or worked out, so one request does it
+	used   uint64     // last access sequence, under factCache.mu
 	writes uint64
 	read   bool              // false until first read, or after a failed read
 	c      store.Competition // as read with them
@@ -75,22 +77,28 @@ func (p *competitionPages) factsOf(ctx context.Context, id string) (*competition
 		}
 		o.mu.Unlock()
 	}
+	fc.used++
 	f, ok := fc.by[id]
 	if !ok {
 		if len(fc.by) >= maxFactCache {
+			evictID := ""
+			var oldest uint64
 			for other, o := range fc.by {
-				if o.mu.TryLock() {
-					delete(fc.by, other)
-					o.mu.Unlock()
-					if len(fc.by) < maxFactCache {
-						break
+				if evictID == "" || o.used < oldest {
+					if o.mu.TryLock() {
+						evictID, oldest = other, o.used
+						o.mu.Unlock()
 					}
 				}
+			}
+			if evictID != "" {
+				delete(fc.by, evictID)
 			}
 		}
 		f = &competitionFacts{}
 		fc.by[id] = f
 	}
+	f.used = fc.used
 	fc.mu.Unlock()
 
 	f.mu.Lock()

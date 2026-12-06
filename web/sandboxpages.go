@@ -192,8 +192,12 @@ func (p *competitionPages) sandboxReset(w http.ResponseWriter, r *http.Request) 
 	}
 	go func() {
 		var err error
-		defer recoverJob(p.problems, "resetting the sandbox")
-		defer func() { p.sandbox.end(err) }()
+		defer func() {
+			if v := recover(); v != nil {
+				err = reportJobPanic(p.problems, "resetting the sandbox", v)
+			}
+			p.sandbox.end(err)
+		}()
 		took, rerr := p.resetSandbox(context.Background())
 		err = rerr
 		if err != nil {
@@ -219,8 +223,12 @@ func (p *competitionPages) sandboxRestart(w http.ResponseWriter, r *http.Request
 	}
 	go func() {
 		var err error
-		defer recoverJob(p.problems, "restarting the sandbox's day")
-		defer func() { p.sandbox.end(err) }()
+		defer func() {
+			if v := recover(); v != nil {
+				err = reportJobPanic(p.problems, "restarting the sandbox's day", v)
+			}
+			p.sandbox.end(err)
+		}()
 		_, rerr := p.restartDay(context.Background(), time.Now(), true)
 		err = rerr
 		if err != nil {
@@ -329,8 +337,12 @@ func (p *competitionPages) rollDay(ctx context.Context) {
 		if p.sandbox.begin("Restarting the day") {
 			func() {
 				var err error
-				defer recoverJob(p.problems, "the sandbox's daily restart")
-				defer func() { p.sandbox.end(err) }()
+				defer func() {
+					if v := recover(); v != nil {
+						err = reportJobPanic(p.problems, "the sandbox's daily restart", v)
+					}
+					p.sandbox.end(err)
+				}()
 				did, rerr := p.restartDay(ctx, time.Now(), false)
 				err = rerr
 				switch {

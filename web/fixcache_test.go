@@ -50,15 +50,22 @@ func TestFixCacheBounded(t *testing.T) {
 		Days:  []competitions.Day{{Name: "Saturday", Start: "09:00", End: "10:00"}},
 		Areas: []competitions.Area{{Name: "Panel 1", Discipline: competitions.Trampoline}},
 	}
-	for i := range maxFixCache + 10 {
-		id := fmt.Sprintf("comp-%d", i)
-		p.fixesOf(id, nil, nil, setup)
+	for i := range maxFixCache {
+		p.fixesOf(fmt.Sprintf("comp-%d", i), nil, nil, setup)
 	}
+	// Touch comp-0 so comp-1 becomes the least recently used entry.
+	p.fixesOf("comp-0", nil, nil, setup)
+	p.fixesOf("comp-extra", nil, nil, setup)
 	p.fixes.mu.Lock()
 	n := len(p.fixes.by)
+	_, keptHot := p.fixes.by["comp-0"]
+	_, keptCold := p.fixes.by["comp-1"]
 	p.fixes.mu.Unlock()
 	if n > maxFixCache {
 		t.Errorf("fixCache holds %d competitions, want at most %d", n, maxFixCache)
+	}
+	if !keptHot || keptCold {
+		t.Errorf("LRU eviction wrong: comp-0 kept=%v (want true), comp-1 kept=%v (want false)", keptHot, keptCold)
 	}
 }
 
@@ -118,7 +125,21 @@ func TestAppFinishStopsBackgroundLoops(t *testing.T) {
 	app := New(st)
 	app.Notify()
 	go app.DeleteExpired()
+	start := time.Now()
 	app.Finish(2 * time.Second)
+	if took := time.Since(start); took >= time.Second {
+		t.Errorf("Finish took %s, expected background loops to stop promptly", took)
+	}
+	done := make(chan struct{})
+	go func() {
+		app.bgWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Error("background WaitGroup still blocked after Finish returned")
+	}
 	if app.bgCtx.Err() == nil {
 		t.Error("Finish should cancel background context")
 	}
@@ -132,7 +153,8 @@ func TestFactCacheBounded(t *testing.T) {
 	defer st.Close()
 	p := newCompetitionPages(st)
 	ctx := context.Background()
-	for i := range maxFactCache + 8 {
+	ids := make([]string, 0, maxFactCache+1)
+	for i := range maxFactCache + 1 {
 		c, _, err := st.CreateCompetition(ctx, competitions.Competition{
 			Name:     fmt.Sprintf("Comp %d", i),
 			Date:     "2027-03-01",
@@ -141,14 +163,29 @@ func TestFactCacheBounded(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := p.entriesOf(ctx, c.ID); err != nil {
+		ids = append(ids, c.ID)
+	}
+	for i := range maxFactCache {
+		if _, err := p.entriesOf(ctx, ids[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Touch ids[0] so ids[1] is the least recently used entry.
+	if _, err := p.entriesOf(ctx, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.entriesOf(ctx, ids[maxFactCache]); err != nil {
+		t.Fatal(err)
+	}
 	p.facts.mu.Lock()
 	n := len(p.facts.by)
+	_, keptHot := p.facts.by[ids[0]]
+	_, keptCold := p.facts.by[ids[1]]
 	p.facts.mu.Unlock()
 	if n > maxFactCache {
 		t.Errorf("factCache holds %d competitions, want at most %d", n, maxFactCache)
+	}
+	if !keptHot || keptCold {
+		t.Errorf("LRU eviction wrong: ids[0] kept=%v (want true), ids[1] kept=%v (want false)", keptHot, keptCold)
 	}
 }

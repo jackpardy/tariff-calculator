@@ -493,6 +493,9 @@ func (n *notifier) tell(ctx context.Context) {
 	for _, d := range due {
 		ds, err := n.tellCompetition(ctx, d)
 		if err != nil {
+			if ctx.Err() != nil {
+				return // stopping
+			}
 			log.Printf("Notifications: %s: %v", d.CompetitionID, err)
 			n.problems.job("the notifier", err)
 			continue
@@ -500,6 +503,9 @@ func (n *notifier) tell(ctx context.Context) {
 		// Nothing is kept in the sandbox or about a rehearsal copy (keep).
 		kept := n.keep(ds)
 		if _, err := n.st.ToldChanges(ctx, d, kept); err != nil {
+			if ctx.Err() != nil {
+				return // stopping
+			}
 			log.Printf("Notifications: %s: %v", d.CompetitionID, err)
 			n.problems.job("the notifier", err)
 			continue

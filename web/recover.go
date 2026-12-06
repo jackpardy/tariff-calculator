@@ -9,13 +9,21 @@ import (
 	"time"
 )
 
+// reportJobPanic logs a recovered panic value with its stack, reports it to
+// rep, and returns it as an error for callers that also record job failure.
+func reportJobPanic(rep *problems, name string, v any) error {
+	err := fmt.Errorf("panic: %v", v)
+	stack := debug.Stack()
+	log.Printf("Panic in %s: %v\n%s", name, v, stack)
+	rep.job(name, err)
+	return err
+}
+
 // recoverJob catches a panic in a background goroutine, logs its stack and
 // reports it to rep rather than letting it bring down the whole server.
 func recoverJob(rep *problems, name string) {
 	if v := recover(); v != nil {
-		stack := debug.Stack()
-		log.Printf("Panic in %s: %v\n%s", name, v, stack)
-		rep.job(name, fmt.Errorf("panic: %v", v))
+		reportJobPanic(rep, name, v)
 	}
 }
 

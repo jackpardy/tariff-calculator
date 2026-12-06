@@ -121,7 +121,8 @@ func (s *Store) SharedCopy(ctx context.Context) (SandboxCopy, error) {
 // and the feedback its seed sent, in one transaction, as DeleteExpired
 // deletes: anything outside the copy is untouched.
 func (s *Store) DeleteCopy(ctx context.Context, id string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	var deleted []string
+	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sandbox_copies WHERE id = $1`, id).Scan(&n); err != nil {
 			return err
@@ -143,8 +144,11 @@ func (s *Store) DeleteCopy(ctx context.Context, id string) error {
 		if err := keepClubs(ctx, tx, s.stamp(), "", `id IN (SELECT id FROM sandbox_items WHERE copy_id = $3 AND kind = 'club')`, id); err != nil {
 			return err
 		}
+		var err error
+		if deleted, err = deleteIDs(ctx, tx, `DELETE FROM competitions WHERE id IN (`+items+`'competition') RETURNING id`, id); err != nil {
+			return err
+		}
 		for _, q := range []string{
-			`DELETE FROM competitions WHERE id IN (` + items + `'competition')`,
 			`DELETE FROM clubs WHERE id IN (` + items + `'club')`,
 			`DELETE FROM individuals WHERE id IN (` + items + `'individual')`,
 			`DELETE FROM site_feedback WHERE id IN (` + items + `'feedback')`,
@@ -156,9 +160,15 @@ func (s *Store) DeleteCopy(ctx context.Context, id string) error {
 		if err := dropLeftovers(ctx, tx, s.now()); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM sandbox_copies WHERE id = $1`, id)
+		_, err = tx.ExecContext(ctx, `DELETE FROM sandbox_copies WHERE id = $1`, id)
 		return err
 	})
+	if err == nil {
+		for _, cid := range deleted {
+			s.db.forget(cid)
+		}
+	}
+	return err
 }
 
 // dayMarks are the tables holding what was marked on a competition's day:

@@ -103,6 +103,7 @@
     }));
 
     let pictureURL = '';
+    let captureSeq = 0;
     const clearPictureURL = () => {
         if (pictureURL) {
             URL.revokeObjectURL(pictureURL);
@@ -112,20 +113,24 @@
     };
 
     const capture = () => {
+        const seq = ++captureSeq;
         figure.hidden = false;
         clearPictureURL();
         caption.textContent = 'Taking a picture of the screen…';
         noPicture = '';
         picture = takePicture().then((blob) => {
-            clearPictureURL();
-            if (!details.open || (tick && !tick.checked)) {
+            if (seq !== captureSeq || (tick && !tick.checked)) {
                 return null;
             }
+            clearPictureURL();
             pictureURL = URL.createObjectURL(blob);
             img.src = pictureURL;
             caption.textContent = 'This picture goes with it.';
             return blob;
         }).catch((err) => {
+            if (seq !== captureSeq) {
+                return null;
+            }
             noPicture = String((err && err.message) || err).slice(0, 200);
             figure.hidden = true;
             return null;
@@ -184,7 +189,6 @@
 
     details.addEventListener('toggle', () => {
         if (!details.open) {
-            clearPictureURL();
             return;
         }
         said.textContent = '';
@@ -199,6 +203,7 @@
             if (tick.checked) {
                 capture();
             } else {
+                captureSeq++;
                 picture = null;
                 clearPictureURL();
                 figure.hidden = true;
@@ -271,6 +276,7 @@
                 if (tick) {
                     tick.checked = false;
                 }
+                captureSeq++;
                 clearPictureURL();
                 figure.hidden = true;
                 picture = copy = null;
