@@ -13,8 +13,10 @@
 //     in the tables the pages' cache is worked out from (store/changes.go
 //     "watched"), so they never rebuild it; marking a card checked changes
 //     the entry's own row, which does, as a change on the day would. Each
-//     card marked is unmarked again by the next tap on it and, at the end,
-//     by a last pass, so none is left marked. (A card already checked in the
+//     card marked is unmarked again by the next tap on it and, once the
+//     report is printed, every card tapped is unmarked (a tap cut off at the
+//     end leaves its card's state unknown), so none is left marked, and
+//     those requests aren't in the figures. (A card already checked in the
 //     copy that gets tapped ends unchecked, and its note is cleared.)
 //
 // It then says, for each kind of page, how many loads there were, how many
@@ -90,6 +92,7 @@ func main() {
 		*people, *staff, *screens, *taps, t.base, *burst, *steady)
 
 	var wg sync.WaitGroup
+	var touched []string // the cards tapped, read once the taps have stopped
 	every := func(n int, p page, period time.Duration) {
 		for i := range n {
 			wg.Go(func() {
@@ -119,10 +122,11 @@ func main() {
 	every(*staff, day, 10*time.Second)
 	every(*screens, screen, 30*time.Second)
 	if *taps > 0 {
-		wg.Go(func() { t.tapping(ctx, day, *taps, rng) })
+		wg.Go(func() { touched = t.tapping(ctx, day, *taps, rng) })
 	}
 	wg.Wait()
 	t.report(os.Stdout, time.Since(start))
+	t.unmark(day, touched)
 }
 
 // page is one page someone opens: its kind (member, coach, club, day and so
@@ -230,7 +234,8 @@ var (
 // tapping checks a gymnast in, or clears them, every so often, as the
 // marshals and the desk do, on the first day's area pages (On the day's
 // check-ins are only on each area's own page).
-func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng *rand.Rand) {
+// It returns the cards it tapped.
+func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng *rand.Rand) []string {
 	var areas, entries []string
 	for _, m := range areaLink.FindAllStringSubmatch(t.do(ctx, "day", http.MethodGet, day.path, nil), -1) {
 		if !slices.Contains(areas, m[1]) {
@@ -246,19 +251,15 @@ func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng
 	}
 	if len(entries) == 0 {
 		log.Print("No check-in on the day's area pages to tap: the timetable may not be published.")
-		return
-	}
-	// The entry's own page is the admin's, one level up from the day's.
-	check := func(ctx context.Context, kind, e string, checked bool) {
-		form := url.Values{"checked": {""}}
-		if checked {
-			form.Set("checked", "1")
-		}
-		t.do(ctx, kind, http.MethodPost, strings.TrimSuffix(day.path, "/day")+"/entries/"+e+"/check", form)
+		return nil
 	}
 	here, marked := map[string]bool{}, map[string]bool{}
+	var touched []string
 	for ctx.Err() == nil {
 		sleep(ctx, every)
+		if ctx.Err() != nil {
+			break // the run is over: a tap now would be cut off, its card's state unknown
+		}
 		e := entries[rng.IntN(len(entries))]
 		status := "here"
 		if here[e] {
@@ -269,16 +270,33 @@ func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng
 		// A watched change: it moves the competition's count, so the pages'
 		// cache is worked out again for the next page opened.
 		e = entries[rng.IntN(len(entries))]
-		marked[e] = !marked[e]
-		check(ctx, "tap (card check)", e, marked[e])
-	}
-	// Leave no card marked, though the run is over.
-	undo, stop := context.WithTimeout(context.Background(), 30*time.Second)
-	defer stop()
-	for e, on := range marked {
-		if on {
-			check(undo, "tap (card check)", e, false)
+		if !slices.Contains(touched, e) {
+			touched = append(touched, e) // before the tap, which may be cut off
 		}
+		marked[e] = !marked[e]
+		t.mark(ctx, "tap (card check)", day, e, marked[e])
+	}
+	return touched
+}
+
+// mark marks an entry's card checked, or unmarked. The entry's own page is the
+// admin's, one level up from the day's.
+func (t *tester) mark(ctx context.Context, kind string, day page, entry string, checked bool) {
+	form := url.Values{"checked": {""}}
+	if checked {
+		form.Set("checked", "1")
+	}
+	t.do(ctx, kind, http.MethodPost, strings.TrimSuffix(day.path, "/day")+"/entries/"+entry+"/check", form)
+}
+
+// unmark leaves none of the cards tapped marked, after the report so its
+// requests (an idle server's, and cards whose tap was cut off too) aren't in
+// the figures or the run's time.
+func (t *tester) unmark(day page, cards []string) {
+	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	defer stop()
+	for _, e := range cards {
+		t.mark(ctx, "cleanup", day, e, false)
 	}
 }
 

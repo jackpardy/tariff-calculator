@@ -427,8 +427,8 @@ club, the organiser's On the day page and the venue screen). Then, at once:
   unmarked. Check-ins aren't in the tables the pages' cache is worked out
   from, so only the card taps change it: each moves the competition's count
   and the next page opened works its facts out again, as a change on the
-  day would. Each card marked is unmarked by the next tap on it and in a
-  last pass.
+  day would. Each card marked is unmarked by the next tap on it; after the
+  report, every card tapped is unmarked (not counted in the figures).
 
 It ends with each kind of page's loads, failures, median, 90th and 99th
 percentile and slowest time. **Never point it at the live site**: the taps
