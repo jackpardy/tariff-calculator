@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -202,10 +203,20 @@ func serve(srv *http.Server, l net.Listener, stop <-chan struct{}, wait time.Dur
 // collector ran about 14 times a second under load. Letting the heap grow
 // to four times what's kept, but no further than about 400 MiB, cut the
 // time each page took by a third or more (knowledge/operations/deploy.md).
+// In a container held to less than twice that, the limit is half the
+// container's instead: the collector didn't know of the container's, so a
+// burst grew the heap past it and the container was killed (the load test,
+// 6 December 2026, at 128 MB). Half, as SQLite's memory, the program itself
+// and the like are outside the collector's count: about 35 MB in the load
+// test.
 const (
 	gcPercent   = 300
 	memoryLimit = 400 << 20
 )
+
+// containerLimitFiles are where a container's memory limit is read from:
+// cgroup v2's, then v1's.
+var containerLimitFiles = []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"}
 
 // gcDefaults sets the garbage collector's defaults for the app, where the
 // environment doesn't.
@@ -214,8 +225,26 @@ func gcDefaults() {
 		debug.SetGCPercent(gcPercent)
 	}
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(memoryLimit)
+		debug.SetMemoryLimit(softLimit(containerLimitFiles))
 	}
+}
+
+// softLimit is the memory the collector keeps the app to: memoryLimit, or
+// half the container's limit, the first of files that holds one, where
+// that's less. None, or "max", is no limit.
+func softLimit(files []string) int64 {
+	for _, name := range files {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			continue
+		}
+		n, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+		if err != nil {
+			break // "max"
+		}
+		return min(n/2, memoryLimit)
+	}
+	return memoryLimit
 }
 
 // healthz answers 200 while the app is fit to serve: always for the

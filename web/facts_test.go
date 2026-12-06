@@ -225,3 +225,44 @@ func TestFactsLetGoAfterAPanic(t *testing.T) {
 		t.Fatal("the second read waited on the first one's lock")
 	}
 }
+
+// Pages opened together after a change (a card tapped, then everyone's page
+// in a burst) work the facts out once between them, not once each.
+func TestFactsWorkedOutOnceForABurst(t *testing.T) {
+	s := newTestServer(t)
+	ctx := context.Background()
+	admin := created(t, s.h, newCompetition())
+	c, err := s.st.CompetitionByAdmin(ctx, strings.TrimPrefix(admin, "/competitions/admin/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	aClub(t, s.h, admin, "UCD", true, "Mo", "Ann")
+	if err := s.st.SetLimits(ctx, c.ID, map[string]int{"BUCS L3": 5}); err != nil {
+		t.Fatal(err)
+	}
+	const pages = 20
+	read := make(chan *store.Entry, pages)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range pages {
+		wg.Go(func() {
+			<-start
+			f, err := s.p.factsOf(ctx, c.ID)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			read <- unsafe.SliceData(f.all)
+			f.mu.Unlock()
+		})
+	}
+	close(start)
+	wg.Wait()
+	close(read)
+	first := <-read
+	for got := range read {
+		if got != first {
+			t.Fatal("the pages opened together each read the entries again")
+		}
+	}
+}
