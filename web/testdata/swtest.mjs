@@ -38,7 +38,7 @@ const ctx = {
         if (f instanceof Error) throw f;
         return f;
     },
-    Response, URL, AbortController, setTimeout: (f, ms) => setTimeout(f, ms / SCALE), clearTimeout, Date, Promise, Number,
+    Response, Headers, URL, AbortController, setTimeout: (f, ms) => setTimeout(f, ms / SCALE), clearTimeout, Date, Promise, Number,
 };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
@@ -95,7 +95,7 @@ check('at most 60 kept, the oldest dropped', store.size <= 60 && !store.has('htt
 
 // A page that stops arriving partway leaves the older copy.
 store.set('https://x/competitions/slow', ok('older', new Date()));
-const broken = new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('part')); c.error(new Error('dropped')); } }), { status: 200 });
+const broken = new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('part')); c.error(new Error('dropped')); } }), { status: 200, headers: { 'Content-Type': 'text/html' } });
 Object.defineProperty(broken, 'type', { value: 'basic' });
 nextFetch = broken;
 r = await page({ url: 'https://x/competitions/slow' });
@@ -164,4 +164,42 @@ nextFetch = ok('<p>live</p>', new Date());
 fetchDelay = 2000;
 r = await page({ url: 'https://x/competitions/kept' });
 check('a kept copy yields to a page answering within 4 s', (await r.text()) === '<p>live</p>');
+
+// Only pages are kept: a PDF isn't, and drops any older copy of its address.
+store.clear();
+const pdf = () => { const r = new Response('%PDF-1.4', { status: 200, headers: { Date: new Date().toUTCString(), 'Content-Type': 'application/pdf' } }); Object.defineProperty(r, 'type', { value: 'basic' }); return r; };
+nextFetch = pdf();
+r = await page({ url: 'https://x/clubs/admin/a/coaches/c/qualifications/q/certificate' });
+check('a PDF is passed on', (await r.text()) === '%PDF-1.4');
+check('a PDF is not kept', !store.has('https://x/clubs/admin/a/coaches/c/qualifications/q/certificate'));
+store.set('https://x/clubs/admin/a/cert', ok('older page', new Date()));
+nextFetch = pdf();
+await page({ url: 'https://x/clubs/admin/a/cert' });
+check('a PDF drops an older copy of its address', !store.has('https://x/clubs/admin/a/cert'));
+// A copy kept before this change: dropped by trimming, and served unchanged
+// if reached before that.
+const oldPDF = () => new Response('%PDF-old comp-offline" hidden>', { status: 200, headers: { Date: new Date().toUTCString(), 'Content-Type': 'application/pdf' } });
+store.set('https://x/clubs/admin/a/old-cert', oldPDF());
+nextFetch = new Error('offline');
+r = await page({ url: 'https://x/clubs/admin/a/old-cert' });
+check('an older non-page copy is served unchanged', (await r.text()) === '%PDF-old comp-offline" hidden>' && r.headers.get('Content-Type') === 'application/pdf');
+store.set('https://x/clubs/admin/a/old-cert', oldPDF());
+store.set('https://x/clubs/admin/a/page', ok('a page', new Date()));
+waited = undefined;
+listeners.activate({ waitUntil: (p) => { waited = p; } });
+await waited;
+check('activate drops copies that are not pages', !store.has('https://x/clubs/admin/a/old-cert') && store.has('https://x/clubs/admin/a/page'));
+// A kept page's headers lose Content-Encoding and Content-Length, kept and
+// served offline.
+const gz = new Response('<p class="x comp-offline" hidden>g</p>', { status: 200, headers: { Date: new Date().toUTCString(), 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': '12' } });
+Object.defineProperty(gz, 'type', { value: 'basic' });
+nextFetch = gz;
+await page({ url: 'https://x/competitions/gz' });
+const keptGz = store.get('https://x/competitions/gz');
+check('a kept page has no Content-Encoding or Content-Length', keptGz && !keptGz.headers.has('Content-Encoding') && !keptGz.headers.has('Content-Length') && keptGz.headers.get('Content-Type').startsWith('text/html'));
+const withHeaders = new Response('<p class="x comp-offline" hidden>g</p>', { status: 200, headers: { Date: new Date().toUTCString(), 'Content-Type': 'text/html', 'Content-Encoding': 'gzip', 'Content-Length': '12' } });
+store.set('https://x/competitions/gz2', withHeaders);
+nextFetch = new Error('offline');
+r = await page({ url: 'https://x/competitions/gz2' });
+check('the offline note drops them too', (await r.text()).includes('data-from-copy') && !r.headers.has('Content-Encoding') && !r.headers.has('Content-Length'));
 process.exit(fails ? 1 : 0);
