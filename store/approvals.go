@@ -136,6 +136,10 @@ func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, c
 				gone = append(gone, id)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
 		rows.Close()
 		for _, id := range gone {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM competition_coaches WHERE competition_id = $1 AND coach_id = $2`, competitionID, id); err != nil {
