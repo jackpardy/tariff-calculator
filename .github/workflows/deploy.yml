@@ -79,6 +79,23 @@ jobs:
         if: env.CODE == 'true'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
+  # The tests again with the race detector, beside the tests above and not
+  # waited for by the deploy: it shows on a PR, which is reviewed before it's
+  # merged. The sandbox's tests (they seed a big competition) and the
+  # headless-browser tests (slow, and timing-sensitive under the detector) are
+  # left to the plain run.
+  race:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Tests with the race detector
+        run: go test -race -skip 'InABrowser|^TestAdminLinksSavedWhenOpened$|^TestDayPageUpdatesInPlace$|Sandbox' ./...
+
   # The Docker image, built beside the tests rather than after them, with its
   # layers cached between runs. On master it's kept for the deploy, which
   # sends it to the server, so the server doesn't build it again.
