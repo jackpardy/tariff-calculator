@@ -488,17 +488,17 @@ func coachAnchor(id string) string { return "coach-" + id }
 // clubCompetitionCtx holds the club-scoped inputs shared across competitions
 // rendered by clubCompetitions.
 type clubCompetitionCtx struct {
-	club                       store.Club
-	base                       string
-	members                    []store.Member
-	coaches                    []store.Coach
-	quals                      map[string][]store.CoachQualification
-	pairs                      []store.PairEntry
-	ours                       map[string]bool
-	byID                       map[string]store.Member
-	seen                       *competitionsSeen
-	home                       bool // the counts alone (views.ClubAdmin): faster with many entries
-	enter, fees, organiser     bool // link role permissions (ADR 0015)
+	club                   store.Club
+	base                   string
+	members                []store.Member
+	coaches                []store.Coach
+	quals                  map[string][]store.CoachQualification
+	pairs                  []store.PairEntry
+	ours                   map[string]bool
+	byID                   map[string]store.Member
+	seen                   *competitionsSeen
+	home                   bool // the counts alone (views.ClubAdmin): faster with many entries
+	enter, fees, organiser bool // link role permissions (ADR 0015)
 }
 
 func (p *competitionPages) clubCompetitions(r *http.Request, club store.Club, base string, members []store.Member, coaches []store.Coach,
