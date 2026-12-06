@@ -2,8 +2,10 @@ package web
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 	"unsafe"
 
 	"tariffCalculator/competitions"
@@ -37,5 +39,59 @@ func TestFixesKept(t *testing.T) {
 	}
 	if fewer := p.fixesOf("c", entries[:20], events, setup); !reflect.DeepEqual(fewer, competitions.Fixes(entries[:20], events, setup, 1)) {
 		t.Error("a change to the entries works them out again")
+	}
+}
+
+func TestFixCacheBounded(t *testing.T) {
+	p := newCompetitionPages(nil)
+	setup := competitions.Setup{
+		Days:  []competitions.Day{{Name: "Saturday", Start: "09:00", End: "10:00"}},
+		Areas: []competitions.Area{{Name: "Panel 1", Discipline: competitions.Trampoline}},
+	}
+	for i := range maxFixCache + 10 {
+		id := fmt.Sprintf("comp-%d", i)
+		p.fixesOf(id, nil, nil, setup)
+	}
+	p.fixes.mu.Lock()
+	n := len(p.fixes.by)
+	p.fixes.mu.Unlock()
+	if n > maxFixCache {
+		t.Errorf("fixCache holds %d competitions, want at most %d", n, maxFixCache)
+	}
+}
+
+func TestLimiterPeriodicSweep(t *testing.T) {
+	l := newLimiter(2, time.Hour)
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	if !l.allow("1.1.1.1", now) || !l.allow("1.1.1.1", now) || l.allow("1.1.1.1", now) {
+		t.Fatal("limiter should allow 2 per window and refuse the 3rd")
+	}
+	if !l.allow("2.2.2.2", now.Add(time.Minute)) {
+		t.Fatal("separate address should be allowed")
+	}
+	// After the window passes, a later call sweeps stale addresses.
+	if !l.allow("3.3.3.3", now.Add(2*time.Hour)) {
+		t.Fatal("fresh address after window should be allowed")
+	}
+	l.mu.Lock()
+	_, kept1 := l.seen["1.1.1.1"]
+	_, kept2 := l.seen["2.2.2.2"]
+	l.mu.Unlock()
+	if kept1 || kept2 {
+		t.Errorf("stale addresses not swept: 1.1.1.1=%v 2.2.2.2=%v", kept1, kept2)
+	}
+}
+
+func TestStatusRecorderUnwrap(t *testing.T) {
+	w := httptest.NewRecorder()
+	rec := &statusRecorder{ResponseWriter: w}
+	if rec.Unwrap() != w {
+		t.Error("statusRecorder.Unwrap did not return underlying ResponseWriter")
+	}
+}
+
+func TestTrimRunes(t *testing.T) {
+	if got := trimRunes("  héllo world  ", 5); got != "héllo" {
+		t.Errorf("trimRunes = %q, want %q", got, "héllo")
 	}
 }
