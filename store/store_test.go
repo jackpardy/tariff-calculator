@@ -3,8 +3,11 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,10 +17,53 @@ import (
 
 var ctx = context.Background()
 
-// open opens a fresh store whose clock reads *now.
+// fullMigrations is how many migrations the app has. A test that shortens
+// migrations gets a store opened fresh by open, not the template's copy.
+var fullMigrations = len(migrations)
+
+var (
+	templateOnce sync.Once
+	templateDB   []byte
+)
+
+// migratedTemplate is a store's file after every migration, made once: a
+// copy opens in milliseconds, where migrating a new file takes tens (and
+// well over a second under the race detector).
+func migratedTemplate(t *testing.T) []byte {
+	t.Helper()
+	templateOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "store-template")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(dir)
+		s, err := Open(ctx, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+		if templateDB, err = os.ReadFile(filepath.Join(dir, "tariff.db")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if templateDB == nil {
+		t.Fatal("the migrated template failed to build")
+	}
+	return templateDB
+}
+
+// open opens a fresh store whose clock reads *now. It starts from a copy of
+// the migrated template, unless migrations has been shortened. Migration
+// tests call Open on an empty directory instead.
 func open(t *testing.T, now *time.Time) *Store {
 	t.Helper()
-	s, err := Open(ctx, t.TempDir())
+	dir := t.TempDir()
+	if len(migrations) == fullMigrations {
+		if err := os.WriteFile(filepath.Join(dir, "tariff.db"), migratedTemplate(t), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}

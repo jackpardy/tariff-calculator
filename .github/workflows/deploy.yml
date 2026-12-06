@@ -81,10 +81,12 @@ jobs:
 
   # The tests again with the race detector, beside the tests above and not
   # waited for by the deploy: it shows on a PR, which is reviewed before it's
-  # merged. The sandbox's tests (they seed a big competition) are left to the
-  # plain run, as are the headless-browser tests, which skip themselves under
-  # the detector (web/race_on_test.go). It takes about 13 minutes on a laptop, over go test's
-  # 10-minute default, so it has a longer timeout.
+  # merged. The sandbox's tests and the demo seed (both seed a big
+  # competition) are left to the plain run, as are the headless-browser tests,
+  # which skip themselves under the detector (web/race_on_test.go). Tests start
+  # from a copy of a migrated database, so it takes about 4 minutes on a laptop
+  # (13 before); the timeout stays longer than go test's 10-minute default as
+  # CI's runners are slower.
   race:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -95,7 +97,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Tests with the race detector
-        run: go test -race -timeout 25m -skip 'Sandbox' ./...
+        run: go test -race -timeout 25m -skip 'Sandbox|DemoSeed' ./...
 
   # The Docker image, built beside the tests rather than after them, with its
   # layers cached between runs. On master it's kept for the deploy, which
