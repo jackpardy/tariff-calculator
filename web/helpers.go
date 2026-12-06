@@ -259,6 +259,13 @@ func (l *limiter) allow(ip string, now time.Time) bool {
 
 // clientIP is the address a request came from. Behind Caddy, that's the
 // rightmost X-Forwarded-For value, the one Caddy added (ADR 0004 Decision 7).
+//
+// Trusting the header is safe only because, in production, nothing but Caddy
+// can reach the app: its port isn't published (see compose.yaml in the server
+// repo), and Caddy takes the last entry, which it adds itself, so a visitor's
+// own X-Forwarded-For can't pass as their address. If the app is ever
+// reachable directly, anyone could set the header and slip past the rate
+// limits, so this has to change then.
 func clientIP(r *http.Request) string {
 	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 		parts := strings.Split(fwd, ",")

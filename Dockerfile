@@ -9,7 +9,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/tariffCalculator .
 
-FROM alpine:3.20
+FROM alpine:3.23
 RUN adduser -D -u 1000 app
 WORKDIR /app
 COPY --from=build /out/tariffCalculator /app/tariffCalculator

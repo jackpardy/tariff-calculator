@@ -90,7 +90,7 @@ This list is also a [PDF](features.pdf).
 
 # Competitions and clubs
 
-At <https://tariff.pardy.ie/competitions> (not linked from the calculator yet).
+At <https://tariff.pardy.ie/competitions> (the routine tools link to it).
 To try it first, the [sandbox](https://sandbox.tariff.pardy.ie/sandbox) is a
 copy full of made-up clubs and gymnasts, with a link for each role.
 

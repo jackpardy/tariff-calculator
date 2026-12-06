@@ -104,6 +104,8 @@ func (n *notifier) state(ctx context.Context, c store.Competition) (notifyState,
 	}
 	all := append(slices.Clone(entries), removed...)
 	keys, names := peopleOf(all)
+	// A failed read leaves the late information out, as it did per entry.
+	late, _ := n.st.LatestLateRequests(ctx, c.ID)
 	out := notifyState{Entries: map[string]entryState{}, Duties: map[string][]string{}, Names: names}
 	for _, e := range all {
 		es := entryState{
@@ -117,7 +119,7 @@ func (n *notifier) state(ctx context.Context, c store.Competition) (notifyState,
 				es.Competing = competitions.Clock(f.CompetingStarts(t.Setup))
 			}
 		}
-		if r, ok, err := n.st.LatestLateRequest(ctx, c.ID, e.ID); err == nil && ok && r.Status != store.LateWaiting {
+		if r, ok := late[e.ID]; ok && r.Status != store.LateWaiting {
 			es.Late = r.ID + "|" + r.Status + "|" + r.Reason
 		}
 		out.Entries[e.ID] = es

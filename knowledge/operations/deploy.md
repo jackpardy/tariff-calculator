@@ -22,7 +22,7 @@ The `Dockerfile` builds in two stages:
    (`CGO_ENABLED=0`, `-trimpath`, stripped), with Go's module and build
    caches kept between builds. It doesn't run the tests: CI has (until
    2026-10-23 it did, so a deploy ran them three times).
-2. `alpine:3.20` gets that one binary, running as non-root `app` (uid 1000) on
+2. `alpine:3.23` gets that one binary, running as non-root `app` (uid 1000) on
    `PORT=8080`, with a `HEALTHCHECK` that runs `wget` against `/healthz`. That answers 200 while the app is fit to serve, and 503 when `DATA_DIR` is set but competition storage didn't open or isn't answering (a migration that failed on deploy, say). The calculator still works then, as ADR 0004 Decision 8 has it, but the container shows as unhealthy and the deploy job fails. On SIGTERM the app stops taking requests and waits for those under way to finish (up to 15 seconds), stops sending and waits up to 20 seconds for the emails and pushes being sent at that moment, and only then closes the database. The rest stay in the database and are sent when it starts again. A page whose handler panics answers "Something went wrong" (500) rather than dropping the connection, and the log has the route's pattern (never its path, which can hold a secret link), the panic and a stack.
 
 Templates and assets are compiled or embedded into the binary, so nothing else
@@ -47,7 +47,7 @@ The jobs (2026-10-23): **changes** looks at what changed; then **test** and
 
 **changes**: checks the log's new lines (`scripts/log-entries.py --check`,
 [the log](../log/README.md)); if only documents changed (`knowledge/`,
-`docs/`, any `.md` or `.pdf`), the rest is skipped: **test** still runs and passes in seconds (it's
+`docs/`, any `.md` or `.pdf`, `.claude/` and `scripts/guide-pdfs.py`), the rest is skipped: **test** still runs and passes in seconds (it's
 the required check), so docs-only PRs can still merge, and nothing deploys
 (2026-10-08).
 
@@ -58,6 +58,12 @@ the required check), so docs-only PRs can still merge, and nothing deploys
 - `go test ./...`,
 - `govulncheck`, which fails on any known vulnerability our code can reach in
   Go or a module (added 2026-10-15).
+
+**race** job, beside the tests: `go test -race` over everything but the
+sandbox's tests (`-skip`; the headless-browser tests skip themselves under
+`-race`, `web/race_on_test.go`), so a data race shows
+on the pull request (about 13 minutes, so with a 25-minute timeout). The deploy doesn't wait for it, and it isn't a required
+check (2026-12-06).
 
 **image** job, beside the tests: builds the Docker image (buildx, its layers
 cached between runs in GitHub's cache), labelled
@@ -114,14 +120,14 @@ See the server bundle (private repository):
 **Live on tariff.pardy.ie since 2026-10-06.** The server has the volume and
 `DATA_DIR`, the app created `tariff.db` on start, the competition pages work
 at `/competitions`, and the nightly backup includes the database (checked the
-same day). The calculator doesn't link to the pages yet.
+same day). The routine tools link to the pages.
 
 [Competition entries](../features/competition-entries.md) are stored in one
 SQLite file, `tariff.db`, in `DATA_DIR`. Unset, storage is off: the
 calculator works as ever and the competition pages answer "Not available
 yet". Set (and writable), they work at `/competitions`, and the app deletes
-expired competitions and clubs every 6 hours. The calculator doesn't link to
-them, for now.
+expired competitions and clubs every 6 hours. The routine tools link to
+them.
 
 On the server, the `tariff` service mounts `/srv/data/tariff` at `/data` with
 `DATA_DIR=/data`. The directory is owned by uid 1000 (the image's `app` user),
@@ -417,9 +423,13 @@ club, the organiser's On the day page and the venue screen). Then, at once:
 - **steady use** for `-steady`: each opens it again every `-think` or so,
   `-staff` people reload On the day every 10 seconds, and `-screens` venue
   screens refresh every 30 seconds;
-- **taps**: a gymnast checked in or cleared every `-taps`, from the first
-  day's area pages (where the check-ins are), so the pages' cache is
-  refreshed as it would be on the day.
+- **taps**: every `-taps`, a gymnast checked in or cleared (from the first
+  day's area pages, where the check-ins are) and a card marked checked or
+  unmarked. Check-ins aren't in the tables the pages' cache is worked out
+  from, so only the card taps change it: each moves the competition's count
+  and the next page opened works its facts out again, as a change on the
+  day would. Each card marked is unmarked by the next tap on it; after the
+  report, every card tapped is unmarked (not counted in the figures).
 
 It ends with each kind of page's loads, failures, median, 90th and 99th
 percentile and slowest time. **Never point it at the live site**: the taps
@@ -451,6 +461,11 @@ heaviest pages' work done once):
 | Taps | median 5–7 ms | median 6 ms |
 | The server's processor time, all of it | 26 s | 15 s |
 | The server's memory at most | 150–194 MB | 175–179 MB |
+
+Those runs (19 October) tapped check-ins only, which never changed the
+cache, so the "After" numbers are for pages with the cache never rebuilt;
+the load test now rebuilds it with every card tap (2026-12-06), so run it
+again before comparing.
 
 None failed either way. Twice the crowd, 800 people within 2 seconds, each
 opening their page again every 5 seconds or so and a tap every second:

@@ -12,7 +12,7 @@ sources:
 ---
 
 **Live on tariff.pardy.ie since 2026-10-06**, at `/competitions`; the
-calculator doesn't link to it yet. This is card collection, the first item on
+routine tools link to it (Competitions and clubs). This is card collection, the first item on
 the [roadmap](../roadmap.md). Storage, links, clubs, video proof and coach
 sign-off are decided in ADR 0004.[^adr-0004]
 
@@ -3465,6 +3465,16 @@ A copy is dropped after 30 days (by the date the server sent it), and when
 the server answers 404 or 410 for its page (a link replaced or deleted), so
 a phone doesn't keep an admin or helper page for good. The
 calculator's own pages and the rest of the site are left to the network.
+
+Only pages are kept (responses with a `text/html` content type), not files
+under the same addresses such as a coach's certificate (photo or PDF), a CSV
+or a calendar: those are sent `no-store` and are never kept, and fetching one
+drops any older copy of its address. Updating the worker also drops any such
+file kept before this change (`trimPages` runs on activate), so certificates
+go from phones as they pick up the new worker. A copy rebuilt from a kept body
+loses its `Content-Encoding` and `Content-Length` headers, as the body is
+already decoded; the offline note is added only to a page, and any other kept
+copy is served as it is. The test is `testdata/swtest.mjs`.
 
 While the phone is offline, a banner at the top of each page says "You're
 offline: this is the page as it was when last opened", with the day and time

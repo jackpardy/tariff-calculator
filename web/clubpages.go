@@ -1822,13 +1822,21 @@ func (p *competitionPages) sendCoaches(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err)
 		return
 	}
-	if err := p.st.SendCoaches(r.Context(), club.ID, r.PathValue("id"), r.Form["coach"]); err != nil {
+	sent, takenBack, err := p.st.SendCoaches(r.Context(), club.ID, r.PathValue("id"), r.Form["coach"])
+	if err != nil {
 		failed(w, r, err)
 		return
 	}
-	notice := "Coaches sent: the organiser approves them before they can sign off."
-	if len(r.Form["coach"]) == 0 {
-		noteRefused(w) // nothing to send
+	// What was done, not what was posted: a coach ticked who doesn't sign off
+	// isn't sent.
+	var notice string
+	switch {
+	case sent > 0:
+		notice = "Coaches sent: the organiser approves them before they can sign off."
+	case takenBack > 0:
+		notice = "Coaches taken back: the organiser no longer has them." // a change, so recorded
+	default:
+		noteRefused(w) // nothing sent, nothing taken back
 		notice = "No coaches sent."
 	}
 	seeOther(w, r, clubCompetitionPath(r.PathValue("token"), r.PathValue("id"))+"/coaches", notice)

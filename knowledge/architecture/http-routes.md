@@ -39,8 +39,7 @@ the competition and club routes are registered by each page file in `web/`
 ## Competition pages
 
 [Competition entries](../features/competition-entries.md) (`web/comppages.go`
-and the files beside it, `web/clubpages.go`), reached at `/competitions`; the calculator doesn't link to
-them, for now. `{token}` is a secret link (ADR 0004). These
+and the files beside it, `web/clubpages.go`), reached at `/competitions`, which the routine tools link to. `{token}` is a secret link (ADR 0004). These
 pages send `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
 `X-Robots-Tag: noindex`. A wrong or replaced link gets 404, and without storage
 every page answers 503.
@@ -352,7 +351,7 @@ allow it (`clubRoutes` in `web/clubaccess.go`, ADR 0015); others get 403,
 | `GET /competitions/admin/{token}/entry-coaches/{entry}/certificate` | — | An individual's coach's certificate |
 | `POST /competitions/admin/{token}/remove` | `entry` (repeated), `action` (`hold` to hold rather than remove), `note`, `to` (who the note is for: the club, the member or both) | Removes or holds the ticked entries, with a note; back to the dashboard with the filters and `sort` in its query |
 | `POST /competitions/admin/{token}/entries/{id}/restore` | — | Puts a removed or held entry back |
-| `POST /clubs/admin/{token}/competitions/{id}/coaches` | `coach` (ids, repeated) | Sends the ticked coaches to the competition for approval; back to its Coaches tab |
+| `POST /clubs/admin/{token}/competitions/{id}/coaches` | `coach` (ids, repeated) | Sends the ticked coaches to the competition for approval, taking back any sent before and not ticked now; back to its Coaches tab. The notice follows what was done, not what was posted: some sent, "Coaches sent"; none sent but some taken back, "Coaches taken back" (recorded in the history: "Took back the coaches sent to …"); neither (nothing ticked, or only coaches who don't sign off), refused: "No coaches sent.", not recorded |
 | `POST /clubs/admin/{token}/coaches/{coach}/qualifications` | `qualification` (its key), `certificate` (a file, multipart, up to 3 MB) | Adds a qualification with its certificate to a coach |
 | `POST /clubs/admin/{token}/coaches/{coach}/qualifications/{q}/remove` | — | Removes a coach's qualification and its certificate |
 | `GET /clubs/admin/{token}/coaches/{coach}/qualifications/{q}/certificate` | — | A coach's certificate, for the comp sec |

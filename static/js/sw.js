@@ -39,7 +39,9 @@ self.addEventListener('notificationclick', (event) => {
 // The pages are server-rendered and sent with Cache-Control: no-store. That
 // stops the browser's HTTP cache keeping them, but the Cache API ignores it,
 // so a copy put here is kept anyway. That is meant: they are the person's own
-// secret-link pages, on their own phone.
+// secret-link pages, on their own phone. Only pages (text/html) are kept, not
+// files such as certificates, CSVs or calendars, which are sent no-store and
+// stay out of the cache.
 const PAGES = 'pages-v1';
 const STATIC = 'static-v1';
 const MAX_PAGES = 60;
@@ -78,6 +80,21 @@ function tooOld(response) {
     return !Number.isNaN(sent) && Date.now() - sent > MAX_AGE_MS;
 }
 
+// isHTML is whether a response is a page, by its Content-Type.
+function isHTML(response) {
+    return (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() === 'text/html';
+}
+
+// bodyHeaders are a response's headers for a new Response built from its body
+// as read: that body is already decoded and its length may change, so
+// Content-Encoding and Content-Length no longer describe it.
+function bodyHeaders(headers) {
+    const copy = new Headers(headers);
+    copy.delete('Content-Encoding');
+    copy.delete('Content-Length');
+    return copy;
+}
+
 // isPage is whether a path is one of the competition tools' pages (admin pages
 // included). The calculator's own pages and its APIs are left to the network.
 function isPage(path) {
@@ -85,13 +102,14 @@ function isPage(path) {
 }
 
 // trimPages keeps the newest MAX_PAGES copies (keys come back oldest first),
-// and drops any older than MAX_AGE_MS.
+// and drops any older than MAX_AGE_MS or that aren't pages (a certificate kept
+// by an earlier version of this file).
 async function trimPages(cache) {
     const keys = await cache.keys();
     const over = Math.max(0, keys.length - MAX_PAGES);
     for (const [i, key] of keys.entries()) {
         const kept = i < over ? null : await cache.match(key);
-        if (!kept || tooOld(kept)) {
+        if (!kept || !isHTML(kept) || tooOld(kept)) {
             await cache.delete(key);
         }
     }
@@ -122,15 +140,21 @@ async function pageFromNetwork(request, event, waitMs) {
 
 // keep puts a page in the cache once all of it has arrived, replacing the older
 // copy (deleted then, so the new one counts as the newest). If the page never
-// finishes arriving, the older copy stays.
+// finishes arriving, the older copy stays. Anything but a page isn't kept, and
+// drops any older copy of its address.
 async function keep(url, response) {
+    if (!isHTML(response)) {
+        const cache = await caches.open(PAGES);
+        await cache.delete(url);
+        return;
+    }
     const body = await response.blob();
     const cache = await caches.open(PAGES);
     await cache.delete(url);
     await cache.put(url, new Response(body, {
         status: response.status,
         statusText: response.statusText,
-        headers: response.headers,
+        headers: bodyHeaders(response.headers),
     }));
     await trimPages(cache);
 }
@@ -157,6 +181,9 @@ async function page(request, event) {
     try {
         return await pageFromNetwork(request, event, copy ? NETWORK_WAIT_MS : NETWORK_WAIT_NO_COPY_MS);
     } catch (e) {
+        if (copy && !isHTML(copy)) {
+            return copy; // kept before only pages were: as it was, no note
+        }
         if (copy) {
             // Show the page's "you're offline" note: on a slow connection the
             // phone still counts as online, so the page itself wouldn't. A
@@ -164,7 +191,7 @@ async function page(request, event) {
             // page is slow rather than that the phone is offline.
             const mark = e && e.name === 'AbortError' ? ' data-from-copy data-from-slow' : ' data-from-copy';
             const html = (await copy.text()).replace(' comp-offline" hidden>', ' comp-offline"' + mark + '>');
-            return new Response(html, { headers: copy.headers });
+            return new Response(html, { headers: bodyHeaders(copy.headers) });
         }
         return new Response(OFFLINE_PAGE, {
             status: 503,

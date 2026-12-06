@@ -66,10 +66,14 @@ func (p *competitionPages) factsOf(ctx context.Context, id string) (*competition
 		fc.by[id] = f
 	}
 	for other, o := range fc.by {
-		if other != id && o.writes != p.st.Writes(other) && o.mu.TryLock() {
-			delete(fc.by, other) // out of date: free it rather than keep it
-			o.mu.Unlock()
+		if other == id || !o.mu.TryLock() {
+			continue
 		}
+		// o.writes is only read under o's lock, as readFrom sets it under it.
+		if o.writes != p.st.Writes(other) {
+			delete(fc.by, other) // out of date: free it rather than keep it
+		}
+		o.mu.Unlock()
 	}
 	fc.mu.Unlock()
 

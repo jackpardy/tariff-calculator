@@ -61,7 +61,7 @@ func withPeople(t *testing.T, s *Store) copied {
 	must(t, s.SaveMemberEntry(ctx, x.bea.ID, x.comp.ID, entry("Bea Byrne")))
 	must(t, s.SignOff(ctx, x.coach, x.ann.ID, x.comp.ID, "", true, "fine"))
 	must2(s.Send(ctx, x.club.ID, x.comp.ID, nil))
-	must(t, s.SendCoaches(ctx, x.club.ID, x.comp.ID, []string{x.coach.ID}))
+	sendCoaches(t, s, ctx, x.club.ID, x.comp.ID, []string{x.coach.ID})
 	must(t, s.SaveMemberOffer(ctx, x.bea.ID, x.comp.ID, competitions.Offer{Judge: map[string]competitions.JudgeOffer{"": {}}}))
 	_, err = s.AddOfficial(ctx, x.comp.ID, "Olive Official", "DCU", competitions.Offer{Recorder: true})
 	must(t, err)

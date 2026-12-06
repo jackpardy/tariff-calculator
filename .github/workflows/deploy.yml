@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Only documents changed (knowledge/, docs/, Markdown, the guide's PDFs):
+  # Only documents changed (knowledge/, docs/, Markdown, the guide's PDFs),
+  # or files nothing builds or tests from (.claude/, the guide's PDF script):
   # nothing to build, test or deploy.
   changes:
     runs-on: ubuntu-latest
@@ -40,9 +41,9 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$BASE...HEAD")
-          code=$(printf '%s\n' "$files" | grep -vE '^(knowledge/|docs/)|\.md$|\.pdf$' | grep -c . || true)
+          code=$(printf '%s\n' "$files" | grep -vE '^(knowledge/|docs/|\.claude/)|^scripts/guide-pdfs\.py$|\.md$|\.pdf$' | grep -c . || true)
           if [ "$code" = "0" ]; then
-            echo "::notice::Only documents changed; skipping the build, tests and deploy."
+            echo "::notice::Only documents (or files nothing builds from) changed; skipping the build, tests and deploy."
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -77,6 +78,24 @@ jobs:
       - name: Known vulnerabilities in the code's dependencies and Go
         if: env.CODE == 'true'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  # The tests again with the race detector, beside the tests above and not
+  # waited for by the deploy: it shows on a PR, which is reviewed before it's
+  # merged. The sandbox's tests (they seed a big competition) are left to the
+  # plain run, as are the headless-browser tests, which skip themselves under
+  # the detector (web/race_on_test.go). It takes about 13 minutes on a laptop, over go test's
+  # 10-minute default, so it has a longer timeout.
+  race:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Tests with the race detector
+        run: go test -race -timeout 25m -skip 'Sandbox' ./...
 
   # The Docker image, built beside the tests rather than after them, with its
   # layers cached between runs. On master it's kept for the deploy, which
