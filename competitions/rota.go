@@ -3,7 +3,6 @@ package competitions
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -49,9 +48,29 @@ func RoleName(role string) string { return roleNames[role] }
 
 // Seats are a panel's seats, by role, in the order of Roles.
 func (p Panel) Seats() []string {
-	var out []string
+	total := max(p.Chair, 0) + max(p.Difficulty, 0) + max(p.HD, 0) + max(p.Sync, 0) + max(p.Execution, 0) + max(p.Recorder, 0) + max(p.Marshal, 0)
+	if total == 0 {
+		return nil
+	}
+	out := make([]string, 0, total)
 	for _, r := range Roles {
-		n := map[string]int{RoleChair: p.Chair, RoleDifficulty: p.Difficulty, RoleHD: p.HD, RoleSync: p.Sync, RoleExecution: p.Execution, RoleRecorder: p.Recorder, RoleMarshal: p.Marshal}[r]
+		var n int
+		switch r {
+		case RoleChair:
+			n = p.Chair
+		case RoleDifficulty:
+			n = p.Difficulty
+		case RoleHD:
+			n = p.HD
+		case RoleSync:
+			n = p.Sync
+		case RoleExecution:
+			n = p.Execution
+		case RoleRecorder:
+			n = p.Recorder
+		case RoleMarshal:
+			n = p.Marshal
+		}
 		for range n {
 			out = append(out, r)
 		}
@@ -124,7 +143,12 @@ func (p *RotaPerson) Allow(role, event string) {
 // that needs officials (an ad hoc event), which isn't one of the events.
 func (p RotaPerson) CanAny(role string) bool {
 	if isJudge(role) {
-		return slices.Contains(slices.Collect(maps.Values(p.judging(role))), true)
+		for _, ok := range p.judging(role) {
+			if ok {
+				return true
+			}
+		}
+		return false
 	}
 	return p.Can(role, "")
 }
@@ -189,22 +213,56 @@ func (s Schedule) blockSeats(b ScheduledBlock) []string {
 
 // rota is one attempt at filling the panels.
 type rota struct {
-	s        *Schedule
-	jobs     []ScheduledFlight // the flights, then the blocks that need officials
-	flights  int               // how many of the jobs are flights
-	people   []RotaPerson
-	busy     map[string][]interval // competing, by person
-	duties   map[string][]interval // officiating, by person
-	minutes  map[string]int        // officiating, by person
-	own      map[string]int        // times a club's officials judged a flight with its gymnasts in
-	lastOn   map[string]lastDuty   // the person's last duty
-	clubsIn  []map[string]bool     // by flight
-	hours    map[string][]Rule     // RuleHours, by person
-	cost     float64
-	empty    int
-	assigned [][]Duty
-	byKey    map[string]int
-	rng      *rand.Rand
+	s               *Schedule
+	jobs            []ScheduledFlight // the flights, then the blocks that need officials
+	flights         int               // how many of the jobs are flights
+	people          []RotaPerson
+	busy            [][]interval      // competing, by person index
+	duties          [][]interval      // officiating, by person index
+	minutes         []int             // officiating, by person index
+	own             map[string]int    // times a club's officials judged a flight with its gymnasts in
+	lastOn          []lastDuty        // the person's last duty, by index
+	hasLast         []bool            // whether lastOn is set, by index
+	taken           []bool            // reused per job: person already seated on this job
+	clubsIn         []map[string]bool // by flight
+	mustByIdx       [][]parsedRule    // must rules about a person, hours pre-parsed
+	preferByIdx     [][]parsedRule    // prefer rules about a person, hours pre-parsed
+	mustRoleByEvent map[string][]Rule // must RuleRole, by event
+	cost            float64
+	empty           int
+	assigned        [][]Duty
+	byKey           map[string]int
+	rng             *rand.Rand
+}
+
+// parsedRule is a person rule with its RuleHours clocks already parsed to
+// minutes from midnight, so the inner rota loop doesn't parse them per candidate.
+type parsedRule struct {
+	Rule
+	from, to int
+}
+
+func parsePersonRule(rule Rule) parsedRule {
+	pr := parsedRule{Rule: rule, from: 0, to: 24 * 60}
+	if rule.Kind == RuleHours {
+		if rule.From != "" {
+			pr.from, _ = clock(rule.From)
+		}
+		if rule.To != "" {
+			pr.to, _ = clock(rule.To)
+		}
+	}
+	return pr
+}
+
+func (pr parsedRule) breaks(f ScheduledFlight) bool {
+	switch pr.Kind {
+	case RuleOff:
+		return pr.Event == "" || pr.Event == f.Event
+	case RuleHours:
+		return f.Day == pr.Day && (f.Start < pr.from || f.End > pr.to)
+	}
+	return false
 }
 
 // lastDuty is where a person last officiated.
@@ -331,20 +389,49 @@ func (s *Schedule) Rota(entries []SchedEntry, people []RotaPerson, settings Offi
 		fa, fb := jobs[a], jobs[b]
 		return cmp.Or(fa.Day-fb.Day, fa.Start-fb.Start, strings.Compare(fa.Area, fb.Area))
 	})
+	byKey := make(map[string]int, len(people))
+	for i, p := range people {
+		byKey[p.Key] = i
+	}
+	mustRoleByEvent := map[string][]Rule{}
+	for _, rule := range s.Setup.Rules {
+		if rule.Must && rule.Kind == RuleRole && rule.Person != "" {
+			mustRoleByEvent[rule.Event] = append(mustRoleByEvent[rule.Event], rule)
+			if _, ok := byKey[rule.Person]; !ok {
+				byKey[rule.Person] = len(byKey)
+			}
+		}
+	}
+	totalKeys := len(byKey)
+	busyIdx := make([][]interval, totalKeys)
+	for key, ivs := range busy {
+		if idx, ok := byKey[key]; ok {
+			busyIdx[idx] = ivs
+		}
+	}
+	mustByIdx := make([][]parsedRule, totalKeys)
+	preferByIdx := make([][]parsedRule, totalKeys)
+	for _, rule := range s.Setup.Rules {
+		idx, ok := byKey[rule.Person]
+		if !ok {
+			continue
+		}
+		pr := parsePersonRule(rule)
+		if rule.Must {
+			mustByIdx[idx] = append(mustByIdx[idx], pr)
+		} else {
+			preferByIdx[idx] = append(preferByIdx[idx], pr)
+		}
+	}
 	var best *rota
 	for range 12 {
 		r := &rota{
-			s: s, jobs: jobs, flights: flights, people: people, busy: busy, duties: map[string][]interval{}, minutes: map[string]int{},
-			own: map[string]int{}, lastOn: map[string]lastDuty{}, clubsIn: clubsIn, hours: map[string][]Rule{},
-			assigned: make([][]Duty, len(jobs)), byKey: map[string]int{}, rng: rng,
-		}
-		for i, p := range people {
-			r.byKey[p.Key] = i
-		}
-		for _, rule := range s.Setup.Rules {
-			if rule.Kind == RuleHours {
-				r.hours[rule.Person] = append(r.hours[rule.Person], rule)
-			}
+			s: s, jobs: jobs, flights: flights, people: people, busy: busyIdx,
+			duties: make([][]interval, totalKeys), minutes: make([]int, totalKeys),
+			own: map[string]int{}, lastOn: make([]lastDuty, totalKeys), hasLast: make([]bool, totalKeys),
+			taken: make([]bool, totalKeys), clubsIn: clubsIn,
+			mustByIdx: mustByIdx, preferByIdx: preferByIdx, mustRoleByEvent: mustRoleByEvent,
+			assigned: make([][]Duty, len(jobs)), byKey: byKey, rng: rng,
 		}
 		for _, i := range order {
 			r.staff(i, meta[i].roles)
@@ -376,30 +463,32 @@ func (r *rota) staff(i int, seats []string) {
 	for k, role := range seats {
 		duties[k].Role = role
 	}
-	taken := map[string]bool{}
-	take := func(k int, key string, cost float64) {
+	clear(r.taken)
+	take := func(k, idx int, key string, cost float64) {
 		duties[k].Person = key
-		if p, ok := r.byKey[key]; ok {
-			duties[k].Name = r.people[p].Name
+		if idx < len(r.people) {
+			duties[k].Name = r.people[idx].Name
 		}
-		taken[key] = true
+		r.taken[idx] = true
 		iv := interval{f.Day, f.Start, f.End}
-		r.duties[key] = append(r.duties[key], iv)
-		r.minutes[key] += f.End - f.Start
-		r.lastOn[key] = lastDuty{f.Day, f.Area, f.End}
-		if p, ok := r.byKey[key]; ok && r.clubsIn[i][r.people[p].Club] && isJudge(duties[k].Role) {
-			r.own[r.people[p].Club]++
+		r.duties[idx] = append(r.duties[idx], iv)
+		r.minutes[idx] += f.End - f.Start
+		r.lastOn[idx] = lastDuty{f.Day, f.Area, f.End}
+		r.hasLast[idx] = true
+		if idx < len(r.people) && r.clubsIn[i][r.people[idx].Club] && isJudge(duties[k].Role) {
+			r.own[r.people[idx].Club]++
 		}
 		r.cost += cost
 	}
 	// The organiser's musts: this person in this role, if they're free.
-	for _, rule := range r.s.Setup.Rules {
-		if rule.Kind != RuleRole || !rule.Must || rule.Event != f.Event || taken[rule.Person] || !r.free(rule.Person, i) {
+	for _, rule := range r.mustRoleByEvent[f.Event] {
+		idx := r.byKey[rule.Person]
+		if r.taken[idx] || !r.free(idx, i) {
 			continue
 		}
 		for k := range duties {
 			if duties[k].Role == rule.Role && duties[k].Person == "" {
-				take(k, rule.Person, 0)
+				take(k, idx, rule.Person, 0)
 				break
 			}
 		}
@@ -408,20 +497,20 @@ func (r *rota) staff(i int, seats []string) {
 		if duties[k].Person != "" {
 			continue
 		}
-		bestCost, bestKey := math.Inf(1), ""
-		for _, p := range r.people {
-			if taken[p.Key] || !r.can(p, duties[k].Role, i) || !r.free(p.Key, i) {
+		bestCost, bestIdx := math.Inf(1), -1
+		for idx, p := range r.people {
+			if r.taken[idx] || !r.can(p, duties[k].Role, i) || !r.free(idx, i) {
 				continue
 			}
-			if c := r.costOf(p, duties[k].Role, i) + r.rng.Float64(); c < bestCost {
-				bestCost, bestKey = c, p.Key
+			if c := r.costOf(idx, p, duties[k].Role, i) + r.rng.Float64(); c < bestCost {
+				bestCost, bestIdx = c, idx
 			}
 		}
-		if bestKey == "" {
+		if bestIdx < 0 {
 			r.empty++
 			continue
 		}
-		take(k, bestKey, bestCost)
+		take(k, bestIdx, r.people[bestIdx].Key, bestCost)
 	}
 	r.assigned[i] = duties
 }
@@ -441,24 +530,21 @@ func isJudge(role string) bool {
 // free says whether a person can officiate a flight: not competing or
 // officiating then, not kept off it by a must, and not kept for another
 // flight at the same time that a must gives them a role in.
-func (r *rota) free(key string, i int) bool {
+func (r *rota) free(idx, i int) bool {
 	f := r.jobs[i]
 	iv := interval{f.Day, f.Start, f.End}
-	for _, used := range r.busy[key] {
+	for _, used := range r.busy[idx] {
 		if overlaps(iv, used) {
 			return false
 		}
 	}
-	for _, used := range r.duties[key] {
+	for _, used := range r.duties[idx] {
 		if overlaps(iv, used) {
 			return false
 		}
 	}
-	for _, rule := range r.s.Setup.Rules {
-		if rule.Person != key || !rule.Must {
-			continue
-		}
-		if broken, _ := r.s.breaksPersonRule(rule, f, key); broken {
+	for _, rule := range r.mustByIdx[idx] {
+		if rule.breaks(f) {
 			return false
 		}
 		if rule.Kind == RuleRole && rule.Event != f.Event {
@@ -499,12 +585,15 @@ func (s *Schedule) breaksPersonRule(rule Rule, f ScheduledFlight, key string) (b
 }
 
 // costOf is what giving a person a seat costs: lower is better.
-func (r *rota) costOf(p RotaPerson, role string, i int) float64 {
+func (r *rota) costOf(idx int, p RotaPerson, role string, i int) float64 {
 	f := r.jobs[i]
-	cost := float64(r.minutes[p.Key]) * 0.1 // spread the work
+	cost := float64(r.minutes[idx]) * 0.1 // spread the work
 	// Keep a panel together on its area from one flight to the next.
-	if last, ok := r.lastOn[p.Key]; ok && last.day == f.Day && last.area == f.Area && f.Start-last.end <= 30 {
-		cost -= 10
+	if r.hasLast[idx] {
+		last := r.lastOn[idx]
+		if last.day == f.Day && last.area == f.Area && f.Start-last.end <= 30 {
+			cost -= 10
+		}
 	}
 	// Own-club judging, shared between clubs: each time costs more for a club
 	// that's done it more.
@@ -522,7 +611,7 @@ func (r *rota) costOf(p RotaPerson, role string, i int) float64 {
 	}
 	// Rest before (and, less, after) their own turn to compete.
 	if rest := r.s.Setup.Rest; rest > 0 {
-		for _, iv := range r.busy[p.Key] {
+		for _, iv := range r.busy[idx] {
 			if iv.day != f.Day {
 				continue
 			}
@@ -535,17 +624,14 @@ func (r *rota) costOf(p RotaPerson, role string, i int) float64 {
 		}
 	}
 	// The organiser's prefers.
-	for _, rule := range r.s.Setup.Rules {
-		if rule.Must || rule.Person != p.Key {
-			continue
-		}
+	for _, rule := range r.preferByIdx[idx] {
 		if rule.Kind == RuleRole && rule.Event == f.Event {
 			if rule.Role == role {
 				cost -= 200
 			}
 			continue
 		}
-		if broken, _ := r.s.breaksPersonRule(rule, f, p.Key); broken {
+		if rule.breaks(f) {
 			cost += 200
 		}
 	}
