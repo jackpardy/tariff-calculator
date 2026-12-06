@@ -86,7 +86,6 @@ func positionWord(name string) string {
 func RoutineNotes(messages []string) []string {
 	labels := make([][]string, len(messages))
 	ended := len(messages) // the first element after the end, if the routine ended early
-	repeats := 0           // elements repeating an earlier one, before the end
 	for i, msg := range messages {
 		if msg != "" {
 			labels[i] = strings.Split(msg, " / ")
@@ -94,13 +93,6 @@ func RoutineNotes(messages []string) []string {
 		for _, label := range labels[i] {
 			if (label == "Straight Jump Interrupts Routine" || label == "Invalid Landing Interrupts Routine") && i+1 < ended {
 				ended = i + 1
-			}
-		}
-	}
-	for i := range min(ended, len(labels)) {
-		for _, label := range labels[i] {
-			if label == "Duplicate" {
-				repeats++
 			}
 		}
 	}

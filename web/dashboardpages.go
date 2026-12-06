@@ -50,10 +50,7 @@ func (p *competitionPages) reviewVideo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	note := strings.TrimSpace(r.FormValue("note"))
-	if len([]rune(note)) > 300 {
-		note = string([]rune(note)[:300])
-	}
+	note := limitNote(r.FormValue("note"))
 	// OK says it of a video: with none linked, there's nothing to say it of.
 	if r.FormValue("review") == "ok" {
 		e, err := p.st.CompetitionEntry(r.Context(), c.ID, r.PathValue("id"))
@@ -764,10 +761,7 @@ func (p *competitionPages) check(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	note := strings.TrimSpace(r.FormValue("note"))
-	if len([]rune(note)) > 500 {
-		note = string([]rune(note)[:500])
-	}
+	note := trimRunes(r.FormValue("note"), 500)
 	p.notify.changing(r.Context(), c)
 	// The posted checked, not the list's filter of the same name.
 	if err := p.st.MarkChecked(r.Context(), c.ID, r.PathValue("id"), r.PostFormValue("checked") == "1", note); err != nil {

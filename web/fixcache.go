@@ -8,6 +8,9 @@ import (
 	"tariffCalculator/competitions"
 )
 
+// maxFixCache bounds how many competitions' timetable fixes are kept in memory.
+const maxFixCache = 32
+
 // fixCache keeps the changes that might make a timetable fit
 // (competitions.Fixes), by competition id, while what they're worked out
 // from stays the same. Working them out plans the timetable again for each
@@ -45,6 +48,17 @@ func (p *competitionPages) fixesOf(id string, entries []competitions.SchedEntry,
 	}
 	k := fc.by[id]
 	if k == nil {
+		if len(fc.by) >= maxFixCache {
+			for other, o := range fc.by {
+				if o.mu.TryLock() {
+					delete(fc.by, other)
+					o.mu.Unlock()
+					if len(fc.by) < maxFixCache {
+						break
+					}
+				}
+			}
+		}
 		k = &keptFixes{}
 		fc.by[id] = k
 	}

@@ -212,14 +212,19 @@ func lines(text string) []string {
 	return out
 }
 
-// limitNote is a note trimmed to at most 300 characters.
-func limitNote(note string) string {
-	note = strings.TrimSpace(note)
-	if r := []rune(note); len(r) > 300 {
-		note = string(r[:300])
+// trimRunes trims whitespace and caps a string at max runes.
+func trimRunes(s string, max int) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > max {
+		return string(r[:max])
 	}
-	return note
+	return s
 }
+
+// limitNote is a note trimmed to at most 300 characters.
+func limitNote(note string) string { return trimRunes(note, 300) }
+
+const maxLimiterKeys = 1024
 
 // limiter allows each address n actions per window.
 type limiter struct {
@@ -227,6 +232,7 @@ type limiter struct {
 	n      int
 	window time.Duration
 	seen   map[string][]time.Time
+	swept  time.Time
 }
 
 func newLimiter(n int, window time.Duration) *limiter {
@@ -248,11 +254,15 @@ func (l *limiter) allow(ip string, now time.Time) bool {
 		return false
 	}
 	l.seen[ip] = append(recent, now)
-	// Forget addresses with nothing recent, so the map doesn't grow forever.
-	for k, ts := range l.seen {
-		if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= l.window {
-			delete(l.seen, k)
+	// Forget addresses with nothing recent periodically, rather than scanning
+	// the whole map on every allowed request.
+	if now.Sub(l.swept) >= l.window/4 || now.Before(l.swept) || len(l.seen) >= maxLimiterKeys {
+		for k, ts := range l.seen {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= l.window {
+				delete(l.seen, k)
+			}
 		}
+		l.swept = now
 	}
 	return true
 }
