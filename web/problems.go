@@ -296,6 +296,7 @@ func (p *problems) deliver(e email, wait bool) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		defer recoverJob(nil, "problem email")
 		if err := p.direct.send(e.to, e.subject, e.body, nil); err != nil {
 			log.Printf("Emailing about a problem: %v", err)
 		}

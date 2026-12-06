@@ -1,10 +1,36 @@
 package web
 
 import (
+	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"runtime/debug"
+	"time"
 )
+
+// recoverJob catches a panic in a background goroutine, logs its stack and
+// reports it to rep rather than letting it bring down the whole server.
+func recoverJob(rep *problems, name string) {
+	if v := recover(); v != nil {
+		stack := debug.Stack()
+		log.Printf("Panic in %s: %v\n%s", name, v, stack)
+		rep.job(name, fmt.Errorf("panic: %v", v))
+	}
+}
+
+// sleepCtx waits for d or until ctx is cancelled, reporting whether the
+// full duration elapsed.
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
 
 // withRecover is next, with a panic in it logged and answered with the
 // app's "Something went wrong" page, rather than the visitor's connection

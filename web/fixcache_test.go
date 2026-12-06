@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"fmt"
 	"net/http/httptest"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"unsafe"
 
 	"tariffCalculator/competitions"
+	"tariffCalculator/store"
 )
 
 // A timetable that doesn't fit works out its fixes once, and again only
@@ -93,5 +95,31 @@ func TestStatusRecorderUnwrap(t *testing.T) {
 func TestTrimRunes(t *testing.T) {
 	if got := trimRunes("  héllo world  ", 5); got != "héllo" {
 		t.Errorf("trimRunes = %q, want %q", got, "héllo")
+	}
+}
+
+func TestRecoverJobCatchesPanic(t *testing.T) {
+	rep := newProblems(time.Now)
+	func() {
+		defer recoverJob(rep, "test job")
+		panic("boom")
+	}()
+	if got := rep.items(); len(got) != 1 || got[0].Where != "test job" {
+		t.Errorf("recovered panic should be reported to problems: %+v", got)
+	}
+}
+
+func TestAppFinishStopsBackgroundLoops(t *testing.T) {
+	st, err := store.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	app := New(st)
+	app.Notify()
+	go app.DeleteExpired()
+	app.Finish(2 * time.Second)
+	if app.bgCtx.Err() == nil {
+		t.Error("Finish should cancel background context")
 	}
 }

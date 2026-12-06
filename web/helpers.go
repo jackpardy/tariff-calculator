@@ -170,11 +170,17 @@ func clubOf(e store.Entry) string {
 
 // deleteExpired deletes competitions 120 days after their date (ADR 0004
 // Decision 6) and clubs unused for 13 months (ADR 0011 Decision 7), now and
-// every few hours; what fails is told to the maintainer (rep).
-func deleteExpired(st *store.Store, rep *problems) {
+// every few hours until ctx is cancelled; what fails is told to the
+// maintainer (rep).
+func deleteExpired(ctx context.Context, st *store.Store, rep *problems) {
 	for {
-		expireOnce(st, rep, time.Now())
-		time.Sleep(6 * time.Hour)
+		func() {
+			defer recoverJob(rep, "the expiry job")
+			expireOnce(st, rep, time.Now())
+		}()
+		if !sleepCtx(ctx, 6*time.Hour) {
+			return
+		}
 	}
 }
 

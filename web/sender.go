@@ -197,19 +197,16 @@ func (s *sender) work() {
 		s.busy++
 		s.mu.Unlock()
 
-		d, ok, err := s.n.st.TakeDelivery(ctx)
-		if err != nil {
-			log.Printf("Sending: %v", err)
-			s.n.problems.job("the sender", err)
-		}
-		if ok {
-			s.deliver(ctx, d)
-		}
+		ok := s.runOne(ctx)
 
 		s.mu.Lock()
 		s.busy--
 		s.idle.Broadcast()
+		stopped := s.stopped
 		s.mu.Unlock()
+		if stopped {
+			return
+		}
 		if ok {
 			continue
 		}
@@ -224,6 +221,21 @@ func (s *sender) work() {
 		}
 		timer.Stop()
 	}
+}
+
+// runOne takes and delivers one queued item, recovering from panics so a
+// single bad delivery never kills the worker or crashes the server.
+func (s *sender) runOne(ctx context.Context) bool {
+	defer recoverJob(s.n.problems, "the sender")
+	d, ok, err := s.n.st.TakeDelivery(ctx)
+	if err != nil {
+		log.Printf("Sending: %v", err)
+		s.n.problems.job("the sender", err)
+	}
+	if ok {
+		s.deliver(ctx, d)
+	}
+	return ok
 }
 
 // deliver sends one email or push, deleting it once sent; one that fails is
@@ -353,21 +365,23 @@ func (s *sender) stop(wait time.Duration) int {
 		s.stopped = true
 		close(s.wake)
 	}
-	s.mu.Unlock()
-	done := make(chan struct{})
-	go func() {
-		s.mu.Lock()
-		for s.busy > 0 {
-			s.idle.Wait()
-		}
-		s.mu.Unlock()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(wait):
+	timedOut := wait <= 0
+	var timer *time.Timer
+	if !timedOut && s.busy > 0 {
+		timer = time.AfterFunc(wait, func() {
+			s.mu.Lock()
+			timedOut = true
+			s.idle.Broadcast()
+			s.mu.Unlock()
+		})
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.busy
+	for s.busy > 0 && !timedOut {
+		s.idle.Wait()
+	}
+	left := s.busy
+	s.mu.Unlock()
+	if timer != nil {
+		timer.Stop()
+	}
+	return left
 }
