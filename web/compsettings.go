@@ -481,6 +481,9 @@ func eventsForm(c competitions.Competition) views.EventsForm {
 
 // setEvents changes the synchro, tumbling and DMT levels. Entries already made
 // for a level taken away stay, flagged as a level the competition doesn't offer.
+// A tumbling or DMT line changed in place is a rename (TypedRenames): its
+// entries, its timetable flights, and the split and limits that name it move
+// to the new name, as for a renamed trampoline level (setLevels).
 func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 	c, ok := p.admin(w, r)
 	if !ok {
@@ -498,6 +501,9 @@ func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 		was = append(was, l.Members()...)
 	}
 	changed.Synchro = competitions.OrderLevels(was, changed.Synchro)
+	renames := c.Competition.TypedRenames(changed)
+	ch := competitions.EventsRenamed(renames)
+	changed = changed.FollowEvents(ch)
 	notice := "Events changed."
 	carry := false // a renamed level that offers name, to ask about
 	var err error
@@ -507,24 +513,33 @@ func (p *competitionPages) setEvents(w http.ResponseWriter, r *http.Request) {
 	} else if err := changed.Validate(); err != nil {
 		noteRefused(w)
 		notice = "Events weren't changed: " + strings.Join(sentences(err), " ")
-	} else if err := p.st.SetEvents(r.Context(), c.ID, changed.Synchro, changed.Tumbling, changed.DMT); err != nil {
-		failed(w, r, err)
-		return
 	} else {
-		// A level renamed that judges' offers name: ask once saved whether to
-		// carry them over (levelcarry.go).
-		var err error
-		if carry, err = p.noteRenames(r.Context(), c, changed, nil); err != nil {
-			failed(w, r, err)
-			return
-		}
-		// Entries in a level taken away stay, each with a problem: say how many.
 		entries, err := p.entriesOf(r.Context(), c.ID)
 		if err != nil {
 			failed(w, r, err)
 			return
 		}
-		notice += notOffered(entries, changed) + timetableNotOffered(c, changed, competitions.LevelChange{})
+		if err := p.st.SetEvents(r.Context(), c.ID, changed, renames); err != nil {
+			failed(w, r, err)
+			return
+		}
+		// The timetable, draft and published, follows a rename: its flights,
+		// and the setup's rules and times.
+		if len(ch.Renamed) > 0 {
+			if err := p.st.FollowLevels(r.Context(), c.ID, ch); err != nil {
+				failed(w, r, err)
+				return
+			}
+		}
+		// A level renamed that judges' offers name: ask once saved whether to
+		// carry them over (levelcarry.go).
+		if carry, err = p.noteRenames(r.Context(), c, changed, nil); err != nil {
+			failed(w, r, err)
+			return
+		}
+		// Entries in a level taken away stay, each with a problem: say how many.
+		entries, moved := movedEntries(entries, renames)
+		notice += moved + notOffered(entries, changed) + timetableNotOffered(c, changed, ch)
 	}
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)

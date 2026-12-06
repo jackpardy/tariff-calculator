@@ -79,6 +79,7 @@ type competitionPages struct {
 	notify       *notifier                              // nil when storage is off
 	facts        factCache                              // what the pages work out from each competition's entries
 	fixes        fixCache                               // changes that might make each timetable fit
+	turns        pageGate                               // how many page reads are worked out at once (pagegate.go)
 	feedbackTo   string                                 // where feedback is emailed (FEEDBACK_EMAIL); "" for nowhere
 	siteFeedback atomic.Pointer[store.FeedbackSettings] // the maintainer's choices, once read
 	pages        map[string]bool                        // the GET patterns of the pages here, which can send feedback
@@ -95,6 +96,7 @@ func newCompetitionPages(st *store.Store) *competitionPages {
 		yearsAhead:   competitions.MaxYearsAhead,
 		feedbackTo:   os.Getenv("FEEDBACK_EMAIL"),
 		pages:        map[string]bool{},
+		turns:        newPageGate(),
 	}
 	p.problems = newProblems(func() time.Time { return p.now() })
 	if st != nil {
@@ -183,7 +185,8 @@ func (p *competitionPages) register(mux *http.ServeMux) {
 }
 
 // secret marks the pages as private: links in their URLs mustn't leak through
-// referrers, caches or search engines. Without storage they say so.
+// referrers, caches or search engines. Without storage they say so. A page
+// read waits its turn (pagegate.go); a change sent doesn't.
 func (p *competitionPages) secret(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -192,6 +195,12 @@ func (p *competitionPages) secret(h http.HandlerFunc) http.Handler {
 		if p.st == nil {
 			message(w, r, http.StatusServiceUnavailable, "Not available yet", "Competition entries aren't available on this server yet.")
 			return
+		}
+		if waits(r) {
+			if !p.turns.enter(r.Context()) {
+				return // gone before its turn: nobody to answer
+			}
+			defer p.turns.leave()
 		}
 		h(w, p.withFeedback(p.withRoles(r)))
 	})

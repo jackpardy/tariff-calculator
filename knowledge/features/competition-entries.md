@@ -1129,8 +1129,21 @@ A competition offers **events**: a discipline at a level.
   unplaced flights, the setup's times, rules and separate flights, and the
   simulated timetables' counts); it's the same level, so it needn't wait for
   a publish. What's kept by a flight's ID (times, check-ins, who's up) stays.
-  Tumbling and DMT lines renamed on Events don't move their entries, so
-  their flights stay with them and count as a level taken away. Flights for a
+  **Tumbling and DMT renames** (2026-12-05) do the same: on Events, a line
+  changed in place is a rename (`Competition.TypedRenames`, by
+  `competitions.RenamedLevels`, the rule judges' offers already used): as
+  many lines taken away as put in between two that stayed, so "Novice" typed
+  over as "Starter" is one, and so is the only line typed over; a level
+  taken away and another added elsewhere, or a level only moved, isn't. Its
+  entries move in the same transaction as the events (`Store.SetEvents`,
+  the same three kinds of copy, matched by discipline, so DMT Novice stays
+  when Tumbling Novice is renamed), its split and limit follow
+  (`Competition.FollowEvents`, by event name, `EventsRenamed`), and its
+  flights in the draft and published timetable and the setup's separate
+  flights, times and rules follow (`Store.FollowLevels`); sign-offs and
+  checked marks are kept. The notice says "Tumbling Novice is now Tumbling
+  Starter: its 2 entries moved with it.", and judges' offers are asked about
+  as before. Flights for a
   level taken away (here or on Events) are left alone: the Flights card lists
   them as a problem ("3 flights are for BUCS L5, which is no longer offered:
   move or remove its entries, then plan again", `Schedule.NotOffered`), the

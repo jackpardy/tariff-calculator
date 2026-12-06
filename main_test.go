@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"testing"
 	"time"
@@ -52,8 +54,8 @@ func TestGCDefaults(t *testing.T) {
 	if got := debug.SetGCPercent(150); got != gcPercent {
 		t.Errorf("GOGC unset: %d, want %d", got, gcPercent)
 	}
-	if got := debug.SetMemoryLimit(1 << 30); got != memoryLimit {
-		t.Errorf("GOMEMLIMIT unset: %d, want %d", got, memoryLimit)
+	if got, want := debug.SetMemoryLimit(1<<30), softLimit(containerLimitFiles); got != want {
+		t.Errorf("GOMEMLIMIT unset: %d, want %d", got, want)
 	}
 	t.Setenv("GOGC", "150")
 	t.Setenv("GOMEMLIMIT", "1GiB")
@@ -63,6 +65,38 @@ func TestGCDefaults(t *testing.T) {
 	}
 	if got := debug.SetMemoryLimit(-1); got != 1<<30 {
 		t.Errorf("GOMEMLIMIT set: %d, want it left at 1 GiB", got)
+	}
+}
+
+// In a container held to less memory than the app's own limit, the
+// collector keeps to half the container's.
+func TestSoftLimit(t *testing.T) {
+	dir := t.TempDir()
+	file := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	small := file("small", "134217728\n") // 128 MiB, as the server's
+	big := file("big", "2147483648\n")
+	unlimited := file("max", "max\n")
+	missing := filepath.Join(dir, "missing")
+	for _, c := range []struct {
+		what  string
+		files []string
+		want  int64
+	}{
+		{"none", []string{missing}, memoryLimit},
+		{"128 MiB", []string{small}, 64 << 20},
+		{"128 MiB, the v1 file", []string{missing, small}, 64 << 20},
+		{"2 GiB", []string{big}, memoryLimit},
+		{"max", []string{unlimited, small}, memoryLimit},
+	} {
+		if got := softLimit(c.files); got != c.want {
+			t.Errorf("%s: %d, want %d", c.what, got, c.want)
+		}
 	}
 }
 

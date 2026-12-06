@@ -12,7 +12,7 @@ import (
 // flights where they are, reported until the organiser moves or removes the
 // entries and plans again.
 
-// FollowLevels is the schedule after a change to the trampoline levels: its
+// FollowLevels is the schedule after a change to the levels: its
 // setup follows (Setup.FollowLevels) and its flights, placed or not, are the
 // renamed event's.
 func (s *Schedule) FollowLevels(ch LevelChange) {
