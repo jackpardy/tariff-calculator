@@ -50,18 +50,31 @@ func (p *competitionPages) registerLate(handle func(string, http.HandlerFunc)) {
 	handle("POST /competitions/signoff/{token}/late", p.individualCoachLate)
 }
 
-// approvedCoach says whether a club's coach is approved at a competition.
-func (p *competitionPages) approvedCoach(ctx context.Context, c store.Competition, coachID string) bool {
+// approvedCoaches are the ids of the club coaches approved at a competition.
+func (p *competitionPages) approvedCoaches(ctx context.Context, c store.Competition) map[string]bool {
+	if !c.ApproveCoaches {
+		return nil
+	}
 	sent, err := p.st.CompetitionCoaches(ctx, c.ID)
 	if err != nil {
-		return false
+		return nil
 	}
+	out := make(map[string]bool, len(sent))
 	for _, s := range sent {
-		if s.CoachID == coachID {
-			return s.Status == store.CoachApproved
+		if s.Status == store.CoachApproved {
+			out[s.CoachID] = true
 		}
 	}
-	return false
+	return out
+}
+
+// signedOffForLateWith says whether a request has a sign-off that counts,
+// given the competition's approved club coaches (from approvedCoaches).
+func signedOffForLateWith(c store.Competition, req store.LateRequest, approved map[string]bool) bool {
+	if !req.SignedOff() {
+		return false
+	}
+	return !c.ApproveCoaches || req.SignedCoach == "" || approved[req.SignedCoach]
 }
 
 // signedOffForLate says whether a request has a sign-off that counts: a
@@ -71,16 +84,28 @@ func (p *competitionPages) signedOffForLate(ctx context.Context, c store.Competi
 	if !req.SignedOff() {
 		return false
 	}
-	return !c.ApproveCoaches || req.SignedCoach == "" || p.approvedCoach(ctx, c, req.SignedCoach)
+	if !c.ApproveCoaches || req.SignedCoach == "" {
+		return true
+	}
+	return p.approvedCoaches(ctx, c)[req.SignedCoach]
+}
+
+// lateBlockedWith is why the organiser can't accept a request yet, given
+// whether its sign-off counts; "" if they can.
+func lateBlockedWith(c store.Competition, signed bool) string {
+	if !c.Signoff || !c.Late.SignoffFirst || signed {
+		return ""
+	}
+	return "It can't be accepted until a coach signs it off: you can reply, or turn it down."
 }
 
 // lateBlocked is why the organiser can't accept a request yet: a coach must
 // sign it off first; "" if they can.
 func (p *competitionPages) lateBlocked(ctx context.Context, c store.Competition, req store.LateRequest) string {
-	if !c.Signoff || !c.Late.SignoffFirst || p.signedOffForLate(ctx, c, req) {
+	if !c.Signoff || !c.Late.SignoffFirst {
 		return ""
 	}
-	return "It can't be accepted until a coach signs it off: you can reply, or turn it down."
+	return lateBlockedWith(c, p.signedOffForLate(ctx, c, req))
 }
 
 // openLateFor is the late request still to be decided for an entry, if any.
@@ -848,12 +873,14 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 			turnedDown[req.EntryID] = append(turnedDown[req.EntryID], req)
 		}
 	}
+	approved := p.approvedCoaches(ctx, c)
+	threads, _ := p.st.LateConcerns(ctx, c.ID)
 	for _, req := range requests {
 		if !req.Sent() {
 			continue // a member's, for their club to send
 		}
 		e := byID[req.EntryID]
-		signed := p.signedOffForLate(ctx, c, req)
+		signed := signedOffForLateWith(c, req, approved)
 		v := views.LateRequestView{ID: req.ID, Who: req.Who, Kind: competitions.LateKindName(req.Kind), Gymnast: req.Entry.Gymnasts(),
 			From: e.Entry.Event(), To: req.Entry.Event(), Note: req.Note, At: req.At.In(local).Format("2 Jan, 15:04"),
 			Waiting: req.Open(), Status: lateStatusText(c, req, signed), Link: base + "/entries/" + req.EntryID}
@@ -879,18 +906,17 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 				v.Signoff.Note, v.Signoff.Again = "", again
 			}
 		}
-		if req.Thread != "" {
-			if k, err := p.st.Concern(ctx, c.ID, req.Thread); err == nil {
-				for _, post := range k.Thread {
-					v.Thread = append(v.Thread, views.ThreadPost{Who: post.Who, Text: post.Text, At: post.At.In(local).Format("Mon 2 Jan, 15:04"), Organiser: !post.BySender})
-				}
+		if k, ok := threads[req.Thread]; ok {
+			for _, post := range k.Thread {
+				v.Thread = append(v.Thread, views.ThreadPost{Who: post.Who, Text: post.Text, At: post.At.In(local).Format("Mon 2 Jan, 15:04"), Organiser: !post.BySender})
 			}
 		}
 		if v.Waiting {
-			v.Blocked = p.lateBlocked(ctx, c, req)
-			v.Checks = p.lateChecks(ctx, c, req, e, entries, f)
+			v.Blocked = lateBlockedWith(c, signed)
+			shown, cardErr := card(c.Competition, req.Entry, clubOf(e))
+			v.Checks = p.lateChecksWith(c, req, e, entries, f, signed, shown, cardErr)
 			// The card as it would be, to see before deciding.
-			if shown, err := card(c.Competition, req.Entry, clubOf(e)); err == nil {
+			if cardErr == nil {
 				v.NewCard = &shown
 			}
 		}
@@ -916,8 +942,12 @@ func lateKindPlural(kind string) string {
 // the level's limit, and where it would go in the draft timetable and what
 // that does.
 func (p *competitionPages) lateChecks(ctx context.Context, c store.Competition, req store.LateRequest, e store.Entry, entries []store.Entry, f rotaFacts) []string {
-	var out []string
 	shown, err := card(c.Competition, req.Entry, clubOf(e))
+	return p.lateChecksWith(c, req, e, entries, f, p.signedOffForLate(ctx, c, req), shown, err)
+}
+
+func (p *competitionPages) lateChecksWith(c store.Competition, req store.LateRequest, e store.Entry, entries []store.Entry, f rotaFacts, signed bool, shown views.EntryCard, err error) []string {
+	var out []string
 	which := "new card"
 	if req.Kind == competitions.LateNew {
 		which = "card"
@@ -932,7 +962,7 @@ func (p *competitionPages) lateChecks(ctx context.Context, c store.Competition, 
 	}
 	if c.Signoff {
 		switch {
-		case req.SignedOff() && !p.signedOffForLate(ctx, c, req):
+		case req.SignedOff() && !signed:
 			out = append(out, "Signed off by "+req.SignedBy+", who isn't an approved coach: accepted, it would need signing off again.")
 		case req.SignedOff():
 			out = append(out, "Signed off by "+req.SignedBy+".")
