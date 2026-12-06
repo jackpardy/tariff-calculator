@@ -264,6 +264,9 @@ func dateRange(first time.Time, days int) string {
 
 // admin is the competition an admin link opens, or a page saying it doesn't.
 func (p *competitionPages) admin(w http.ResponseWriter, r *http.Request) (store.Competition, bool) {
+	if at, ok := r.Context().Value(adminKey{}).(adminAt); ok {
+		return at.c, true
+	}
 	c, _, err := p.st.AdminLink(r.Context(), r.PathValue("token"))
 	if err != nil {
 		failed(w, r, err)

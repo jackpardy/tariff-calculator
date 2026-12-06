@@ -18,14 +18,19 @@ import (
 
 const adminPrefix = "/competitions/admin/{token}"
 
-// linkKey is the context key of the admin link a request came by.
-type linkKey struct{}
+// adminKey is the context key of the competition and admin link a request came by.
+type adminKey struct{}
+
+type adminAt struct {
+	c    store.Competition
+	link store.Link
+}
 
 // linkOf is the admin link a request came by (the organiser's, outside the
 // gate).
 func linkOf(r *http.Request) store.Link {
-	if l, ok := r.Context().Value(linkKey{}).(store.Link); ok {
-		return l
+	if at, ok := r.Context().Value(adminKey{}).(adminAt); ok {
+		return at.link
 	}
 	return store.Link{Name: "Organiser", Kind: store.LinkOrganiser}
 }
@@ -104,6 +109,8 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // gate lets a request through to an admin route only by a link that can use
 // it, and records each change it makes in the competition's history.
 func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.HandlerFunc {
@@ -132,7 +139,7 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			}
 			return
 		}
-		r = r.WithContext(context.WithValue(r.Context(), linkKey{}, link))
+		r = r.WithContext(context.WithValue(r.Context(), adminKey{}, adminAt{c: c, link: link}))
 		if c.Rehearsal() {
 			r = r.WithContext(views.WithRehearsal(r.Context(), rehearsalLine(c)))
 		}
