@@ -8,12 +8,19 @@
 //   - then steady use: each opens it again every so often, the staff keep
 //     the organiser's On the day page open, and the venue screens refresh
 //     every 30 seconds, as they do;
-//   - the marshals' taps: a gymnast checked in, or cleared again, every few
-//     seconds, so the pages' cache is refreshed as it would be on the day.
+//   - the desk's taps, every few seconds: a gymnast checked in, or cleared
+//     again, and a card marked checked, or unmarked again. Check-ins aren't
+//     in the tables the pages' cache is worked out from (store/changes.go
+//     "watched"), so they never rebuild it; marking a card checked changes
+//     the entry's own row, which does, as a change on the day would. Each
+//     card marked is unmarked again by the next tap on it and, at the end,
+//     by a last pass, so none is left marked. (A card already checked in the
+//     copy that gets tapped ends unchecked, and its note is cleared.)
 //
 // It then says, for each kind of page, how many loads there were, how many
 // failed and how long they took. Never point it at the live site: the taps
-// change the competition.
+// change the competition, and marking a card can queue a notice to the
+// people it's about.
 //
 //	go run ./cmd/loadtest -base https://test.example -pages pages.txt -people 300
 package main
@@ -221,8 +228,8 @@ var (
 )
 
 // tapping checks a gymnast in, or clears them, every so often, as the
-// marshals do, on the first day's area pages (On the day's check-ins are
-// only on each area's own page).
+// marshals and the desk do, on the first day's area pages (On the day's
+// check-ins are only on each area's own page).
 func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng *rand.Rand) {
 	var areas, entries []string
 	for _, m := range areaLink.FindAllStringSubmatch(t.do(ctx, "day", http.MethodGet, day.path, nil), -1) {
@@ -241,7 +248,15 @@ func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng
 		log.Print("No check-in on the day's area pages to tap: the timetable may not be published.")
 		return
 	}
-	here := map[string]bool{}
+	// The entry's own page is the admin's, one level up from the day's.
+	check := func(ctx context.Context, kind, e string, checked bool) {
+		form := url.Values{"checked": {""}}
+		if checked {
+			form.Set("checked", "1")
+		}
+		t.do(ctx, kind, http.MethodPost, strings.TrimSuffix(day.path, "/day")+"/entries/"+e+"/check", form)
+	}
+	here, marked := map[string]bool{}, map[string]bool{}
 	for ctx.Err() == nil {
 		sleep(ctx, every)
 		e := entries[rng.IntN(len(entries))]
@@ -251,6 +266,19 @@ func (t *tester) tapping(ctx context.Context, day page, every time.Duration, rng
 		}
 		here[e] = !here[e]
 		t.do(ctx, "tap (check-in)", http.MethodPost, day.path+"/checkin", url.Values{"entry": {e}, "status": {status}})
+		// A watched change: it moves the competition's count, so the pages'
+		// cache is worked out again for the next page opened.
+		e = entries[rng.IntN(len(entries))]
+		marked[e] = !marked[e]
+		check(ctx, "tap (card check)", e, marked[e])
+	}
+	// Leave no card marked, though the run is over.
+	undo, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	defer stop()
+	for e, on := range marked {
+		if on {
+			check(undo, "tap (card check)", e, false)
+		}
 	}
 }
 
