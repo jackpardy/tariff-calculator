@@ -83,7 +83,8 @@ jobs:
   # waited for by the deploy: it shows on a PR, which is reviewed before it's
   # merged. The sandbox's tests (they seed a big competition) and the
   # headless-browser tests (slow, and timing-sensitive under the detector) are
-  # left to the plain run.
+  # left to the plain run. It takes about 13 minutes on a laptop, over go test's
+  # 10-minute default, so it has a longer timeout.
   race:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -94,7 +95,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Tests with the race detector
-        run: go test -race -skip 'InABrowser|^TestAdminLinksSavedWhenOpened$|^TestDayPageUpdatesInPlace$|Sandbox' ./...
+        run: go test -race -timeout 25m -skip 'InABrowser|^TestAdminLinksSavedWhenOpened$|^TestDayPageUpdatesInPlace$|Sandbox' ./...
 
   # The Docker image, built beside the tests rather than after them, with its
   # layers cached between runs. On master it's kept for the deploy, which

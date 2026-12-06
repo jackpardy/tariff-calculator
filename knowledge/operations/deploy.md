@@ -61,7 +61,7 @@ the required check), so docs-only PRs can still merge, and nothing deploys
 
 **race** job, beside the tests: `go test -race` over everything but the
 sandbox's tests and the headless-browser ones (`-skip`), so a data race shows
-on the pull request. The deploy doesn't wait for it, and it isn't a required
+on the pull request (about 13 minutes, so with a 25-minute timeout). The deploy doesn't wait for it, and it isn't a required
 check (2026-12-06).
 
 **image** job, beside the tests: builds the Docker image (buildx, its layers
