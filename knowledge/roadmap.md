@@ -290,7 +290,7 @@ Dates are when built, where known.
 - [CI building the image](operations/deploy.md#ci) the server loads (2026-10-23).
 - The November audit's fixes: the vulnerability check, stopping and panics, uploads given 90 seconds, history leaving out refusals, requirements following the person (2026-11-11).
 - [Browser tests made reliable](architecture/testing.md#browser-tests-how-to-wait) (2026-11-11).
-- [Tests started from a migrated copy](architecture/testing.md#the-test-kit): the race job went from about 13 minutes to about 4 on a laptop (2026-12-06).
 - [A lost organiser or club admin link](operations/deploy.md#a-lost-organiser-or-club-admin-link): the maintainer's `find` and `new-admin-link` commands (2026-11-13).
+- [Tests started from a migrated copy](architecture/testing.md#the-test-kit): the race job went from about 13 minutes to about 4 on a laptop (2026-12-06).
 
 [^tramponline]: TrampOnline (online entries and scoring)
