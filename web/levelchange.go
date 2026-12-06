@@ -125,7 +125,7 @@ func (p *competitionPages) setLevels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rechecked := recheckedNotice(entries, c.Competition, changed, replaced)
-	entries, moved := movedEntries(entries, ch)
+	entries, moved := movedEntries(entries, trampolineRenames(ch))
 	notice := "Trampoline levels changed." + moved + notOffered(entries, changed) + timetableNotOffered(c, changed, ch) + rechecked
 	if carry {
 		seeOther(w, r, settingsPath(r.PathValue("token"))+"?carry=1#carry", notice)
@@ -161,33 +161,43 @@ func recheckedNotice(entries []store.Entry, was, now competitions.Competition, r
 		views.Count(n, "entry is", "entries are"), after, map[bool]string{true: "shows", false: "show"}[after == 1], before)
 }
 
-// movedEntries are the entries as a change moved them: those at a renamed
-// level at its new name (Store.SetLevels), with what the notice says of each
-// rename that moved live entries.
-func movedEntries(entries []store.Entry, ch competitions.LevelChange) ([]store.Entry, string) {
+// movedEntries are the entries as renames moved them: those at a renamed
+// level at its new name (Store.SetLevels, Store.SetEvents), with what the
+// notice says of each rename, by event name, and the live entries it moved.
+func movedEntries(entries []store.Entry, renames []competitions.LevelRename) ([]store.Entry, string) {
 	out := slices.Clone(entries)
 	var said string
-	for _, r := range ch.Renamed {
+	for _, r := range renames {
 		n := 0
 		for i, e := range out {
-			if e.Entry.Discipline != competitions.Trampoline || e.Entry.Level != r[0] {
+			if e.Entry.Discipline != r.Discipline || e.Entry.Level != r.From {
 				continue
 			}
-			out[i].Entry.Level = r[1]
+			out[i].Entry.Level = r.To
 			if !e.Withdrawn && e.Waiting == 0 {
 				n++
 			}
 		}
+		from, to := competitions.EventName(r.Discipline, r.From), competitions.EventName(r.Discipline, r.To)
 		switch n {
 		case 0:
-			said += fmt.Sprintf(" %s is now %s.", r[0], r[1])
+			said += fmt.Sprintf(" %s is now %s.", from, to)
 		case 1:
-			said += fmt.Sprintf(" %s is now %s: its entry moved with it.", r[0], r[1])
+			said += fmt.Sprintf(" %s is now %s: its entry moved with it.", from, to)
 		default:
-			said += fmt.Sprintf(" %s is now %s: its %d entries moved with it.", r[0], r[1], n)
+			said += fmt.Sprintf(" %s is now %s: its %d entries moved with it.", from, to, n)
 		}
 	}
 	return out, said
+}
+
+// trampolineRenames are a change's renames as trampoline levels.
+func trampolineRenames(ch competitions.LevelChange) []competitions.LevelRename {
+	var out []competitions.LevelRename
+	for _, r := range ch.Renamed {
+		out = append(out, competitions.LevelRename{Discipline: competitions.Trampoline, From: r[0], To: r[1]})
+	}
+	return out
 }
 
 // showsProblems says whether an entry shows a problem when checked against

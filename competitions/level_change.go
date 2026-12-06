@@ -13,8 +13,9 @@ import (
 // names the levels by name (the men and women split, the timetable's setup)
 // follows a rename and lets go of a level taken away.
 
-// LevelChange is what a change to the trampoline levels renamed and took
-// away, by name.
+// LevelChange is what a change to the levels renamed and took away, by event
+// name (a trampoline level's is its own name, a tumbling or DMT level's has
+// the discipline before it: EventsRenamed).
 type LevelChange struct {
 	Renamed [][2]string // {was, now}: own levels replaced by a copy of another name
 	Gone    []string    // levels no longer offered, not renamed
@@ -58,15 +59,46 @@ func (c Competition) WithLevels(levels []Level, replaced map[string]Level) (Comp
 			ch.Gone = append(ch.Gone, name)
 		}
 	}
-	out.Split = c.Split.Follow(ch)
-	// A trampoline event is named by its level: its limit follows a rename.
+	return out.FollowEvents(ch), ch, nil
+}
+
+// FollowEvents is the competition with what names its events by name
+// following a change: the men and women split (Split.Follow) and the limits,
+// which follow a rename.
+func (c Competition) FollowEvents(ch LevelChange) Competition {
+	c.Split = c.Split.Follow(ch)
 	if len(ch.Renamed) > 0 && len(c.Limits) > 0 {
-		out.Limits = map[string]int{}
+		limits := map[string]int{}
 		for ev, n := range c.Limits {
-			out.Limits[ch.Name(ev)] = n
+			limits[ch.Name(ev)] = n
+		}
+		c.Limits = limits
+	}
+	return c
+}
+
+// TypedRenames are the tumbling and DMT levels renamed between the
+// competition and changed, whose levels are typed one a line: a line changed
+// in place is a rename (RenamedLevels), a level taken away and another added
+// elsewhere isn't.
+func (c Competition) TypedRenames(changed Competition) []LevelRename {
+	var out []LevelRename
+	for _, d := range []string{Tumbling, DMT} {
+		for _, r := range RenamedLevels(c.LevelNames(d), changed.LevelNames(d)) {
+			out = append(out, LevelRename{Discipline: d, From: r[0], To: r[1]})
 		}
 	}
-	return out, ch, nil
+	return out
+}
+
+// EventsRenamed is the change renamed levels make to their events' names,
+// e.g. Tumbling L1 to Tumbling Level 1.
+func EventsRenamed(renames []LevelRename) LevelChange {
+	var ch LevelChange
+	for _, r := range renames {
+		ch.Renamed = append(ch.Renamed, [2]string{EventName(r.Discipline, r.From), EventName(r.Discipline, r.To)})
+	}
+	return ch
 }
 
 // Follow is the split after a change to the trampoline levels: a renamed
@@ -96,7 +128,7 @@ func (ch LevelChange) Name(level string) string {
 	return level
 }
 
-// FollowLevels changes the setup after a change to the trampoline levels:
+// FollowLevels changes the setup after a change to the levels (by event name):
 // separate men's and women's flights, events' own times and rules follow a
 // rename, and a level taken away is no longer flown separately or timed on
 // its own. A rule about a level taken away stays, for the organiser to see.
