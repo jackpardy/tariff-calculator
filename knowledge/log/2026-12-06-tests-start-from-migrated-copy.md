@@ -1,0 +1,1 @@
+* **Update**: [Tests](architecture/testing.md) start from a copy of an already-migrated database instead of running every migration for each one, so the store and web tests open in milliseconds, and CI's race run is much shorter (it also skips the demo seed, which the plain run still covers).

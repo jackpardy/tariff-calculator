@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -71,10 +73,46 @@ func withMail() serverOption {
 	}
 }
 
-// newTestServer is the app with storage in a fresh directory.
+var (
+	templateOnce sync.Once
+	templateDB   []byte
+)
+
+// migratedTemplate is a store's file after every migration, made once: a
+// copy opens in milliseconds, where migrating a new file takes tens (and
+// well over a second under the race detector).
+func migratedTemplate(t *testing.T) []byte {
+	t.Helper()
+	templateOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "web-template")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(dir)
+		st, err := store.Open(context.Background(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.Close()
+		if templateDB, err = os.ReadFile(filepath.Join(dir, "tariff.db")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if templateDB == nil {
+		t.Fatal("the migrated template failed to build")
+	}
+	return templateDB
+}
+
+// newTestServer is the app with storage in a fresh directory, started from
+// a copy of the migrated template.
 func newTestServer(t *testing.T, opts ...serverOption) *testServer {
 	t.Helper()
-	st, err := store.Open(context.Background(), t.TempDir())
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tariff.db"), migratedTemplate(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
