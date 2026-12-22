@@ -1,1 +1,0 @@
-* **Update**: [Deleting a competition](features/competition-entries.md#deleting-a-competition-and-putting-it-back) closes it at once and keeps it 14 days, to put back as it was; deleting it sooner has to be asked for, and only the maintainer can ([what to do](operations/deploy.md#someone-deleted-a-competition))
