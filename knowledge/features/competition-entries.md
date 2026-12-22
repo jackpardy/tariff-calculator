@@ -2896,7 +2896,8 @@ another, ADR 0011):
   changes, each
   discipline's entry, officiating, and the judging offer. Each discipline is a
   row (discipline, level, status such as "Checked", "2 problems", "Not entered"
-  or "Waiting list, 3rd") that opens to its card and forms. It's closed unless
+  or "Waiting list, 3rd") that opens to its card and forms; before they've
+  entered any, a card with a button for each takes the rows' place. It's closed unless
   a form just posted had problems, or the notice is about it (the redirect after
   a save or withdrawal carries `discipline`). An open row ends with **Change
   your entry** and **Withdraw**, each a button opening its form (withdrawing
@@ -2923,13 +2924,46 @@ comp sec and individuals) has one Men or Women choice, shown only while the
 chosen level ranks them separately; changing level keeps what's ticked, and an
 existing entry opens with its own ticked.
 
-**No routine yet** (built 2026-10-19): under each voluntary's routine,
-**Open the Routine Builder →** opens `/?back=<the form's address>?discipline=<d>`
-(`routineBuilder`); the builder shows **← go back to your entry** at the top
-(`builderBack` takes only a path under `/clubs/` or `/competitions/`, and the
-page is then `no-referrer`, `no-store`). Back on the form, its row open, the
-routine just built is under Saved in this browser. "Choose a routine for the
-first exercise" says to use that link.
+**Yet to enter** (2026-12-22): while entries are open, a member with no entry
+sees a card first, "You haven't entered yet", saying until when they can change
+it, with one button for each discipline ("Enter trampoline", `enterCard`) that
+opens its form in place. **My competition** shows once there's something of
+theirs on it: an entry, a pair they're the partner in, a duty, or an offer to
+judge or help. Entered in one discipline, it's listed first, and the others are
+rows that open, as before. Closed, there's no button. A gymnast on their own
+has a page only once they've entered, so theirs is as it was.
+
+**What's in a set** (2026-12-22): under each choice of a set routine, on every
+entry form, its skills in order, named as the Routine Builder names them with
+their FIG notation (`setSkills`). They're always shown, so nothing moves as one
+is tapped.
+
+**To the Routine Builder and back** (2026-10-19, 2026-12-22): under each
+voluntary's routine, **Open the Routine Builder →** opens
+`/?back=<the form's address>?discipline=<d>` (`routineBuilder`; `builderBack`
+takes only a path under `/clubs/` or `/competitions/`, and the page is then
+`no-referrer`, `no-store`). The builder says which competition, level and
+exercise it's for and checks against that level, the competition's own levels
+too, without changing the requirements saved with the routine. **Use this
+routine →** goes back with it chosen; an empty one can't be used. The form then
+says "Meets ISTO Intermediate", or how many requirements aren't met
+(`POST /entry-routine`), and **Change it in the Routine Builder →** opens that
+routine.
+
+The form is kept meanwhile as a **draft** (`EntryTrip` in
+`static/js/routines.js`), so that a draft never replaces what's saved, or shows
+on another person's form:
+
+- **Where**: this browser only (`trampolineEntryTrips` in local storage), with
+  every field of that one form. Nothing goes to the server.
+- **Key**: a random id for the trip, which only the builder's address
+  (`&trip=`), the way back (`#trip=`) and the form's place in the tab's history
+  have. The form must also post to the same place, for the same discipline.
+  The page opened any other way finds no draft.
+- **Used** once, on coming back by the builder's button or the browser's Back.
+  Leaving the form again without sending it keeps it for that same place in
+  the history, so going back and forth works.
+- **Dropped** when it's used, when the form is sent, or after a day.
 
 ## Requirements on your page (ADR 0013)
 

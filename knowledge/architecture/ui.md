@@ -66,6 +66,9 @@ Every button on these pages has one of these looks
 - Teal is the main action's colour, everywhere: not green, blue or yellow.
   A form has one main action; a second choice beside it is ordinary.
 - No button is full width on a laptop: a button is as wide as its words.
+- **Enter trampoline**, on the page of a member yet to enter (`enterCard`), is
+  the main action and opens its form in place, so it has no arrow until it's
+  open; open, it's a plain button, as Save is then the main one.
 - Red is Bulma's darker red (`#cc0f35`, 5.7:1): red text, the outlined
   danger button and white on the filled one all read.
 

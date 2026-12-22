@@ -17,7 +17,8 @@ the competition and club routes are registered by each page file in `web/`
 
 | Method and path | Input | Returns |
 |---|---|---|
-| `GET /` | optional `back` (an entry form's address, under `/clubs/` or `/competitions/`) | The calculator page ([routine builder](../features/routine-builder.md)); with `back`, from an entry form's **Open the Routine Builder →**, a **← go back to your entry** link to it (`no-referrer`, `no-store`) |
+| `GET /` | optional `back` (an entry form's address, under `/clubs/` or `/competitions/`), `trip` (the id of the form's draft in this browser; read by the page, not the server) | The calculator page ([routine builder](../features/routine-builder.md)); with `back`, from an entry form's **Open the Routine Builder →**, which entry it's for and **Use this routine →** back to it, or without the draft a **← go back to your entry** link (`no-referrer`, `no-store`) |
+| `POST /entry-routine` | `routineData`, `requirementSet`, `level` (its name), `exercise`, the other exercise's `pairData` and `pairSet` | A routine chosen on an entry form: whether it meets the level, or how many requirements aren't met, with its skills and difficulty |
 | `POST /skill-form` | optional `skill` (JSON) + `editIndex` | The "Add a skill" panel, for the default skill or the one being edited |
 | `POST /skill-inputs` | the form's fields, or `load=common` + `commonSkillKey` (+ `shape`), or `load=landing` + `commonSkillKey` + `previous_skill` (a body-landing tile, taking off where that skill landed), or `load=skill` + `skill` | The re-rendered editor; 204 while the form holds something unscorable |
 | `GET /skill-search` | `q` | Search results ([skill catalog](../domain/skill-catalog.md)) |
