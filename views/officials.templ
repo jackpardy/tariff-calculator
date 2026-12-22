@@ -295,7 +295,7 @@ templ CompetitionOfficials(p OfficialsPage) {
 							<td>{ c.Name }</td>
 							<td>{ strconv.Itoa(c.Judges) }</td>
 							<td>{ strconv.Itoa(c.Chairs) }</td>
-							<td>{ strconv.Itoa(c.PanelJudges) } judges, { strconv.Itoa(c.PanelChairs) } chair</td>
+							<td>{ Count(c.PanelJudges, "judge", "judges") }, { Count(c.PanelChairs, "chair", "chairs") }</td>
 						</tr>
 					}
 				</tbody>

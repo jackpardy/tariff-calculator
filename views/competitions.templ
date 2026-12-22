@@ -313,18 +313,45 @@ templ competitionFacts(c CompetitionSummary) {
 	}
 }
 
+// privateWords say, above the entries, what private means for them: not yet
+// open, due to open, or (with entries already made) paused.
+templ privateWords(c CompetitionSummary, paused bool) {
+	<p class="mb-2">
+		if paused {
+			<strong>Paused: nobody can send or change entries.</strong>
+		} else {
+			<strong>Private: nobody can enter yet.</strong>
+		}
+		if c.Opens != "" {
+			It goes live { c.Opens }.
+		}
+		if paused {
+			The entries already made are kept. Go live again when you're ready.
+		} else if c.Opens != "" {
+			Check the levels and closing date, and share the links whenever you like.
+		} else {
+			Check the levels and closing date, share the links whenever you like, then go live.
+		}
+		Until then the links show the name, the date and when entries open.
+	</p>
+}
+
 // liveBox is the organiser's way to go live, while the competition is
 // private or due to go live.
-templ liveBox(base string, c CompetitionSummary, liveDate, liveTime, from string) {
+templ liveBox(base string, c CompetitionSummary, liveDate, liveTime, from string, paused bool) {
 	if !c.Live {
 		<div class="box comp-live">
-			<p class="mb-2">
-				<strong>Private.</strong>
-				if c.Opens != "" {
-					It goes live { c.Opens }.
-				}
-				The club link and the link for entering on their own show the competition's name and date, and when entries open, but nobody can enter until it's live.
-			</p>
+			if from == "settings" {
+				<p class="mb-2">
+					<strong>Private.</strong>
+					if c.Opens != "" {
+						It goes live { c.Opens }.
+					}
+					The club link and the link for entering on their own show the competition's name and date, and when entries open, but nobody can enter until it's live.
+				</p>
+			} else {
+				@privateWords(c, paused)
+			}
 			<form method="post" action={ templ.SafeURL(base + "/live") } class="mb-2">
 				<input type="hidden" name="opens" value="now"/>
 				@backField(from)

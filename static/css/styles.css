@@ -625,6 +625,7 @@ details > summary.button::before, .routine-menu > summary::before { content: non
 /* --- Competition pages (views/competitions.templ) --- */
 .comp-page [hidden] { display: none !important; }
 .comp-deadline { display: flex; gap: 0.5rem; }
+.comp-live .comp-deadline { flex-wrap: wrap; } /* the button goes under the time on a narrow phone */
 .comp-level-group { margin-bottom: 0.4rem; }
 .comp-level-group summary { font-weight: 600; padding: 0.2rem 0; }
 .comp-level-order { margin: 0 0 0.4rem 0.75rem; }
@@ -733,6 +734,7 @@ details[open] > summary.comp-opens-button::after { transform: rotate(180deg); }
 .comp-entries td:nth-child(6) { white-space: nowrap; min-width: 0; }
 .comp-entries tr.has-problems td:nth-child(6) { color: inherit; }
 .comp-entries td.comp-problem-cell { white-space: normal; min-width: 12rem; }
+.comp-problem-chip { flex-wrap: wrap; }
 /* A routine's table: the number, notation and difficulty as narrow as they
    need, on one line; the name takes the rest. */
 .comp-skills td:first-child, .comp-skills td:nth-child(3), .comp-skills td:last-child { width: 1%; white-space: nowrap; }
@@ -1315,7 +1317,6 @@ input.input[type="date"], input.input[type="time"] { width: auto; max-width: 100
    staying in view as the rest scrolls, and a problem's chip alone so rows
    stay one line. */
 @media screen and (min-width: 769px) {
-  .comp-entries .comp-problem-first { display: none; }
   .comp-entries td.comp-stack-title, .comp-entries th.comp-stack-title { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #ededed; }
   .comp-entries.has-ticks td.comp-stack-tick, .comp-entries.has-ticks th:first-child { position: sticky; left: 0; z-index: 2; background: #fff; width: 2.25rem; min-width: 2.25rem; }
   .comp-entries.has-ticks td.comp-stack-title, .comp-entries.has-ticks th.comp-stack-title { left: 2.25rem; }
@@ -1326,6 +1327,8 @@ input.input[type="date"], input.input[type="time"] { width: auto; max-width: 100
   .comp-entries td[data-label="Club"] { white-space: normal; min-width: 7rem; }
   .comp-entries td[data-label="Coach"] { white-space: normal; min-width: 9rem; }
   .comp-entries td.comp-problem-cell { min-width: 0; }
+  /* The words of a long problem are cut short; how many more is always said. */
+  .comp-entries td .comp-problem-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 19rem; }
 }
 
 /* A notice that stays in sight while the page goes to where a change is. */
@@ -1426,6 +1429,23 @@ form:has(input[name="to"][value="people"]:not(:checked)) .desk-to-people { displ
 .option-group.is-only { border: 0; background: none; padding: 0; margin-bottom: 0.25rem; }
 .option-group .matcher { border: 0; border-left: 3px solid #dbe0f5; border-radius: 0; padding: 0.25rem 0 0.25rem 0.6rem; margin: 0.25rem 0; }
 .item-wording { margin-top: 0; }
+
+/* An open concern at the top of its entry's page. */
+.comp-entry-concern { background: var(--state-attention-bg); border-radius: 6px; padding: 0.75rem 1rem; }
+.comp-entry-concern .comp-concern { margin: 0; border: 0; padding: 0; }
+.comp-entry-concern .has-text-grey { color: var(--state-attention-ink) !important; }
+/* The box is the chip's colour: its words start where the text does. */
+.comp-entry-concern .comp-concern > p > .chip-state-attention:first-child { padding-left: 0; }
+.comp-entry-concern .comp-opens-action { margin-bottom: 0; }
+
+/* What needs doing on the entries page: tiles, two or three to a row on a
+   phone, the ones that need the organiser in the attention colours. */
+.comp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: 0.5rem; }
+.comp-tile { display: flex; flex-direction: column; height: 100%; padding: 0.6rem 0.8rem; border: 1px solid #dbdbdb; border-radius: 6px; color: #363636; }
+a.comp-tile:hover { border-color: #4a4a4a; color: #363636; }
+.comp-tile.is-attention, a.comp-tile.is-attention:hover { color: var(--state-attention-ink); background: var(--state-attention-bg); }
+.comp-tile-value { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+.comp-tile-label { font-size: 0.875rem; }
 
 /* Video proof: the skills to film are faint until "Video of some skills" is
    chosen (ticking one chooses it). */

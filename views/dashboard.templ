@@ -10,6 +10,14 @@ import (
 // The organiser's dashboard: every entry by level, filtered, removed and
 // held entries, and one entry's page.
 
+// Tile is one thing on the entries page that needs doing, or how long entries
+// stay open: its number, what it is, where it opens ("" for nowhere), and
+// whether it needs the organiser.
+type Tile struct {
+	Value, Label, Href string
+	Attention          bool
+}
+
 // Dashboard is the organiser's overview of every entry.
 type Dashboard struct {
 	Base         string // the admin link's path, which the dashboard's own links extend
@@ -36,6 +44,9 @@ type Dashboard struct {
 	SeatsHint    string // what to do about them, e.g. "Give the seat to someone else, then publish again."
 	Waiting      []WaitingList // each limited event's waiting list
 	Unchecked    int           // entries not checked yet
+	Tiles        []Tile        // what needs doing, above the list; none with nothing to do
+	Made         int           // entries ever made and kept, waiting lists included: with any, private is paused
+	Rehearsal    bool          // a rehearsal copy, which stays private
 	Withdrawn    int           // entries withdrawn since their club sent them
 	ClubRemoved  int           // entries whose club removed the gymnast, or itself, since it sent them
 	Competition  CompetitionSummary
@@ -96,6 +107,8 @@ type DashboardRow struct {
 	Exercises         [2]string // a set routine's name, or a voluntary's difficulty
 	Met, Rules        int
 	Problems          []string
+	Words             string // the problems in a few words (competitions.Summary)
+	More              int    // how many the words leave out
 	Sent              string
 	Checked           bool
 	Note              string
@@ -104,6 +117,7 @@ type DashboardRow struct {
 	ClubRemoved       string // when and by whom the club removed it ("" if it didn't), e.g. "11 Nov, 14:02, by Club admin, after entries closed"
 	Category          string // Men or Women, where the level splits them
 	Signoff           SignoffView
+	Concern           bool   // an open concern or message names it
 	Coach             string // who coaches them: who signed off, or else their coach
 	Person, Partner   string // the gymnast's page, and their partner's for a pair; "" for none (a withdrawn entry)
 }
@@ -127,6 +141,9 @@ type EntryDetail struct {
 	PartnerGone string // a partner the club removed or took out (partnerGoneLine)
 	LetIn       bool   // let in from its event's waiting list, over the limit
 	List        string // the entries page's filters and sort it was opened from, as a query (Dashboard.List)
+	Concerns    []ConcernView // open concerns and messages about it
+	Resolved    int           // those resolved
+	Said        string        // what just happened to one of them
 }
 
 // Dashboard is the organiser's overview: every entry, by level, with its problems.
@@ -146,6 +163,10 @@ templ CompetitionDashboard(d Dashboard) {
 			@notice(d.Notice)
 		}
 		@putBackNotice(d.Base, d.PutBack)
+		// While private, going live comes first: nothing else happens until then.
+		if d.Access.Settings && !d.Rehearsal {
+			@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "", d.Made > 0)
+		}
 		if !d.Access.Organiser {
 			<p class="is-size-7 has-text-grey mb-3">You're using the link for <strong>{ d.Access.Who }</strong>.</p>
 		}
@@ -157,16 +178,6 @@ templ CompetitionDashboard(d Dashboard) {
 		}
 		if d.Told != nil && d.Access.NotifyNow {
 			@toldRound(*d.Told)
-		}
-		// The entries come first; open messages and concerns are a line here,
-		// listed below them.
-		if d.OpenConcerns > 0 {
-			<p class="mb-3">
-				<a href="#concerns">
-					@StateChip(Attention, Count(d.OpenConcerns, "message or concern open", "messages and concerns open"))
-				</a>
-				<span class="is-size-7 has-text-grey ml-1">Below the entries.</span>
-			</p>
 		}
 		if len(d.RemovedLate) > 0 {
 			<div class="mb-3">
@@ -202,8 +213,14 @@ templ CompetitionDashboard(d Dashboard) {
 				</ul>
 			</div>
 		}
+		// The entries come first, after what needs doing.
+		@dashboardTiles(d.Tiles)
 		if d.Entries == 0 {
-			@emptyLine("No entries yet. Clubs send theirs through the club link; gymnasts on their own enter through theirs.")
+			if d.Competition.Live || d.Rehearsal {
+				@emptyLine("No entries yet. Clubs send theirs through the club link; gymnasts on their own enter through theirs.")
+			} else {
+				@emptyLine("No entries yet. Clubs can open their link now, but can only send entries once you're live.")
+			}
 			if d.Links.Club != "" {
 				@linkBox("Club link", d.Links.Club, "Give it to clubs' competition secretaries: they enter their club and send its members' entries.")
 			}
@@ -334,23 +351,22 @@ templ CompetitionDashboard(d Dashboard) {
 		}
 		<section class="comp-dash-about mt-5">
 			@competitionFacts(d.Competition)
-			if d.Access.Settings {
-				@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "")
-			}
-			<nav class="level is-mobile comp-counts" hidden?={ d.Entries == 0 && len(d.Clubs) == 0 }>
-				@count(d.Entries, "entries")
-				@count(d.WithProblems, "with problems")
-				@count(d.Unchecked, "not checked")
+			// Only what the tiles don't say.
+			<nav class="level is-mobile comp-counts" hidden?={ d.Withdrawn == 0 && d.ClubRemoved == 0 && len(d.Clubs) == 0 }>
 				if d.Withdrawn > 0 {
 					@count(d.Withdrawn, "withdrawn")
 				}
 				if d.ClubRemoved > 0 {
 					@count(d.ClubRemoved, "removed by the club")
 				}
-				@count(len(d.Clubs), "clubs")
+				if len(d.Clubs) > 0 {
+					@count(len(d.Clubs), plural(len(d.Clubs), "club", "clubs"))
+				}
 			</nav>
 		</section>
-		@waitingBox(d.Base, d.Waiting, d.Access.Settings)
+		<div id="waiting-lists">
+			@waitingBox(d.Base, d.Waiting, d.Access.Settings)
+		</div>
 		if d.Access.Remove {
 			@removedList(d.Base, d.Removed)
 		}
@@ -413,6 +429,32 @@ templ toldRound(t ToldRound) {
 	</div>
 }
 
+// dashboardTiles is what needs doing, a tile each.
+templ dashboardTiles(tiles []Tile) {
+	if len(tiles) > 0 {
+		<ul class="comp-tiles mb-4" aria-label="What needs doing">
+			for _, t := range tiles {
+				<li>
+					if t.Href != "" {
+						<a class={ "comp-tile", templ.KV("is-attention", t.Attention) } href={ templ.SafeURL(t.Href) }>
+							@tileText(t)
+						</a>
+					} else {
+						<div class="comp-tile">
+							@tileText(t)
+						</div>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ tileText(t Tile) {
+	<span class="comp-tile-value">{ t.Value }</span>
+	<span class="comp-tile-label">{ t.Label }</span>
+}
+
 templ count(n int, label string) {
 	<div class="level-item has-text-centered">
 		<div>
@@ -461,7 +503,10 @@ templ CompetitionEntry(d EntryDetail) {
 				}
 			</div>
 		}
-		@entryCardChecks(d.Card)
+		// Its concerns come between the sign-off and the card's problems.
+		@signoffBox(d.Card.Signoff)
+		@entryConcerns(d.Base, d.Concerns, d.Resolved, d.Said, d.Access)
+		@entryCardChecks(withoutSignoff(d.Card))
 		<p class="has-text-grey is-size-7 mt-4">Sent { d.Sent }.</p>
 		if d.Notice != "" {
 			<div class="mt-3" id="entry-notice">
@@ -540,6 +585,20 @@ templ CompetitionEntry(d EntryDetail) {
 			</div>
 		}
 	}
+}
+
+// plural is the word for that many, without the number.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// withoutSignoff is a card whose sign-off the page has said above it.
+func withoutSignoff(c EntryCard) EntryCard {
+	c.Signoff = SignoffView{}
+	return c
 }
 
 // filterQuery is the dashboard's filter as a query for the cards page, for one
@@ -863,7 +922,7 @@ func dashboardTools(d Dashboard) ListTools {
 		Options: []ListOption{{Value: "1", Label: "Problems only"}}})
 	t.Filters = append(t.Filters, yesNo("checked", "Checked", d.CheckedFilter, "Checked or not", "Checked", "Not checked"))
 	if d.Competition.Signoff {
-		t.Filters = append(t.Filters, yesNo("signedoff", "Signed off", d.SignedFilter, "Signed off or not", "Signed off", "Not signed off"))
+		t.Filters = append(t.Filters, signoffFilter(d.SignedFilter))
 	}
 	if d.Competition.Video != "" {
 		t.Filters = append(t.Filters, ListFilter{Key: "video", Label: "Video", Any: "Any video", Value: d.VideoFilter, Plain: true, Options: []ListOption{
@@ -903,6 +962,14 @@ func withoutFilter(d Dashboard, key string) string {
 // yesNo is a dashboard filter that's on, off or either.
 func yesNo(key, label, value, either, yes, no string) ListFilter {
 	return ListFilter{Key: key, Label: label, Any: either, Value: value, Plain: true, Options: []ListOption{{Value: "yes", Label: yes}, {Value: "no", Label: no}}}
+}
+
+// signoffFilter is the entries' sign-off filter: signed off, not, or of
+// those not, the ones waiting for a coach (not the ones a coach wants changed).
+func signoffFilter(value string) ListFilter {
+	f := yesNo("signedoff", "Signed off", value, "Signed off or not", "Signed off", "Not signed off")
+	f.Options = append(f.Options, ListOption{Value: "waiting", Label: "Waiting for a coach"})
+	return f
 }
 
 // problemsValue is the problems filter's value: "1" for problems only.
@@ -950,6 +1017,11 @@ templ dashboardRow(d Dashboard, l DashboardLevel, r DashboardRow) {
 					@StateChip(Stopped, "Withdrawn")
 				</span>
 			}
+			if r.Concern {
+				<span class="ml-1" title="A concern or message about this entry is open">
+					@StateChip(Attention, "Concern")
+				</span>
+			}
 		</td>
 		<td data-label="Club">
 			if r.Club == "individual" {
@@ -979,13 +1051,16 @@ templ dashboardRow(d Dashboard, l DashboardLevel, r DashboardRow) {
 			if len(r.Problems) == 0 {
 				<span class="comp-none">–</span>
 			} else {
-				// Opens the entry, where its problems are listed.
-				<a href={ templ.SafeURL(d.Base + "/entries/" + r.ID + d.List + "#problems") } title={ r.Problems[0] }>
-					@StateChip(Attention, Count(len(r.Problems), "problem", "problems"))
+				// What's wrong in a few words, opening the entry, where its problems
+				// are listed; all of them in the tooltip.
+				<a href={ templ.SafeURL(d.Base + "/entries/" + r.ID + d.List + "#problems") } title={ strings.Join(r.Problems, "\n") }>
+					<span class="chip chip-state-attention comp-problem-chip">
+						<span class="comp-problem-words">{ r.Words }</span>
+						if r.More > 0 {
+							<span class="comp-problem-more">· +{ strconv.Itoa(r.More) } more</span>
+						}
+					</span>
 				</a>
-				// The first in words on a phone's card; on a wide screen, the chip
-				// alone keeps rows one line (the first is its tooltip).
-				<span class="comp-problem-first">{ r.Problems[0] }</span>
 			}
 		</td>
 		<td data-label="Sent">{ r.Sent }</td>

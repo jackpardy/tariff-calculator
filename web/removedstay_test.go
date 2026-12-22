@@ -109,7 +109,7 @@ func TestRemovedStayVisible(t *testing.T) {
 		!strings.Contains(coaches, "British Gymnastics Level 3 Trampoline Coach") || !strings.Contains(coaches, "Ask for these to be signed off again") {
 		t.Fatalf("Ann's row: %s", coaches)
 	}
-	if strings.Contains(do(t, h, http.MethodGet, admin, nil).Body.String(), "Not signed off by a coach") {
+	if slices.Contains(rowOf(t, do(t, h, http.MethodGet, admin, nil).Body.String(), "Y"), "Waiting") {
 		t.Error("Y's sign-off still counts")
 	}
 
@@ -134,7 +134,7 @@ func TestRemovedStayVisible(t *testing.T) {
 	if y == nil {
 		t.Fatal("Y's entry on the dashboard")
 	}
-	if page := html.UnescapeString(do(t, h, http.MethodGet, y[1], nil).Body.String()); !strings.Contains(page, "Not signed off by a coach") || !strings.Contains(page, reason) {
+	if page := html.UnescapeString(do(t, h, http.MethodGet, y[1], nil).Body.String()); !strings.Contains(page, "Waiting for sign-off") || !strings.Contains(page, reason) {
 		t.Error("the organiser sees it waiting, and why")
 	}
 	if page := html.UnescapeString(clubEntriesPage(t, h, club)); !strings.Contains(page, reason) {

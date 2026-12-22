@@ -219,7 +219,7 @@ templ scenarioTable(p SimulationPage) {
 						for _, s := range p.Scenarios {
 							<td>
 								if s.Run {
-									<div>{ Count(s.EntryCount, "entry", "entries") }, { strconv.Itoa(s.Gymnasts) } gymnasts</div>
+									<div>{ Count(s.EntryCount, "entry", "entries") }, { Count(s.Gymnasts, "gymnast", "gymnasts") }</div>
 								}
 								<details class="is-size-7">
 									<summary>Numbers</summary>
@@ -228,9 +228,9 @@ templ scenarioTable(p SimulationPage) {
 									}
 									<div>
 										if s.GymnastsIn > 0 {
-											{ strconv.Itoa(s.GymnastsIn) } gymnasts ·
+											{ Count(s.GymnastsIn, "gymnast", "gymnasts") } ·
 										}
-										{ strconv.Itoa(s.Clubs) } clubs
+										{ Count(s.Clubs, "club", "clubs") }
 									</div>
 									for _, j := range s.Judges {
 										<div>Judges: { j }</div>
@@ -242,9 +242,9 @@ templ scenarioTable(p SimulationPage) {
 										<div>{ strconv.Itoa(s.AlsoJudge) }% of the clubs' judges also judge other disciplines</div>
 									}
 									if s.JudgePeople > 0 {
-										<div>{ strconv.Itoa(s.JudgePeople) } people judging</div>
+										<div>{ Count(s.JudgePeople, "person", "people") } judging</div>
 									}
-									<div>{ strconv.Itoa(s.Competing) } judges compete · { strconv.Itoa(s.Helpers) } helpers</div>
+									<div>{ Count(s.Competing, "judge competes", "judges compete") } · { Count(s.Helpers, "helper", "helpers") }</div>
 								</details>
 							</td>
 						}
@@ -303,7 +303,7 @@ templ scenarioTable(p SimulationPage) {
 							<td>
 								if s.Run {
 									if s.ClubJudges > 0 {
-										<div class="is-size-7">Clubs bring { strconv.Itoa(s.ClubJudges) } judges</div>
+										<div class="is-size-7">Clubs bring { Count(s.ClubJudges, "judge", "judges") }</div>
 									}
 									if s.Empty == 0 {
 										@StateChip(Done, fmt.Sprintf("Every seat filled (%d)", s.Seats))
@@ -319,7 +319,7 @@ templ scenarioTable(p SimulationPage) {
 						for _, s := range p.Scenarios {
 							<td>
 								if s.Run {
-									{ strconv.Itoa(s.ShortRest) } gymnasts
+									{ Count(s.ShortRest, "gymnast", "gymnasts") }
 								}
 							</td>
 						}

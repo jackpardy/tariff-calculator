@@ -205,7 +205,7 @@ templ CompetitionSettings(p SettingsPage) {
 				</form>
 			}
 		} else {
-			@liveBox(p.Base, p.Competition, p.LiveDate, p.LiveTime, "settings")
+			@liveBox(p.Base, p.Competition, p.LiveDate, p.LiveTime, "settings", false)
 		}
 		if p.NotifyOn {
 			@settingsGroup("notify", "Telling people about changes")

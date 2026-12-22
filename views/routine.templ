@@ -309,11 +309,15 @@ templ results(rv skills.RoutineValidation, side RoutineSide) {
 					From the elements you ticked "Scores" ·
 					<a x-on:click.prevent={ fmt.Sprintf("clearScores('%s')", side.Side) } href="#">Choose automatically</a>
 				} else {
-					From the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements, ticked "Scores". Tick others to choose.
+					if rv.ScoredElements == 1 {
+						From the highest-scoring element, ticked "Scores". Tick another to choose.
+					} else {
+						From the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements, ticked "Scores". Tick others to choose.
+					}
 				}
 			</p>
 			if rv.ScoringOverChosen > 0 {
-				<p class="routine-total-note is-problem">Only { strconv.Itoa(rv.ScoredElements) } elements score: untick { strconv.Itoa(rv.ScoringOverChosen) }.</p>
+				<p class="routine-total-note is-problem">Only { Count(rv.ScoredElements, "element scores", "elements score") }: untick { strconv.Itoa(rv.ScoringOverChosen) }.</p>
 			}
 		} else if rv.RawTariff > rv.TotalTariff+1e-9 {
 			<p class="routine-total-note">Counting every element: { tariffText(rv.RawTariff) }.</p>

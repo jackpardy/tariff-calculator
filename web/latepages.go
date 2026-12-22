@@ -1018,7 +1018,7 @@ func (p *competitionPages) lateChecksWith(c store.Competition, req store.LateReq
 		line += fmt.Sprintf(", which finishes %d min later", place.Later)
 	}
 	if place.Moves > 0 {
-		line += fmt.Sprintf("; %d later flights move", place.Moves)
+		line += "; " + views.Count(place.Moves, "later flight moves", "later flights move")
 	}
 	out = append(out, line+".")
 	for _, problem := range place.Problems {

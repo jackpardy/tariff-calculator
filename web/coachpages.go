@@ -72,8 +72,7 @@ func whoSignsOff(s *views.SignoffView, m store.Member, coaches []store.Coach, se
 
 // memberProblems are a member's entry's problems as the organiser sees them
 // (entryProblems): the competition's copy's, while it's what the member has;
-// otherwise the member's own, worked out the same way, with its sign-off as
-// it stands. sent are the competition's entries, all those enteredAll.
+// otherwise the member's own, worked out the same way. sent are the competition's entries, all those enteredAll.
 func memberProblems(c competitions.Competition, e store.MemberEntry, sent []store.Entry, all []competitions.Entered) []string {
 	people := []string{store.MemberKey(e.MemberID)}
 	for _, s := range sent {
@@ -85,7 +84,7 @@ func memberProblems(c competitions.Competition, e store.MemberEntry, sent []stor
 		}
 		people = s.People()
 	}
-	return withPartnerGone(c.EntryProblems(competitions.Entered{Entry: e.Entry, People: people, Signoff: memberSignoff(c, e).Problem()}, all), e)
+	return withPartnerGone(c.EntryProblems(competitions.Entered{Entry: e.Entry, People: people}, all), e)
 }
 
 // withPartnerGone adds to a member's entry's problems a partner the club
@@ -97,8 +96,10 @@ func withPartnerGone(problems []string, e store.MemberEntry) []string {
 	return problems
 }
 
-// withSignoff adds an entry's sign-off to its card, and a missing one to its
-// problems, as the organiser's dashboard counts it.
+// withSignoff adds an entry's sign-off to its card and, on the pages of the
+// person whose entry it is, a missing one to its problems, so they see what's
+// left to happen. The organiser's, the club's and the coach's pages only set
+// the card's sign-off: an entry waiting for a coach isn't wrong.
 func withSignoff(card *views.EntryCard, s views.SignoffView) {
 	card.Signoff = s
 	if problem := s.Problem(); problem != "" {
@@ -384,7 +385,7 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			failed(w, r, err)
 			return
 		}
-		all := enteredAll(c.Competition, sent)
+		all := enteredAll(sent)
 		for _, e := range entries {
 			if e.CompetitionID != c.ID {
 				continue
@@ -545,7 +546,7 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	withSignoff(&shown, memberSignoff(c.Competition, e))
+	shown.Signoff = memberSignoff(c.Competition, e)
 	frame := coachFrame(r, coach, club, coachEntriesTab, nil)
 	page := views.SignoffPage{
 		Frame: &frame, Back: coachPath(r.PathValue("token")), Competition: summary(c, p.now()),

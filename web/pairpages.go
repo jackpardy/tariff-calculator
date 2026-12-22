@@ -107,7 +107,7 @@ func (cs *competitionsSeen) pairViews(pairs []store.PairEntry, skip func(store.P
 			signoff = storedSignoff(s.c.Competition, copy)
 			v.Placement = placement(s.c, copy.ID)
 		}
-		withSignoff(&shown, signoff)
+		shown.Signoff = signoff
 		if w := s.warns[pe.CopyID]; w != "" {
 			shown.Problems = append([]string{w}, shown.Problems...)
 		}

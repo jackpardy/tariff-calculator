@@ -163,7 +163,7 @@ templ Delay(p DelayPage) {
 					@problemsList("Breaks", r.Breaks)
 					@problemsList("Flights merged", r.Merged)
 					if r.ShortRest[1] > r.ShortRest[0] {
-						<p class="is-size-7 mb-2">Less rest than wanted: { strconv.Itoa(r.ShortRest[0]) } people before, { strconv.Itoa(r.ShortRest[1]) } after.</p>
+						<p class="is-size-7 mb-2">Less rest than wanted: { Count(r.ShortRest[0], "person", "people") } before, { strconv.Itoa(r.ShortRest[1]) } after.</p>
 					}
 					<h2 class="title is-6 mt-3">Flights that change ({ strconv.Itoa(len(r.Changes)) })</h2>
 					<div class="table-container">

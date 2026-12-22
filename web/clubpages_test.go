@@ -96,7 +96,7 @@ func TestClubs(t *testing.T) {
 	if page := do(t, h, http.MethodGet, location, nil).Body.String(); !strings.Contains(page, "UCD is entered in Student Open") || !strings.Contains(page, "No member has entered yet") {
 		t.Error("entered: the club page says so and lists the competition")
 	}
-	if dash := do(t, h, http.MethodGet, admin, nil).Body.String(); !strings.Contains(dash, `<p class="title is-4">1</p><p class="heading">clubs</p>`) {
+	if dash := do(t, h, http.MethodGet, admin, nil).Body.String(); !strings.Contains(dash, `<p class="title is-4">1</p><p class="heading">club</p>`) {
 		t.Error("the organiser's dashboard counts the club")
 	}
 
@@ -202,7 +202,7 @@ func TestClubs(t *testing.T) {
 	if !strings.Contains(dash, `class="is-withdrawn"`) || !strings.Contains(dash, chip(t, views.Stopped, "Withdrawn")) || !strings.Contains(dash, `<p class="heading">withdrawn</p>`) {
 		t.Error("the organiser sees the entry marked withdrawn until the club sends again")
 	}
-	if !strings.Contains(dash, `<p class="title is-4">0</p><p class="heading">entries</p>`) {
+	if !strings.Contains(dash, "No entries yet") {
 		t.Error("a withdrawn entry isn't counted")
 	}
 	if cards := do(t, h, http.MethodGet, admin+"/cards", nil).Body.String(); !strings.Contains(cards, "No entries to print.") {

@@ -73,6 +73,41 @@ func positionWord(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
+// Note is one of a routine's notes: its sentence, and it in a few words for
+// where there's no room for that (a table's column). Alone is those words as
+// a sentence, for a note with no others beside it ("" for Short).
+type Note struct {
+	Long, Short, Alone string
+}
+
+// elementShort is a validation label's note in a few words, and as they read
+// on their own.
+func elementShort(i int, label string) (short, alone string) {
+	n := i + 1
+	if strings.HasPrefix(label, "Bad Transition: ") {
+		return fmt.Sprintf("element %d doesn't follow %d", n, i), ""
+	}
+	switch label {
+	case "Duplicate":
+		return fmt.Sprintf("element %d repeats", n), fmt.Sprintf("element %d repeats an earlier one", n)
+	case "Can't Repeat: Scored In 1st Exercise":
+		return fmt.Sprintf("element %d scored in the first", n), fmt.Sprintf("element %d already scored in the first exercise", n)
+	case "Must Start From Feet":
+		return fmt.Sprintf("element %d must take off from feet", n), ""
+	case "Straight Jump Interrupts Routine":
+		return fmt.Sprintf("straight jump at element %d", n), ""
+	case "Straight Jump":
+		return fmt.Sprintf("element %d is a straight jump", n), ""
+	case "Invalid Landing Interrupts Routine", "Invalid Landing":
+		return fmt.Sprintf("element %d lands wrongly", n), ""
+	case "10th Must Land Feet":
+		return fmt.Sprintf("element %d must land on feet", n), ""
+	case "Skill >10 (No Tariff)":
+		return fmt.Sprintf("element %d is past the tenth", n), ""
+	}
+	return "", ""
+}
+
 // RoutineNotes are the notes on a whole routine (messages: each element's,
 // as RoutineValidation.Messages has them), for a list of its problems: each
 // element's as ElementNotes has them, except that what follows from one
@@ -84,6 +119,15 @@ func positionWord(name string) string {
 // once for being repeated only after the end. The elements past the tenth
 // are one sentence too.
 func RoutineNotes(messages []string) []string {
+	var out []string
+	for _, n := range RoutineNoteList(messages) {
+		out = append(out, n.Long)
+	}
+	return out
+}
+
+// RoutineNoteList are RoutineNotes, each also in a few words.
+func RoutineNoteList(messages []string) []Note {
 	labels := make([][]string, len(messages))
 	ended := len(messages) // the first element after the end, if the routine ended early
 	for i, msg := range messages {
@@ -97,7 +141,7 @@ func RoutineNotes(messages []string) []string {
 		}
 	}
 	var past []int
-	var out []string
+	var out []Note
 	for i := range min(ended, len(labels)) {
 		var kept []string
 		for _, label := range labels[i] {
@@ -112,7 +156,10 @@ func RoutineNotes(messages []string) []string {
 			}
 		}
 		if len(kept) > 0 {
-			out = append(out, ElementNotes(i, strings.Join(kept, " / "))...)
+			for k, long := range ElementNotes(i, strings.Join(kept, " / ")) {
+				short, alone := elementShort(i, kept[k])
+				out = append(out, Note{long, short, alone})
+			}
 		}
 	}
 	if ended < len(messages) {
@@ -120,10 +167,22 @@ func RoutineNotes(messages []string) []string {
 		for i := ended; i < len(messages); i++ {
 			after = append(after, i)
 		}
-		out = append(out, groupedNote(after, "After Interruption (No Tariff)", "come after the routine ended, so their difficulty doesn't count"))
+		n := Note{Long: groupedNote(after, "After Interruption (No Tariff)", "come after the routine ended, so their difficulty doesn't count")}
+		if len(after) == 1 {
+			n.Short = fmt.Sprintf("element %d comes after the end", after[0]+1)
+		} else {
+			n.Short = "elements " + elementsPhrase(after) + " after the end"
+		}
+		out = append(out, n)
 	}
 	if len(past) > 0 {
-		out = append(out, groupedNote(past, "Skill >10 (No Tariff)", "are past the tenth, so their difficulty doesn't count"))
+		n := Note{Long: groupedNote(past, "Skill >10 (No Tariff)", "are past the tenth, so their difficulty doesn't count")}
+		if len(past) == 1 {
+			n.Short, n.Alone = elementShort(past[0], "Skill >10 (No Tariff)")
+		} else {
+			n.Short = "elements " + elementsPhrase(past) + " are past the tenth"
+		}
+		out = append(out, n)
 	}
 	return out
 }
