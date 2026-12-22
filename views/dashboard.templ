@@ -45,6 +45,8 @@ type Dashboard struct {
 	Waiting      []WaitingList // each limited event's waiting list
 	Unchecked    int           // entries not checked yet
 	Tiles        []Tile        // what needs doing, above the list; none with nothing to do
+	Made         int           // entries ever made and kept, waiting lists included: with any, private is paused
+	Rehearsal    bool          // a rehearsal copy, which stays private
 	Withdrawn    int           // entries withdrawn since their club sent them
 	ClubRemoved  int           // entries whose club removed the gymnast, or itself, since it sent them
 	Competition  CompetitionSummary
@@ -161,6 +163,10 @@ templ CompetitionDashboard(d Dashboard) {
 			@notice(d.Notice)
 		}
 		@putBackNotice(d.Base, d.PutBack)
+		// While private, going live comes first: nothing else happens until then.
+		if d.Access.Settings && !d.Rehearsal {
+			@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "", d.Made > 0)
+		}
 		if !d.Access.Organiser {
 			<p class="is-size-7 has-text-grey mb-3">You're using the link for <strong>{ d.Access.Who }</strong>.</p>
 		}
@@ -210,7 +216,11 @@ templ CompetitionDashboard(d Dashboard) {
 		// The entries come first, after what needs doing.
 		@dashboardTiles(d.Tiles)
 		if d.Entries == 0 {
-			@emptyLine("No entries yet. Clubs send theirs through the club link; gymnasts on their own enter through theirs.")
+			if d.Competition.Live || d.Rehearsal {
+				@emptyLine("No entries yet. Clubs send theirs through the club link; gymnasts on their own enter through theirs.")
+			} else {
+				@emptyLine("No entries yet. Clubs can open their link now, but can only send entries once you're live.")
+			}
 			if d.Links.Club != "" {
 				@linkBox("Club link", d.Links.Club, "Give it to clubs' competition secretaries: they enter their club and send its members' entries.")
 			}
@@ -341,9 +351,6 @@ templ CompetitionDashboard(d Dashboard) {
 		}
 		<section class="comp-dash-about mt-5">
 			@competitionFacts(d.Competition)
-			if d.Access.Settings {
-				@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "")
-			}
 			// Only what the tiles don't say.
 			<nav class="level is-mobile comp-counts" hidden?={ d.Withdrawn == 0 && d.ClubRemoved == 0 && len(d.Clubs) == 0 }>
 				if d.Withdrawn > 0 {

@@ -338,7 +338,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	d := views.Dashboard{
 		Base: adminPath(r.PathValue("token")), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuEntries),
 		Club: q.Get("club"), ProblemsOnly: q.Get("problems") == "1",
-		Entries: len(entries), New: q.Get("new"), Notice: q.Get("notice"),
+		Entries: len(entries), Made: len(all), Rehearsal: c.Rehearsal(), New: q.Get("new"), Notice: q.Get("notice"),
 		LiveDate: liveDate, LiveTime: liveTime, List: listQuery(q),
 	}
 	if !c.NotifyDue.IsZero() {
