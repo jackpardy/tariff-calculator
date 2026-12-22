@@ -1271,12 +1271,28 @@
             });
         };
 
+        // A quick second tap on a flight's buttons is the first one again: the
+        // button it lands on is what the first brought there (Warm-up over in
+        // Started's place, the next flight in Finished's), and Next gymnast
+        // would pass someone. The check-in buttons never move, so there every
+        // tap counts.
+        const oneTap = 600; // ms
+        let lastTap = { area: '', at: -Infinity };
+        const again = (form, at) => {
+            if (!form.matches('[data-tap^="flight:"], [data-tap^="up:"]')) { return false; }
+            const area = form.closest('.comp-day-area, .comp-day-card')?.id;
+            if (area === lastTap.area && at - lastTap.at < oneTap) { return true; }
+            lastTap = { area, at };
+            return false;
+        };
+
         document.addEventListener('submit', (event) => {
             const form = event.target;
             if (event.defaultPrevented || !form.closest('#day-areas, #day-warnings')) {
                 return;
             }
             event.preventDefault();
+            if (again(form, event.timeStamp)) { return; }
             const submitter = event.submitter;
             const tap = taps && DayTaps.tapOf(form, submitter, taps.load());
             if (tap && taps.add(tap)) {

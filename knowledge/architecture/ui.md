@@ -136,6 +136,17 @@ timetable's row of days by `dayPick`).
   boxes 20 px (24 px on the entries cards) in a 36 px row, a menu's rows
   40 px, the way back 36 px. On the day's buttons are 40 px everywhere.
 
+# Fields and taps on an iPhone
+
+Safari on an iPhone zooms the page in, and leaves it so, when a field whose
+text is under 16px is tapped, and on a quick double tap. So `styles.css` gives
+small fields (`is-small`) 16px text there (`@supports
+(-webkit-touch-callout: none)`, which only Safari on a phone or tablet
+matches), and buttons, labels, summaries and the day's areas
+`touch-action: manipulation`. Pinching still zooms. A new field needs one of
+those classes or 16px text of its own. Tried in the iPhone simulator
+(2026-12-22, iOS 27.3).
+
 # Not found
 
 An address with nothing at it is a page saying so, with the way on

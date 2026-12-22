@@ -344,11 +344,13 @@ func TestTapsWithoutSignalInABrowser(t *testing.T) {
 		chromedp.Click(`form[data-tap^="flight:"] button[value="start"]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#day-taps`, chromedp.ByQuery),
 		chromedp.WaitVisible(`form[data-tap^="flight:"] button[value="warm-up"]`, chromedp.ByQuery),
+		chromedp.Sleep(tapGap),
 		chromedp.Click(`form[data-tap^="flight:"] button[value="warm-up"]`, chromedp.ByQuery),
 		chromedp.Evaluate(`!!document.querySelector('form[data-tap^="flight:"] button[value="warm-up"]:not([hidden])')`, &warmUp),
 		chromedp.WaitVisible(`.comp-up button[value="next"]`, chromedp.ByQuery),
 		chromedp.Evaluate(`!!document.querySelector('form[data-tap^="flight:"] button[value="finish"]:not([hidden])')`, &finished),
 		chromedp.Text(`.comp-up p`, &next, chromedp.ByQuery),
+		chromedp.Sleep(tapGap),
 		chromedp.Click(`.comp-up button[value="next"]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`.comp-up + [data-tap-note], .comp-up [data-tap-note]`, chromedp.ByQuery),
 		chromedp.Text(`.comp-up`, &onNow, chromedp.ByQuery),
@@ -397,6 +399,73 @@ func TestTapsWithoutSignalInABrowser(t *testing.T) {
 	step(t, ctx, "reading the page", chromedp.Text(`.comp-flight p:nth-of-type(3)`, &started, chromedp.ByQuery))
 	if !strings.Contains(started, "09:50") {
 		t.Errorf("the page shows the server's times: %q", started)
+	}
+}
+
+// tapGap is longer than the page takes two taps on a flight's buttons for one
+// (oneTap in static/js/competitions.js).
+const tapGap = 700 * time.Millisecond
+
+// A quick double tap on a flight's buttons counts once: not Warm-up over too,
+// which Started brings under the finger, nor the gymnast after next. The same
+// taps with a pause between them all count. And no control zooms the page in
+// on a double tap, as Safari's do on an iPhone.
+func TestDoubleTapOnAFlightCountsOnceInABrowser(t *testing.T) {
+	ctx := browser(t)
+	h, clock := competitionServerAt(t, dayBefore)
+	admin := created(t, h, newCompetition())
+	publishedWith(t, h, admin, "Ann", "Bea", "Cal")
+	clock.set(onTheDay(10, 0))
+	srv := browserServer(t, h)
+	defer srv.Close()
+	day := admin + "/day?day=0"
+	order := panelOne(t, h, day).Flights[0].Order
+
+	// twice taps where a button is, and there again at once, whatever is
+	// there by then; then waits until every tap is sent and shown.
+	twice := func(button string) chromedp.Action {
+		return chromedp.ActionFunc(func(c context.Context) error {
+			var at []float64
+			return chromedp.Run(c,
+				chromedp.WaitVisible(button, chromedp.ByQuery),
+				chromedp.ScrollIntoView(button, chromedp.ByQuery),
+				chromedp.Evaluate(`(() => { const r = document.querySelector(`+strconv.Quote(button)+`).getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()`, &at),
+				chromedp.ActionFunc(func(c context.Context) error {
+					return chromedp.Run(c, chromedp.MouseClickXY(at[0], at[1]), chromedp.Sleep(100*time.Millisecond), chromedp.MouseClickXY(at[0], at[1]))
+				}),
+				chromedp.Sleep(tapGap),
+				chromedp.WaitNotPresent(`[data-tap-note]`, chromedp.ByQuery),
+				poll(`!JSON.parse(localStorage.getItem('trampolineTaps') || '[]').length`),
+			)
+		})
+	}
+	const start, warmUp, next = `form[data-tap^="flight:"] button[value="start"]`, `form[data-tap^="flight:"] button[value="warm-up"]`, `.comp-up button[value="next"]`
+
+	var zooms int
+	step(t, ctx, "double tapping Started",
+		chromedp.Navigate(srv.URL+day+"&area=Panel+1"),
+		chromedp.WaitVisible(`#day-areas`, chromedp.ByQuery),
+		chromedp.Evaluate(`[...document.querySelectorAll('#day-areas, #day-areas button')].filter((e) => getComputedStyle(e).touchAction !== 'manipulation').length`, &zooms),
+		twice(start),
+	)
+	if zooms != 0 {
+		t.Errorf("%d of the day's controls zoom the page on a double tap", zooms)
+	}
+	if f := panelOne(t, h, day).Flights[0]; f.Started == "" || f.WarmUpOver != "" {
+		t.Errorf("Started, tapped twice, starts the flight and no more: %+v", f)
+	}
+	clock.set(onTheDay(10, 15))
+	step(t, ctx, "double tapping Warm-up over", twice(warmUp))
+	if f := panelOne(t, h, day).Flights[0]; f.WarmUpOver == "" || f.UpLabel == "On now" {
+		t.Errorf("Warm-up over, tapped twice, brings nobody on: %+v", f)
+	}
+	step(t, ctx, "double tapping Next gymnast", twice(next))
+	if f := panelOne(t, h, day).Flights[0]; f.Up != order[0] || f.UpLabel != "On now" {
+		t.Errorf("Next gymnast, tapped twice, brings on %s: %+v", order[0], f)
+	}
+	step(t, ctx, "double tapping Next gymnast again", twice(next))
+	if f := panelOne(t, h, day).Flights[0]; f.Up != order[1] {
+		t.Errorf("and again, %s: %+v", order[1], f)
 	}
 }
 

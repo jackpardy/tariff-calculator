@@ -2015,6 +2015,14 @@ the day's rows from each flight's place to its ID. Organiser, "everything", chai
 can use it, and each tap is in the history ("Marked a flight started: BUCS
 L3 · flight 1 of 2 (Panel 1)"; "Marked a flight's warm-up over: …").
 
+<a id="double-taps"></a>**A double tap counts once** (2026-12-22). A second
+tap on an area's flight buttons (these, **Next gymnast** and **Back**) within
+0.6 seconds of the last one counted is left out (`oneTap` in `dayPage`,
+`static/js/competitions.js`): it would land on what the first brought there
+(Warm-up over in Started's place, the next flight in Finished's), or pass a
+gymnast. A check-in's buttons [never move](#check-in-rows), so every tap on
+them counts.
+
 **Warm-up over** (roadmap 15, built 2026-11-11) is the moment a flight's
 warm-up ends and its competing begins (`what=warm-up`, kept in
 `flight_times.warm_up_over_at`, migration 53, with who in the row's `who`
