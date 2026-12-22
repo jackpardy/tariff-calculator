@@ -10,6 +10,14 @@ import (
 // The organiser's dashboard: every entry by level, filtered, removed and
 // held entries, and one entry's page.
 
+// Tile is one thing on the entries page that needs doing, or how long entries
+// stay open: its number, what it is, where it opens ("" for nowhere), and
+// whether it needs the organiser.
+type Tile struct {
+	Value, Label, Href string
+	Attention          bool
+}
+
 // Dashboard is the organiser's overview of every entry.
 type Dashboard struct {
 	Base         string // the admin link's path, which the dashboard's own links extend
@@ -36,6 +44,7 @@ type Dashboard struct {
 	SeatsHint    string // what to do about them, e.g. "Give the seat to someone else, then publish again."
 	Waiting      []WaitingList // each limited event's waiting list
 	Unchecked    int           // entries not checked yet
+	Tiles        []Tile        // what needs doing, above the list; none with nothing to do
 	Withdrawn    int           // entries withdrawn since their club sent them
 	ClubRemoved  int           // entries whose club removed the gymnast, or itself, since it sent them
 	Competition  CompetitionSummary
@@ -160,16 +169,6 @@ templ CompetitionDashboard(d Dashboard) {
 		if d.Told != nil && d.Access.NotifyNow {
 			@toldRound(*d.Told)
 		}
-		// The entries come first; open messages and concerns are a line here,
-		// listed below them.
-		if d.OpenConcerns > 0 {
-			<p class="mb-3">
-				<a href="#concerns">
-					@StateChip(Attention, Count(d.OpenConcerns, "message or concern open", "messages and concerns open"))
-				</a>
-				<span class="is-size-7 has-text-grey ml-1">Below the entries.</span>
-			</p>
-		}
 		if len(d.RemovedLate) > 0 {
 			<div class="mb-3">
 				@StateChip(Attention, Count(len(d.RemovedLate), "entry removed by its club", "entries removed by their clubs")+" after entries closed")
@@ -204,6 +203,8 @@ templ CompetitionDashboard(d Dashboard) {
 				</ul>
 			</div>
 		}
+		// The entries come first, after what needs doing.
+		@dashboardTiles(d.Tiles)
 		if d.Entries == 0 {
 			@emptyLine("No entries yet. Clubs send theirs through the club link; gymnasts on their own enter through theirs.")
 			if d.Links.Club != "" {
@@ -339,20 +340,22 @@ templ CompetitionDashboard(d Dashboard) {
 			if d.Access.Settings {
 				@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "")
 			}
-			<nav class="level is-mobile comp-counts" hidden?={ d.Entries == 0 && len(d.Clubs) == 0 }>
-				@count(d.Entries, "entries")
-				@count(d.WithProblems, "with problems")
-				@count(d.Unchecked, "not checked")
+			// Only what the tiles don't say.
+			<nav class="level is-mobile comp-counts" hidden?={ d.Withdrawn == 0 && d.ClubRemoved == 0 && len(d.Clubs) == 0 }>
 				if d.Withdrawn > 0 {
 					@count(d.Withdrawn, "withdrawn")
 				}
 				if d.ClubRemoved > 0 {
 					@count(d.ClubRemoved, "removed by the club")
 				}
-				@count(len(d.Clubs), "clubs")
+				if len(d.Clubs) > 0 {
+					@count(len(d.Clubs), plural(len(d.Clubs), "club", "clubs"))
+				}
 			</nav>
 		</section>
-		@waitingBox(d.Base, d.Waiting, d.Access.Settings)
+		<div id="waiting-lists">
+			@waitingBox(d.Base, d.Waiting, d.Access.Settings)
+		</div>
 		if d.Access.Remove {
 			@removedList(d.Base, d.Removed)
 		}
@@ -413,6 +416,32 @@ templ toldRound(t ToldRound) {
 			</details>
 		}
 	</div>
+}
+
+// dashboardTiles is what needs doing, a tile each.
+templ dashboardTiles(tiles []Tile) {
+	if len(tiles) > 0 {
+		<ul class="comp-tiles mb-4" aria-label="What needs doing">
+			for _, t := range tiles {
+				<li>
+					if t.Href != "" {
+						<a class={ "comp-tile", templ.KV("is-attention", t.Attention) } href={ templ.SafeURL(t.Href) }>
+							@tileText(t)
+						</a>
+					} else {
+						<div class="comp-tile">
+							@tileText(t)
+						</div>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ tileText(t Tile) {
+	<span class="comp-tile-value">{ t.Value }</span>
+	<span class="comp-tile-label">{ t.Label }</span>
 }
 
 templ count(n int, label string) {
@@ -542,6 +571,14 @@ templ CompetitionEntry(d EntryDetail) {
 			</div>
 		}
 	}
+}
+
+// plural is the word for that many, without the number.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // filterQuery is the dashboard's filter as a query for the cards page, for one

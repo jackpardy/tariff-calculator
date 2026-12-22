@@ -431,6 +431,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	d.CanSplit = c.Split.Any()
 	coaches := map[string]bool{}
 	sentAt := map[string]time.Time{}
+	waitingCoach := 0
 	people := personKeys(live(entries)) // whose page each live entry links to
 	judgedIn, err := p.judgedOf(r.Context(), c.ID, false)
 	if err != nil {
@@ -468,6 +469,9 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 		if !j.Checked() && !j.Withdrawn {
 			d.Unchecked++
 		}
+		if j.waiting {
+			waitingCoach++
+		}
 		if !j.Withdrawn { // listed, but not counted: nor are what each filter choice would leave
 			d.All = append(d.All, views.ListRow{Name: j.Entry.Entry.Gymnasts(), Values: j.filterValues()})
 		}
@@ -485,6 +489,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(d.Coaches, competitions.CompareNames)
 	slices.SortFunc(d.Clubs, competitions.CompareNames)
 	finishDashboardLevels(c, &d, entries, sentAt)
+	d.Tiles = dashboardTiles(c, d, waitingCoach, p.now())
 	render(w, r, views.CompetitionDashboard(d))
 }
 
