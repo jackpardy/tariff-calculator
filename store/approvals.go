@@ -96,6 +96,9 @@ func (s *Store) SendCoaches(ctx context.Context, clubID, competitionID string, c
 		if n == 0 {
 			return ErrNotFound
 		}
+		if err := there(ctx, tx, competitionID); err != nil {
+			return err
+		}
 		var sent []string
 		for _, id := range coachIDs {
 			var name string

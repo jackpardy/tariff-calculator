@@ -115,6 +115,8 @@
         refreshing = true;
         try {
             const response = await fetch(location.href, { cache: 'no-store' });
+            // Deleted, on a link that's more than a screen's: the page says so.
+            if (response.status === 410) { location.reload(); return; }
             if (!response.ok) { return; }
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const fresh = page.querySelector('[data-screen]');

@@ -157,6 +157,14 @@ func reopen(t *testing.T, s *Store, dir string) *Store {
 	return s
 }
 
+// attachOld enters a club in a competition in a database from before the
+// columns AttachClub reads.
+func attachOld(t *testing.T, s *Store, clubID, competitionID string) {
+	t.Helper()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO club_competitions (club_id, competition_id, attached_at) VALUES ($1, $2, $3)`, clubID, competitionID, s.stamp())
+	must(t, err)
+}
+
 // Migration 33 clears the page paths notifications kept: they held people's
 // secret links.
 func TestNotificationsKeepNoPage(t *testing.T) {

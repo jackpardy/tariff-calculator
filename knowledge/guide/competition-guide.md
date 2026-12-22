@@ -20,7 +20,7 @@ in a group chat. Every link you get is saved in that browser, and
 **tariff.pardy.ie/competitions** lists them all (competitions you run, clubs you
 run, your clubs, clubs you coach, your own entries). Two competitions or clubs
 with the same name are both kept; a link that turns out to lead nowhere (a
-competition deleted, a link replaced) is dropped from the list when you open
+competition gone for good, a link replaced) is dropped from the list when you open
 it, and its page has a way back to the list. On another phone, open the
 link itself; copy it somewhere safe with **Copy** when you get it.
 
@@ -158,6 +158,18 @@ pair's one routine), checked as the Routine Builder checks them.
   Settings: the old link stops working at once for everyone who has it,
   wherever it's saved (your helpers' links keep working). Deleting needs the
   word **delete** typed in a box, so it can't happen by accident.
+- **If the competition is deleted**, by mistake or by someone who has your
+  link, it's closed to everyone at once but kept for 14 days (less if the
+  120 days after it are nearly over). Your admin link opens a page saying
+  when it was deleted, with **Put it back**: everything returns as it was,
+  and links work again. If it wasn't you, then **Replace the admin link**,
+  so whoever did it can't again. If your admin link no longer works, ask
+  whoever runs the app for a new one, within the 14 days. Clubs, members,
+  coaches and gymnasts see it marked **Deleted**, with the last day you can
+  put it back; nothing is sent about it. **Ask for it to be deleted now**
+  asks whoever runs the app, with your reason; they check with you before
+  deleting it, and putting it back cancels it. After 14 days it's gone for
+  good, set-up too.
 - **Trampoline levels** (under **Events and levels** on the Settings page):
   tick or untick built-in levels, untick one of your own levels to take it
   away, or tick more of your own from this phone, or tap **+ New level** to
@@ -1277,8 +1289,9 @@ address only if you ask to hear about changes by email, until you stop
 them. Videos are never uploaded: only their links.
 
 A competition's people (entries, officials, messages, check-ins, the history)
-are deleted 120 days after its first day, or sooner if the organiser deletes
-it; its set-up, with no names, stays 3 years so it can be copied. A club is
+are deleted 120 days after its first day; its set-up, with no names, stays 3
+years so it can be copied. If the organiser deletes it, it's closed at once
+and all of it is gone 14 days later, or sooner if they ask. A club is
 deleted 13 months after anyone last used it. A rehearsal copy goes after 30
 days. A backup may hold something a little longer.
 

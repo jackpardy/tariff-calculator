@@ -312,6 +312,9 @@ func (p *competitionPages) restartDay(ctx context.Context, now time.Time, force 
 		return false, err
 	}
 	c, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Day.Organiser, adminPath("")))
+	if gone, ok := goneOf(err); ok {
+		c, err = gone, nil // deleted by someone trying it: RestartDay puts it back
+	}
 	if err != nil {
 		return false, err
 	}
@@ -375,7 +378,11 @@ func (p *competitionPages) sandboxPanel(ctx context.Context, base string) *views
 	}
 	if cp, err := p.st.SharedCopy(ctx); err == nil {
 		if l, err := sandboxLinks(cp); err == nil {
-			if c, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Day.Organiser, adminPath(""))); err == nil {
+			c, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Day.Organiser, adminPath("")))
+			if gone, ok := goneOf(err); ok {
+				c, err = gone, nil
+			}
+			if err == nil {
 				if day, err := c.Day(); err == nil {
 					panel.Day = day.Format("Mon 2 Jan")
 				}

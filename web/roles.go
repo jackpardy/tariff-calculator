@@ -72,7 +72,7 @@ func (p *competitionPages) roleTabs(r *http.Request, token string) []views.RoleT
 			individual = true
 		}
 		href := roleHref(personal, h, role)
-		label := roleLabel(role)
+		label := roleLabel(role) + deletedRole(role)
 		if len(places) > 1 && role.Place != "" {
 			label += " · " + role.Place
 		}
@@ -108,6 +108,15 @@ func roleHref(personal string, h store.Holder, role store.Role) string {
 		return clubPath(via)
 	}
 	return adminPath(via)
+}
+
+// deletedRole marks a competition its organiser deleted, which stays among a
+// person's links while it can be put back.
+func deletedRole(role store.Role) string {
+	if role.Deleted {
+		return " (deleted)"
+	}
+	return ""
 }
 
 // roleLabel is a role's tab: short, for a phone.
@@ -163,7 +172,7 @@ func (p *competitionPages) otherLinks(r *http.Request, base string) (*views.Othe
 		if role.TieID != "" {
 			id = role.TieID
 		}
-		o.Roles = append(o.Roles, views.OtherRole{Label: roleDescription(role), Kind: role.Kind, ID: id})
+		o.Roles = append(o.Roles, views.OtherRole{Label: roleDescription(role) + deletedRole(role), Kind: role.Kind, ID: id})
 	}
 	return o, err
 }

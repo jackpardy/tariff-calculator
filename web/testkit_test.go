@@ -50,7 +50,7 @@ type testServer struct {
 	st    *store.Store
 	mail  *fakeMailer // nil unless withMail
 	clock *testClock  // nil unless atTime
-	dir   string      // the data directory
+	dir   string      // the data directory, with its database
 }
 
 // serverOption changes a test server before it's used.

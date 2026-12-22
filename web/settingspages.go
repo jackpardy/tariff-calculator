@@ -83,6 +83,7 @@ func (p *competitionPages) renderSettings(w http.ResponseWriter, r *http.Request
 		Levels: levelsForm(c.Competition), Events: eventsForm(c.Competition), LevelOrder: levelOrderForm(c.Competition),
 		Copy:      views.CopyRow{Show: can(r, "POST", "/copy"), Rehearsal: canRehearse(c, p.now())},
 		Rehearsal: c.Rehearsal(), RehearsalDeletes: c.DeletesAt.In(local).Format("Monday 2 January 2006"), RehearsalExtended: c.Extended,
+		DeleteUntil: deletedDay(c.GoneIfDeleted(p.now())),
 	}
 	if c.Deadline.IsZero() {
 		page.DeadlineDate, page.DeadlineTime = "", "23:59"

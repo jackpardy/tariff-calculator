@@ -460,7 +460,8 @@ a **Competitions made on the live site** line (**in the sandbox** on the
 sandbox's), with how many and the newest, and **See them** opens the list,
 newest first: each one's name, its (first) day and when it was made
 (`store.MadeCompetitions`). It's every competition there is, but a sandbox
-copy's, which its seed made; a deleted competition leaves it. With
+copy's, which its seed made; a deleted competition leaves it, for
+[Deleted competitions](#deleting-a-competition-and-putting-it-back). With
 `FEEDBACK_EMAIL` set and email set up, each one made is emailed there too,
 "Competition made: *name*", saying it was on the live site, its day, when,
 and the site's address. Nothing about who made it, and never a link. The
@@ -1689,6 +1690,63 @@ with **Copy this set-up** and **Delete it**; any other page goes there. It's
 deleted 3 years after the competition's date (`store.SetupKeptYears`).
 Rehearsal copies and the sandbox's competitions are never kept: they go
 whole.
+
+## Deleting a competition, and putting it back
+
+Built 2026-12-22 ([ADR 0004](../../docs/adr/0004-server-storage-secret-links.md)
+Decision 6): nobody holding the admin link can destroy a competition on
+their own, and a mistake can be put right.
+
+**Deleting** (Settings, the organiser's own link only, typing delete) closes
+the competition at once and keeps everything for 14 days
+(`store.DeletedDays`), then `DeleteExpired` deletes it whole, with no set-up
+kept. If its own date (`delete_after`) comes sooner, it goes then. A
+rehearsal copy and a kept set-up are still deleted at once.
+
+**The organiser's link** opens one page whatever address under it is asked
+for: when it was deleted and with which link, the day it goes for good, **Put
+it back**, and **Ask for it to be deleted now**. A helper's link opens the
+same page without the buttons, saying to ask the organiser. The venue screen
+says "This competition isn't showing"; one already running changes to that
+and comes back by itself.
+
+**Put it back** returns it exactly as it was. For 14 days after, or until the
+admin link is replaced, the organiser's entries page says it was deleted and
+to replace the admin link if they didn't do it.
+
+**Ask for it to be deleted now** needs a reason (up to 500 characters) and
+deletes nothing: it tells the maintainer, and putting the competition back
+cancels it.
+
+**Everyone else** who opens it (club, member, coach, individual, partner and
+sign-off links, calendars) reads "*name* was deleted by its organiser on 3
+March. If that's a mistake, tell them: they can put it back until 17 March."
+On club and personal pages its line stays, marked **Deleted**. A calendar
+subscribed to has one all-day event saying so. The pages answer 410, so a
+phone drops its kept copy, but the browser doesn't forget the link.
+
+**Nothing is sent.** What was waiting waits. On putting it back, a message
+less than an hour late still goes; an older one is marked as not sent, with
+why, and changes not yet told are told as they then stand. An email's own
+link to stop emails still works.
+
+**The maintainer** is emailed when one is deleted and when one is asked to be
+deleted now (`FEEDBACK_EMAIL`; at most 6 an hour for a competition, never a
+link, and never the reason, which is on the page). Their page has **Deleted
+competitions** when there are any: **Put it back**, and **Delete it now**
+only where it's been asked for, asking first
+([what to do](../operations/deploy.md#someone-deleted-a-competition)).
+
+History records all three, the maintainer's as Maintainer.
+
+**In the code** (`store/deleted.go`, `web/deletedpages.go`), a deleted
+competition is refused where links are looked up, so a new page is closed
+without doing anything: `competitionBy`, `sharedLink`, `Store.Competition`
+and `AdminLink` give a `*store.DeletedError`, which `failed` answers with the
+page above, and `gate` answers for admin links (`deletedRoutes` are the two
+it lets through). A query that lists competitions itself uses `notDeleted`,
+and a write that starts from an id checks `there`. Only
+`CompetitionEvenDeleted` reads one regardless.
 
 ## Flight times (roadmap 15)
 
@@ -3443,7 +3501,8 @@ Decision 6): making a competition, making a club, joining a club, a club's
 Settings, entering on your own (a gymnast's page too), asking a coach for a
 certificate, Tell me about changes (email and phone), the Feedback form and
 the sandbox's banner. The times are the code's: a competition's people 120
-days after its first day (its set-up, with no names, 3 years), a club 13
+days after its first day (its set-up, with no names, 3 years), a competition
+its organiser deletes 14 days later at most, a club 13
 months after anyone last used it, a rehearsal copy 30 days, feedback 90 days,
 a failed delivery's record 7 days. Where the code keeps something longer than
 a note might suggest, the page says so (the emailed copy of feedback; backups,

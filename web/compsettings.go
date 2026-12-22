@@ -411,6 +411,8 @@ func (p *competitionPages) replaceLink(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, settingsPath(admin)+"?new=replaced", http.StatusSeeOther)
 }
 
+// delete deletes a competition (confirm: "delete"): kept to put back
+// (markDeleted), or for good for a rehearsal copy or a kept set-up.
 func (p *competitionPages) delete(w http.ResponseWriter, r *http.Request) {
 	c, ok := p.admin(w, r)
 	if !ok {
@@ -424,18 +426,19 @@ func (p *competitionPages) delete(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, to, "Type delete in the box to delete it; nothing was deleted.")
 		return
 	}
+	if !c.SetupKept() && !c.Rehearsal() {
+		p.markDeleted(w, r, c)
+		return
+	}
 	if err := p.st.DeleteCompetition(r.Context(), c.ID); err != nil {
 		failed(w, r, err)
 		return
 	}
-	switch {
-	case c.SetupKept():
+	if c.SetupKept() {
 		render(w, r, views.DeadLink("Set-up deleted", c.Name+"'s kept set-up has been deleted."))
-	case c.Rehearsal():
-		render(w, r, views.DeadLink("Rehearsal copy deleted", "The rehearsal copy "+c.Name+" has been deleted. "+c.CopiedFrom+" isn't changed."))
-	default:
-		render(w, r, views.DeadLink("Competition deleted", c.Name+" and all its entries have been deleted."))
+		return
 	}
+	render(w, r, views.DeadLink("Rehearsal copy deleted", "The rehearsal copy "+c.Name+" has been deleted. "+c.CopiedFrom+" isn't changed."))
 }
 
 // postedEvents reads the synchro levels ticked (synchroLevel), which to pair

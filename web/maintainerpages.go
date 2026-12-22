@@ -18,7 +18,8 @@ import (
 
 // The maintainer's page (migration 47): the feedback sent about the app from
 // every page, with what came with it, and the choices for how it's taken;
-// and the competitions made (competitionmade.go).
+// the competitions made (competitionmade.go) and those deleted, while they
+// can be put back (deletedpages.go).
 // It's opened with the maintainer's link, made on the server
 // (`tariffCalculator maintainer-link`); anything else at /site/ is a page
 // that isn't there.
@@ -30,6 +31,8 @@ func (p *competitionPages) registerMaintainer(mux *http.ServeMux) {
 	handle("POST /site/{token}/feedback/{id}/done", p.markSiteFeedback)
 	handle("POST /site/{token}/feedback/{id}/delete", p.deleteSiteFeedback)
 	handle("POST /site/{token}/captures/delete", p.deleteCaptures)
+	handle("POST /site/{token}/deleted/{id}/put-back", p.maintainerPutsBack)
+	handle("POST /site/{token}/deleted/{id}/delete", p.maintainerDeletesNow)
 	handle("GET /site/{token}/feedback/{id}/picture", p.feedbackPicture)
 	handle("GET /site/{token}/feedback/{id}/page", p.feedbackSnapshot)
 }
@@ -72,6 +75,11 @@ func maintainerPath(token string) string { return "/site/" + token }
 // maintainerPage lists the feedback, newest first: what's not dealt with,
 // or all of it (?all=1).
 func (p *competitionPages) maintainerPage(w http.ResponseWriter, r *http.Request) {
+	p.renderMaintainer(w, r, nil)
+}
+
+// renderMaintainer shows the maintainer's page, asking before a change (ask).
+func (p *competitionPages) renderMaintainer(w http.ResponseWriter, r *http.Request, ask *views.Ask) {
 	ctx := r.Context()
 	all, err := p.st.AllSiteFeedback(ctx)
 	if err != nil {
@@ -88,8 +96,13 @@ func (p *competitionPages) maintainerPage(w http.ResponseWriter, r *http.Request
 		failed(w, r, err)
 		return
 	}
+	deleted, err := p.deletedItems(ctx)
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
 	s := p.feedbackSettings()
-	page := views.MaintainerPage{Site: p.site(), Made: made, Base: maintainerPath(r.PathValue("token")), Notice: r.URL.Query().Get("notice"),
+	page := views.MaintainerPage{Site: p.site(), Made: made, Deleted: deleted, Ask: ask, Base: maintainerPath(r.PathValue("token")), Notice: r.URL.Query().Get("notice"),
 		Off: s.Off, Light: s.Light, Size: megabytes(kept), All: r.URL.Query().Get("all") == "1", Total: len(all),
 		Sandbox: p.sandboxPanel(ctx, maintainerPath(r.PathValue("token"))), Problems: p.problems.items(), MailTrouble: p.problems.mailTrouble()}
 	for _, f := range all {

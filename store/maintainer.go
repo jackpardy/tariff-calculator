@@ -18,6 +18,9 @@ type Found struct {
 	// Note says what a competition is when it isn't a real one: "rehearsal
 	// copy of X" or "set-up kept"; "" otherwise.
 	Note string
+	// DeletedAt is when a competition's organiser deleted it, zero if they
+	// haven't, and GoneAt when it's deleted for good.
+	DeletedAt, GoneAt time.Time
 }
 
 // Find lists the competitions and clubs whose name contains every one of
@@ -35,16 +38,16 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 	}
 	var out []Found
 	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.date, (SELECT COUNT(*) FROM entries e WHERE e.competition_id = c.id),
-		c.made_as, c.copied_from, c.setup_kept_at <> ''
+		c.made_as, c.copied_from, c.setup_kept_at <> '', c.deleted_at, c.delete_after
 		FROM competitions c ORDER BY c.date, c.name`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		f := Found{Kind: "competition"}
-		var madeAs, copiedFrom string
+		var madeAs, copiedFrom, deleted, deletes string
 		var kept bool
-		if err := rows.Scan(&f.ID, &f.Name, &f.Date, &f.Count, &madeAs, &copiedFrom, &kept); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Date, &f.Count, &madeAs, &copiedFrom, &kept, &deleted, &deletes); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -53,6 +56,9 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 			f.Note = "rehearsal copy of " + copiedFrom
 		case kept:
 			f.Note = "set-up kept"
+		}
+		if c := (Competition{DeletedAt: parseTime(deleted), DeletesAt: parseTime(deletes)}); c.Deleted() {
+			f.DeletedAt, f.GoneAt = c.DeletedAt, c.GoneAt()
 		}
 		if match(f.Name) {
 			out = append(out, f)

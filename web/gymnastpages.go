@@ -104,6 +104,10 @@ func (p *competitionPages) gymnastHome(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, id := range order {
 		c, err := p.st.Competition(r.Context(), id)
+		if gone, ok := goneOf(err); ok {
+			page.Deleted = append(page.Deleted, p.deletedLine(gone, gymnastCompetitionPath(token, id)))
+			continue
+		}
 		if err != nil {
 			failed(w, r, err)
 			return

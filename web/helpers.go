@@ -88,6 +88,10 @@ func competitionsDays(n int) string {
 // failed reports a store error as a page: a link that leads nowhere, a
 // deadline passed, a limit reached, or something unexpected.
 func failed(w http.ResponseWriter, r *http.Request, err error) {
+	if gone, ok := goneOf(err); ok {
+		deletedTold(w, r, gone)
+		return
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound) && views.SandboxOf(r.Context()):
 		earlierSandbox(w, r)

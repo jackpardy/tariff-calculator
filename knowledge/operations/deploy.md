@@ -233,8 +233,8 @@ next starts, when it's sent again, so it may go twice.
 (it holds names and the message). One that couldn't be sent is kept, without
 its text, for 7 days, so the organiser can see who wasn't told and why; the
 counts of a round of change notifications are kept as long. The counts of a
-desk message are kept with the message. Deleting a competition deletes its
-deliveries. The expiry job, every 6 hours, does the deleting.
+desk message are kept with the message. A deleted competition's deliveries
+wait, unsent, while it can be put back, and are deleted with it. The expiry job, every 6 hours, does the deleting.
 
 **Stopping.** On SIGTERM the app stops taking new deliveries and waits up to
 20 seconds for those being sent at that moment, then logs how many were cut
@@ -309,7 +309,7 @@ docker compose exec tariff /app/tariffCalculator new-admin-link competition <id>
 and accents ignored): the kind, the name, a competition's date and number of
 entries or a club's last use and members, and the id. Nothing secret is
 printed. A rehearsal copy of a competition is marked "(rehearsal copy of X)",
-a kept set-up "(set-up kept)", and a rehearsal copy's clubs aren't listed:
+a kept set-up "(set-up kept)", a deleted one "(deleted 3 Mar, goes 17 Mar)", and a rehearsal copy's clubs aren't listed:
 no club link opens them, and `new-admin-link club` refuses them.
 `new-admin-link competition` for a rehearsal copy or kept set-up says what it
 is and asks for the name again, even with `--yes`. `new-admin-link` asks for the name to be typed back (`--yes` skips
@@ -330,6 +330,29 @@ The running app looks every link up by its hash on each request and counts
 only its own writes for its page cache (`store/changes.go`), but nothing it
 caches holds the link, so the new link opens and the old one stops on the
 next request, without a restart (`TestAdminLinkReplacedFromAnotherProcess`).
+
+# Someone deleted a competition
+
+A deleted competition is closed to everyone but kept for 14 days
+([how it works](../features/competition-entries.md#deleting-a-competition-and-putting-it-back)),
+so no backup is needed. You're emailed when it happens (`FEEDBACK_EMAIL`),
+and it's on your page (`/site/…`) under **Deleted competitions**.
+
+1. Speak to the organiser, using contact details you already have, not any
+   in the request: whoever deleted it wrote that.
+2. If they want it back and their link still works, they open it and tap
+   **Put it back**. You can do the same from your page.
+3. If their link was replaced before it was deleted, `find` its name (it's
+   marked "(deleted 3 Mar, goes 17 Mar)"), run `new-admin-link competition
+   <id>` and send them the new link: whoever deleted it is locked out, and
+   the new link opens the page to put it back.
+4. If they didn't delete it, they should replace the admin link in Settings
+   too, unless you just made it.
+5. If they asked for it to be deleted now and confirm it to you, **Delete it
+   now** on your page deletes it for good. The button is there only when
+   it's been asked for. Backups keep it about a week longer.
+
+After the 14 days only a [nightly backup](#competition-storage) has it.
 
 # Garbage collector
 

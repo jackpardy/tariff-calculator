@@ -191,9 +191,15 @@ transaction, and marks their club used (once a day) only when it's due.
 | `POST /site/{token}/feedback/{id}/done` | `done` (`1` or `0`), `all` | Marks feedback dealt with, or not |
 | `POST /site/{token}/captures/delete` | — | Deletes every picture and copy of a page kept; the words stay |
 | `GET /site/{token}/feedback/{id}/picture`, `/site/{token}/feedback/{id}/page` | — | The picture of their screen; the copy of the page, cleaned, served `sandbox` with `default-src 'none'` (`snapshotPolicy`), framed only by the maintainer's page |
+| `POST /site/{token}/deleted/{id}/put-back` | — | Puts a deleted competition back |
+| `POST /site/{token}/deleted/{id}/delete` | `anyway=1` | Deletes it for good; without `anyway`, the page asking first (200). 409 unless the organiser's link asked for it to be deleted now |
 | `GET /sandbox` | — | The [sandbox](../features/sandbox.md)'s start page, "Try it as…": a card for each role with the shared copy's links; "being set up" before the first reset. Sandbox mode (`SANDBOX=1`) only; a 404 otherwise |
 | `POST /site/{token}/sandbox/reset` | — | Resets the sandbox in the background (a new copy, then the old deleted), one thing at a time, and comes back to the maintainer's page saying so. Sandbox mode only |
 | `POST /site/{token}/sandbox/restart` | — | Restarts the day of the competition on the day now, in the background: day 1 today, the day's marks cleared, the morning played again. Sandbox mode only |
+
+While a competition is deleted, every route under any of its links answers
+410 with the page saying so (the venue screen's 200, a calendar a calendar
+with one event), but for the two above that put it back or ask.
 
 Every `/competitions/admin/{token}` route takes the admin link or a helper's
 link of a kind that may use it (`allowed`, ADR 0009); others get 403.
@@ -201,7 +207,9 @@ Likewise every `/clubs/admin/{token}` route (those under the shared roots
 too) takes the club admin link, or a link with a role whose permissions
 allow it (`clubRoutes` in `web/clubaccess.go`, ADR 0015); others get 403,
 "This link can't do that. Ask your club admin."
-| `POST /competitions/admin/{token}/delete` | `confirm` (the word `delete`, typed) | Deletes the competition and its entries; anything else typed deletes nothing and says so |
+| `POST /competitions/admin/{token}/delete` | `confirm` (the word `delete`, typed) | Closes the competition and keeps it 14 days to put back ([deleting](../features/competition-entries.md#deleting-a-competition-and-putting-it-back)), then opens its page (303); a rehearsal copy or kept set-up is deleted at once. Anything else typed deletes nothing and says so |
+| `POST /competitions/admin/{token}/put-back` | — | Puts a deleted competition back as it was (organiser only; a helper's link gets the page without buttons) |
+| `POST /competitions/admin/{token}/ask-delete-now` | `why` (required, up to 500) | Asks the maintainer to delete a deleted competition now; deletes nothing (organiser only) |
 | `GET`, `POST /competitions/enter/{token}` | `gymnast`, `level`, `ex1Option`, `ex1Skills`, `ex2Option`, `ex2Skills`, and where video is asked for `ex1Video`, `ex1VideoNote`, `ex2Video`, `ex2VideoNote`; optional `as`, the link of the person's page (a member's, coach's or individual's, or an entry link) | The individual entry form; entering redirects to the entry, `/competitions/entry/{personal}~{entry id}?saved=1`, as that person or someone new; 422 for an `as` that isn't a page's link |
 | `GET`, `POST /competitions/entry/{token}` | as entering; `saved`, `notice` carried on | An individual's own entry: GET redirects (303) to their page for the competition with `entry=<id>`, opening its row, carrying the query; POST changes it until the deadline, back here, or with problems shows their page with the row and form open (422). `{token}` an entry link from before or a personal link's way to the entry; an entry on no one's page shows on its own |
 | `GET /competitions/gymnast/{token}` | optional `notice` | An individual's page: the competitions they entered. `{token}` their personal link or an entry link from before |
@@ -394,5 +402,5 @@ check rather than failing the request.
 - Text responses are gzipped when the browser accepts it ([compression](static-assets.md#compression)).
 - `PORT` sets the port (default 8080). `DATA_DIR` turns on competition
   storage there (SQLite); unset, it's off. With storage on, competitions 120
-  days past their date and clubs unused for 13 months (ADR 0011) are deleted
-  at start-up and every 6 hours.
+  days past their date, those deleted 14 days ago and clubs unused for 13
+  months (ADR 0011) are deleted at start-up and every 6 hours.

@@ -139,7 +139,7 @@ func TestCoachKeysByRecord(t *testing.T) {
 	comp, _, err := old.CreateCompetition(ctx, competition())
 	must(t, err)
 	club, _, _ := old.CreateClub(ctx, "UCD")
-	must(t, old.AttachClub(ctx, club.ID, comp.ID))
+	attachOld(t, old, club.ID, comp.ID)
 	pat, _, _ := old.CreateCoach(ctx, club.ID, "Pat Kelly")
 	old.CreateCoach(ctx, club.ID, "Sam")
 	old.CreateCoach(ctx, club.ID, "sam")

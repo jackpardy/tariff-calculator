@@ -267,6 +267,9 @@ type Role struct {
 	// person's own records.
 	TieID string
 	Own   bool // the record whose link this is
+	// Deleted is an organiser's or helper's competition its organiser
+	// deleted, still kept to put back.
+	Deleted bool
 }
 
 // Roles are the roles of the person a personal link (or a Via through one)
@@ -277,17 +280,17 @@ func (s *Store) Roles(ctx context.Context, token string) (Holder, []Role, error)
 	if err != nil {
 		return h, nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT 'member', m.id, m.name, c.name, '' FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.person_id = $1
-		UNION ALL SELECT 'coach', co.id, co.name, c.name, '' FROM coaches co JOIN clubs c ON c.id = co.club_id WHERE co.person_id = $1
-		UNION ALL SELECT 'individual', id, name, '', '' FROM individuals WHERE person_id = $1
-		UNION ALL SELECT 'club', c.id, '', c.name, t.id FROM shared_ties t JOIN clubs c ON c.id = t.target_id AND c.admin_hash = t.link_hash
+	rows, err := s.db.QueryContext(ctx, `SELECT 'member', m.id, m.name, c.name, '', FALSE FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.person_id = $1
+		UNION ALL SELECT 'coach', co.id, co.name, c.name, '', FALSE FROM coaches co JOIN clubs c ON c.id = co.club_id WHERE co.person_id = $1
+		UNION ALL SELECT 'individual', id, name, '', '', FALSE FROM individuals WHERE person_id = $1
+		UNION ALL SELECT 'club', c.id, '', c.name, t.id, FALSE FROM shared_ties t JOIN clubs c ON c.id = t.target_id AND c.admin_hash = t.link_hash
 			WHERE t.kind = 'club' AND t.record_id IN (`+personRecords("1")+`)
-		UNION ALL SELECT 'organiser', c.id, '', c.name, t.id FROM shared_ties t JOIN competitions c ON c.id = t.target_id AND c.admin_hash = t.link_hash
+		UNION ALL SELECT 'organiser', c.id, '', c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN competitions c ON c.id = t.target_id AND c.admin_hash = t.link_hash
 			WHERE t.kind = 'organiser' AND t.record_id IN (`+personRecords("1")+`)
-		UNION ALL SELECT 'helper', l.id, l.name, c.name, t.id FROM shared_ties t JOIN competition_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
+		UNION ALL SELECT 'helper', l.id, l.name, c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN competition_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
 			JOIN competitions c ON c.id = l.competition_id
 			WHERE t.kind = 'helper' AND t.record_id IN (`+personRecords("1")+`)
-		UNION ALL SELECT 'clublink', l.id, r.name, c.name, t.id FROM shared_ties t JOIN club_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
+		UNION ALL SELECT 'clublink', l.id, r.name, c.name, t.id, FALSE FROM shared_ties t JOIN club_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
 			JOIN club_roles r ON r.id = l.role_id JOIN clubs c ON c.id = l.club_id
 			WHERE t.kind = 'clublink' AND t.record_id IN (`+personRecords("1")+`)`, h.PersonID)
 	if err != nil {
@@ -298,7 +301,7 @@ func (s *Store) Roles(ctx context.Context, token string) (Holder, []Role, error)
 	seen := map[string]bool{} // a shared link added on two of the person's pages is one role
 	for rows.Next() {
 		var r Role
-		if err := rows.Scan(&r.Kind, &r.ID, &r.Name, &r.Place, &r.TieID); err != nil {
+		if err := rows.Scan(&r.Kind, &r.ID, &r.Name, &r.Place, &r.TieID, &r.Deleted); err != nil {
 			return h, nil, err
 		}
 		if seen[r.Kind+r.ID] {

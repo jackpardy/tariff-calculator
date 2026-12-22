@@ -532,7 +532,9 @@ func TestCopyMigration(t *testing.T) {
 	}
 	c, admin, err := old.CreateCompetition(ctx, competition())
 	if err == nil {
-		_, _, err = old.AddIndividualEntry(ctx, c.ID, "", entry("Dee"))
+		// As it's kept: AddIndividualEntry reads columns not there yet.
+		_, err = old.db.ExecContext(ctx, `INSERT INTO entries (id, competition_id, discipline, club_name, individual, gymnast, entry, sent_at, entered_at)
+			VALUES ('e1', $1, '', '', TRUE, 'Dee', '{}', $2, $2)`, c.ID, old.stamp())
 	}
 	migrations = all
 	must(t, err)
