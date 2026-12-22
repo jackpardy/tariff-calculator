@@ -1,0 +1,1 @@
+* **Update**: when the database can't be written, the background sender now waits before trying again, longer each time, instead of looping without end and filling the log ([sending](operations/deploy.md))

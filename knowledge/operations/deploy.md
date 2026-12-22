@@ -223,6 +223,11 @@ confirmations, feedback) is kept in the `deliveries` table until it's sent,
 and sent in the background, four at a time, emails no faster than that. Each
 email has 30 seconds to go and each push 15; one that fails for a reason that
 may pass is tried again for about an hour (seven tries), then kept as failed.
+If the database can't be written (a full disk, a locked file), each worker
+waits a second before trying again, then twice as long each time, up to 30
+seconds, so nothing fills the log; sending goes on once it can. A delivery
+that was sent, or failed, just then stays marked as being sent until the app
+next starts, when it's sent again, so it may go twice.
 
 **What's kept, and for how long.** A delivery is deleted the moment it's sent
 (it holds names and the message). One that couldn't be sent is kept, without
