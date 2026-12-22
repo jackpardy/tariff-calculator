@@ -71,10 +71,12 @@ cached between runs in GitHub's cache), labelled
 caught before deploy. On `master` it keeps the image (`docker save`,
 gzipped, about 12 MB) as the run's artifact for the deploy.
 
-The Go version is go.mod's `toolchain` line (Go 1.26.11 since 2026-11-11),
+The Go version is go.mod's `toolchain` line (Go 1.26.12 since 2026-12-22),
 which CI and local builds both use; the image builds with the newest Go 1.26.
 Go supports its two newest releases, so move up when a new one comes out and
-govulncheck starts failing.
+govulncheck starts failing. The check also runs every Monday
+(`.github/workflows/vulnerabilities.yml`), so a newly found problem shows as a
+failed run, which GitHub emails, rather than on the next deploy.
 
 **deploy** job (after test and image, never for a pull request, nor for
 documents alone): SSH to the server with a dedicated key, sending the image.
