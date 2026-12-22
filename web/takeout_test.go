@@ -27,7 +27,7 @@ func TestTakeOutOfACompetition(t *testing.T) {
 	redirected(t, h, formAction(t, clubEntriesPage(t, h, c.page), c.page+"/competitions/"), url.Values{"which": {"all"}})
 	redirected(t, h, admin+"/fees/settings", url.Values{"fee-": {"20"}, "charge_removed": {"1"}, "removed_fee": {"5"}})
 	takeOut := c.page + "/competitions/" + comp + "/take-out"
-	if page := clubEntriesPage(t, h, c.page); !strings.Contains(page, "Take out of this competition") || !strings.Contains(page, `action="`+takeOut+`"`) {
+	if page := clubEntriesPage(t, h, c.page); !strings.Contains(page, "Take a member out") || !strings.Contains(page, `action="`+takeOut+`"`) {
 		t.Fatal("the club's page offers taking a member out")
 	}
 
@@ -74,7 +74,7 @@ func TestTakeOutOfACompetition(t *testing.T) {
 
 	// Once changes close, the club can't: the page says so, and a post is turned down.
 	clock.set(inDublin(2030, 3, 16, 10, 0))
-	if page := clubEntriesPage(t, h, c.page); strings.Contains(page, "Take out of this competition") && !strings.Contains(page, "can't take anyone out") {
+	if page := clubEntriesPage(t, h, c.page); strings.Contains(page, "Take a member out") && !strings.Contains(page, "can't take anyone out") {
 		t.Error("closed: no control")
 	}
 	if to := redirected(t, h, takeOut, url.Values{"member": {ids["Y"]}, "what": {"entries"}, "anyway": {"1"}}); !strings.Contains(noticeOf(t, to), "Nothing was changed") {

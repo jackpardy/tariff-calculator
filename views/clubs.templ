@@ -15,6 +15,7 @@ type ClubPage struct {
 	Base                 string // the admin link's path, which the page's own links extend
 	Name                 string
 	New                  string // "created" or "replaced" just after the admin link was made
+	From                 *NewClubFor // a club just made from a competition's club link
 	AdminLink            string // set only when New is
 	JoinLink             string
 	NewLink              *MemberLink // a member's or coach's link just made, to send them
@@ -302,6 +303,29 @@ type ClubLinkPage struct {
 	Competition CompetitionSummary
 	Action      string
 	Problems    []string
+	// NewClub is where someone without a club makes one and is entered in
+	// this competition; Closed, that entries have closed, so a new club isn't.
+	NewClub string
+	Closed  bool
+}
+
+// NewClubPage is the form that creates a club: on its own, or from a
+// competition's club link, which the club is then entered in.
+type NewClubPage struct {
+	Name     string
+	Problems []string
+	Action   string
+	For      string // the competition it'll be entered in, "" for none
+	Closed   bool   // its entries have closed, so it won't be
+	Live     bool   // it was taking entries when the form was shown
+}
+
+// NewClubFor is what became of entering a club in the competition it was
+// made from, on the new club's page.
+type NewClubFor struct {
+	Competition string
+	Href        string // the club's page for it, if it's entered
+	Why         string // why it isn't
 }
 
 // Hub lists the competitions, clubs and entries this browser has links to.
@@ -315,6 +339,7 @@ templ Hub() {
 				<ul></ul>
 			</div>
 		}
+		@hubTemplates()
 		<p class="has-text-grey mb-4" data-hub-empty hidden>Nothing saved in this browser yet.</p>
 		<div class="buttons">
 			<a class="button is-primary" href="/competitions/new">New competition</a>
@@ -322,6 +347,30 @@ templ Hub() {
 		</div>
 		@keptFoot()
 	}
+}
+
+// hubTemplates are a saved link's row, and what's asked before it's removed
+// from this device (static/js/competitions.js).
+templ hubTemplates() {
+	<template data-hub-row>
+		<li class="comp-hub-row">
+			<a></a>
+			<button type="button" class="button is-small is-text" data-remove-link>Remove from this device</button>
+		</li>
+	</template>
+	<template data-hub-ask>
+		<div class="notification is-warning is-light comp-ask is-remove comp-link" role="group">
+			<p class="mb-3">Remove <strong data-ask-name></strong> from this device? The link keeps working elsewhere. If it's saved nowhere else, copy it first.</p>
+			<div class="buttons mb-0">
+				<button type="button" class="button is-small" data-copy="">Copy the link</button>
+				<button type="button" class="button is-small is-danger is-outlined" data-ask-remove>Remove</button>
+				<button type="button" class="button is-small" data-ask-keep>Keep it</button>
+			</div>
+			<div class="mt-2" data-copy-by-hand hidden>
+				<input class="input is-small" type="text" readonly aria-label="The link" data-private/>
+			</div>
+		</div>
+	</template>
 }
 
 // hubLists are the links the hub lists, by their key in the browser.
@@ -335,15 +384,23 @@ var hubLists = []struct{ Key, Title string }{
 }
 
 // NewClub is the form that creates a club.
-templ NewClub(name string, problems []string) {
+templ NewClub(p NewClubPage) {
 	@competitionLayout("New club") {
 		<h1 class="title is-4">New club</h1>
 		<p class="mb-4">For a club's competition secretary. Members join through a link you share in the club's chat and keep their own entries; you send them to each competition. There are no accounts: you get an admin link to keep.</p>
-		@problemList(problems)
-		<form method="post" action="/clubs">
+		if p.For != "" && !p.Closed {
+			<p class="mb-4"><strong>It'll be entered in { p.For } as soon as it's created.</strong></p>
+		} else if p.For != "" {
+			<p class="mb-4"><strong>Entries for { p.For } have closed, so it won't be entered.</strong></p>
+		}
+		@problemList(p.Problems)
+		<form method="post" action={ templ.SafeURL(p.Action) }>
+			if p.Live {
+				<input type="hidden" name="live" value="1"/>
+			}
 			<div class="field">
 				<label class="label" for="club-name">Club</label>
-				<input class="input" id="club-name" name="name" required maxlength="80" value={ name } placeholder="e.g. UCD Trampoline Club"/>
+				<input class="input" id="club-name" name="name" required maxlength="80" value={ p.Name } placeholder="e.g. UCD Trampoline Club"/>
 			</div>
 			<button class="button is-primary" type="submit">Create club</button>
 		</form>
@@ -385,6 +442,14 @@ templ clubFrame(c ClubPage) {
 					<p class="mt-2">Next, share the join link from <a href={ templ.SafeURL(c.Base + "/members") }>Members</a> so your club can join. The club admin link is for setting up: for every day, make each person who helps (yourself too) a link with a role, on <a href={ templ.SafeURL(c.Base + "/settings#roles") }>Settings</a>.</p>
 				}
 			</div>
+		}
+		if f := c.From; f != nil && f.Href != "" {
+			<div class="notification is-success is-light" role="status">
+				<p class="mb-2">{ c.Name } is entered in { f.Competition }.</p>
+				<a class="button is-small" href={ templ.SafeURL(f.Href) }>Go to { f.Competition } →</a>
+			</div>
+		} else if f != nil {
+			<div class="notification is-warning is-light" role="status">{ c.Name } wasn't entered in { f.Competition }: { f.Why }</div>
 		}
 		if c.Notice != "" {
 			@notice(c.Notice)
@@ -495,54 +560,64 @@ templ ClubCompetitionEntries(c ClubPage, comp ClubCompetition) {
 				<a href={ templ.SafeURL(c.Base + "/coaches") }>Add a coach or let one sign off, on Coaches →</a>
 			</div>
 		}
-		// A member entered by the comp sec, as they'd enter themselves.
+		// A member entered by the comp sec, as they'd enter themselves, or
+		// taken out again. The two buttons sit side by side, and with the
+		// script each form opens under both (pairOpens in competitions.js).
 		if len(comp.Members) > 0 {
 			<script defer src={ static.URL("js/selectsearch.js") }></script>
-			@opens("", "", enterMemberLabel(comp.Competition.Open), false) {
-				<form method="get" action={ templ.SafeURL(comp.EnterMember) } class="comp-flight-actions">
-					<div class="select is-small">
-						<select name="member" required aria-label="Member" data-search-select="Search the members">
-							<option value="" disabled selected>Choose a member</option>
-							for _, m := range comp.Members {
-								<option value={ m.Value }>{ m.Label }</option>
-							}
-						</select>
-					</div>
-					if len(comp.Disciplines) > 1 {
-						<div class="select is-small">
-							<select name="discipline" aria-label="Discipline">
-								for _, d := range comp.Disciplines {
-									<option value={ d.Value }>{ d.Label }</option>
-								}
-							</select>
-						</div>
-					}
-					<button class="button is-small is-primary" type="submit">{ enterThemLabel(comp.Competition.Open) }</button>
-				</form>
-			}
 		}
-		if len(comp.TakeOut) > 0 {
-			@opens("", "The member stays in the club; you're asked first", "Take out of this competition", false) {
-				<form method="post" action={ templ.SafeURL(comp.TakeOutAction) } class="comp-flight-actions">
-					<div class="select is-small">
-						<select name="member" required aria-label="Member" data-search-select="Search the members">
-							<option value="" disabled selected>Choose a member</option>
-							for _, m := range comp.TakeOut {
-								<option value={ m.Value }>{ m.Label }</option>
+		if len(comp.Members) > 0 || len(comp.TakeOut) > 0 {
+			<div class="comp-opens-pair" data-opens-pair>
+				if len(comp.Members) > 0 {
+					@opens("", "", enterMemberLabel(comp.Competition.Open), false) {
+						<form method="get" action={ templ.SafeURL(comp.EnterMember) } class="comp-flight-actions">
+							<div class="select is-small">
+								<select name="member" required aria-label="Member" data-search-select="Search the members">
+									<option value="" disabled selected>Choose a member</option>
+									for _, m := range comp.Members {
+										<option value={ m.Value }>{ m.Label }</option>
+									}
+								</select>
+							</div>
+							if len(comp.Disciplines) > 1 {
+								<div class="select is-small">
+									<select name="discipline" aria-label="Discipline">
+										for _, d := range comp.Disciplines {
+											<option value={ d.Value }>{ d.Label }</option>
+										}
+									</select>
+								</div>
 							}
-						</select>
-					</div>
-					<div class="select is-small">
-						<select name="what" aria-label="What to take out">
-							<option value="entries">Their entries</option>
-							<option value="offer">Their offer to judge or help</option>
-							<option value="both">Both</option>
-						</select>
-					</div>
-					<button class="button is-small" type="submit">Take out…</button>
-				</form>
-			}
-		} else if comp.TakeOutClosed != "" {
+							<button class="button is-small is-primary" type="submit">{ enterThemLabel(comp.Competition.Open) }</button>
+						</form>
+					}
+				}
+				if len(comp.TakeOut) > 0 {
+					@opens("", "", "Take a member out", false) {
+						<p class="is-size-7 mb-2">They stay in the club. You're asked before anything changes.</p>
+						<form method="post" action={ templ.SafeURL(comp.TakeOutAction) } class="comp-flight-actions">
+							<div class="select is-small">
+								<select name="member" required aria-label="Member" data-search-select="Search the members">
+									<option value="" disabled selected>Choose a member</option>
+									for _, m := range comp.TakeOut {
+										<option value={ m.Value }>{ m.Label }</option>
+									}
+								</select>
+							</div>
+							<div class="select is-small">
+								<select name="what" aria-label="What to take out">
+									<option value="entries">Their entries</option>
+									<option value="offer">Their offer to judge or help</option>
+									<option value="both">Both</option>
+								</select>
+							</div>
+							<button class="button is-small" type="submit">Take out…</button>
+						</form>
+					}
+				}
+			</div>
+		}
+		if len(comp.TakeOut) == 0 && comp.TakeOutClosed != "" {
 			<p class="is-size-7 has-text-grey mb-3">{ comp.TakeOutClosed }</p>
 		}
 		if len(comp.Rows) == 0 {
@@ -1164,8 +1239,17 @@ templ memberFrame(p MemberPage) {
 			<span hidden data-member-link={ p.Link } data-member-name={ p.Member + " · " + p.Club } data-member-person={ p.Member } data-member-club={ p.ClubTag } data-member-who={ p.Who } data-member-coach?={ coachesToo(ctx) }></span>
 		}
 		if p.New {
-			<div class="notification is-success is-light">
-				<p><strong>You've joined.</strong> This page is yours: its link is saved in this browser, so on this phone your entries are simply here. Keep the link to open them anywhere else.</p>
+			// Copy my link; where copying isn't allowed, or without the
+			// script, the link is shown to copy by hand.
+			<div class="notification is-success is-light comp-link">
+				<p class="mb-3"><strong>You've joined.</strong> This page is yours, and it's saved on this phone. To open it anywhere else, or if you change phone, you need its link: send it to yourself now.</p>
+				<button type="button" class="button is-primary" data-copy={ p.Link } data-copy-reveal hidden>Copy my link</button>
+				<div class="mt-2" data-copy-by-hand hidden>
+					<input class="input is-small" type="text" readonly value={ p.Link } aria-label="Your personal link" data-private/>
+				</div>
+				<noscript>
+					<input class="input is-small" type="text" readonly value={ p.Link } aria-label="Your personal link" data-private/>
+				</noscript>
 			</div>
 		}
 		if p.Notice != "" {
@@ -1285,13 +1369,26 @@ templ MemberDetails(p MemberPage) {
 	}
 }
 
-// ClubLink is a competition's club link: a comp sec enters their club.
+// ClubLink is a competition's club link: a comp sec enters their club, or
+// someone without one makes it and comes back entered. With clubs saved in
+// this browser, theirs comes first (static/js/competitions.js).
 templ ClubLink(p ClubLinkPage) {
 	@competitionLayout("Enter a club in " + p.Competition.Name) {
 		<h1 class="title is-4">Enter your club in { p.Competition.Name }</h1>
 		@competitionFacts(p.Competition)
 		@problemList(p.Problems)
-		<form method="post" action={ templ.SafeURL(p.Action) } class="comp-club-link">
+		<div class="box comp-club-choice" data-new-club>
+			<h2 class="title is-5 mb-2">New here?</h2>
+			if p.Closed {
+				<p class="mb-3">Entries have closed, so a new club can't be entered in this competition. You can still set one up.</p>
+				<a class="button comp-phone-wide" href="/clubs/new" data-new-club-go>Create your club →</a>
+			} else {
+				<p class="mb-3">Set up your club and you'll come straight back to this competition, already entered.</p>
+				<a class="button is-primary comp-phone-wide" href={ templ.SafeURL(p.NewClub) } data-new-club-go>Create your club →</a>
+			}
+		</div>
+		<form method="post" action={ templ.SafeURL(p.Action) } class="box comp-club-choice comp-club-link" data-have-club>
+			<h2 class="title is-5 mb-2">Already have a club?</h2>
 			// Clubs saved in this browser (static/js/competitions.js).
 			<div class="field" data-saved-clubs hidden>
 				<label class="label" for="saved-club">Your club</label>
@@ -1300,9 +1397,8 @@ templ ClubLink(p ClubLinkPage) {
 			<div class="field">
 				<label class="label" for="club-admin">Your club's admin link</label>
 				<input class="input" id="club-admin" name="clubAdmin" required placeholder="https://.../clubs/admin/..."/>
-				<p class="help">The link you got when you created the club. No club yet? <a href="/clubs/new">Create one</a>, then open this link again.</p>
 			</div>
-			<button class="button is-primary" type="submit">Enter the club</button>
+			<button class="button" type="submit" data-enter-club>Enter the club</button>
 		</form>
 	}
 }

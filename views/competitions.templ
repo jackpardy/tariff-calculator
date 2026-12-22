@@ -482,6 +482,13 @@ templ levelGroups(groups []requirements.BuiltinGroup, name string, chosen map[st
 		if len(g.Levels) > 0 {
 			<details class="comp-level-group" open?={ groupChosen(g, chosen) }>
 				<summary>{ g.Name }</summary>
+				// Shown by static/js/competitions.js, which does the ticking.
+				if len(g.Levels) > 1 {
+					<div class="comp-tick-all" data-tick-all hidden>
+						<button type="button" class="button is-small">Tick all { strconv.Itoa(len(g.Levels)) }</button>
+						<span class="is-size-7 has-text-grey" aria-live="polite"></span>
+					</div>
+				}
 				for _, l := range g.Levels {
 					<label class="checkbox comp-level">
 						<input type="checkbox" name={ name } value={ requirements.BuiltinLevelPrefix + l.ID } checked?={ chosen[requirements.BuiltinLevelPrefix+l.ID] }/>

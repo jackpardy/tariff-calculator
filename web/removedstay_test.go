@@ -42,7 +42,9 @@ func removedSetup(t *testing.T, h http.Handler) (admin, club, ann, annID string,
 	redirected(t, h, club+"/competitions/"+comp[1]+"/coaches", url.Values{"coach": {annID}})
 	redirected(t, h, admin+"/coaches/"+annID, url.Values{"action": {"approve"}})
 	home := do(t, h, http.MethodGet, ann, nil).Body.String()
+	// The rows' links, not the button that goes through them (&walk=1).
 	opens := regexp.MustCompile(`href="(`+regexp.QuoteMeta(ann)+`/members/[^"]+)"`).FindAllStringSubmatch(home, -1)
+	opens = slices.DeleteFunc(opens, func(m []string) bool { return strings.Contains(m[1], "walk=1") })
 	if len(opens) != 2 {
 		t.Fatalf("Ann sees X and Y: %d", len(opens))
 	}
