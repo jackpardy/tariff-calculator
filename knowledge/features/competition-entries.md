@@ -984,8 +984,10 @@ in the history ("X: offer to judge or help taken back by the club"). A
 member who offers again and is sent is an official again.
 
 **Taking a member out of one competition.** On the club's Entries page for
-a competition (links with Enter and change entries), **Take out of this
-competition** chooses a member with entries or an offer there and **Their
+a competition (links with Enter and change entries), **Enter a member** and
+**Take a member out** sit side by side, each opening its form under both
+(2026-12-22). The second says "They stay in the club. You're asked before
+anything changes." and chooses a member with entries or an offer there and **Their
 entries**, **Their offer to judge or help** or **Both** (`POST
 …/competitions/{id}/take-out`); the member stays in the club. It asks first
 ("Take Y out of Student Open?": what comes out, that sent entries stay with
@@ -2630,6 +2632,16 @@ Where a competition requires it, each entry needs a coach's **sign-off**
 - A member chooses their coach under Your details, or the comp sec does on
   the club's Members section. A coach sees their own members and every member without a
   coach; the club can let **every coach see every member**.
+- **Going through those waiting** (2026-12-22): where a coach may sign off
+  entries of a competition, its facts are followed by **Sign off the 6
+  waiting →**, and the list starts with them under "6 waiting for you", the
+  rest under "The rest" (the two headings go while the list is searched or
+  filtered). The button opens the first with `walk=1`: after **Sign off** or
+  **Not yet** the next opens, saying how many are left; **Skip this one** goes
+  on without answering; after the last it's back to the list, saying that all
+  are signed off, or how many skipped are still waiting. Without the button
+  (sign-offs closed, a coach who doesn't sign off or isn't approved) the count
+  is a chip as before. An entry opened from the list behaves as it did.
 - The coach's page lists each competition's entries they see, with problems
   and sign-off, and how many are waiting. The coach and the comp sec count
   an entry's problems as the organiser does (`competitions.EntryProblems`):
@@ -2716,7 +2728,10 @@ of its own:
   ask the competition secretary for a new link. Or it may be a different
   person with the same name: join anyway."), saying nothing more about
   the member and never their link; **Join anyway** makes the second member. A
-  different name joins at once, whatever the phone already has. One phone is
+  different name joins at once, whatever the phone already has. Just after
+  joining, the member's page says it's saved on this phone and to send
+  themselves its link, with **Copy my link** (2026-12-22; without JavaScript,
+  and where the browser won't copy, the link is shown to copy by hand). One phone is
   often used for several people at a club (a parent joins each child, a coach
   handles several members), so this stays easy: a browser with pages saved at
   this club (member links saved with the club's one-way tag, `competitions.js`)
@@ -2840,6 +2855,16 @@ same; the store finds the club by either (`ClubByLink`, which says which
 link; `ClubByAdmin` is the club alone). Entering the club in a competition
 through its club link takes the club admin link or one whose role can enter
 entries.
+
+**Someone without a club** (2026-12-22) gets "New here?" first on the club
+link, with **Create your club →** (`/competitions/club/{token}/new`), and
+"Already have a club?" with the admin link box under it; with clubs saved in
+the browser, those come first. The new club is entered at once and lands on
+its page as any new club does: the notice to keep the admin link first, then
+"*Club* is entered in *competition*" with a way to it. If entries have closed,
+the competition has been paused since the form was shown, or its organiser has
+deleted it, the club is still made and the page says it wasn't entered and
+why. The same limit on making clubs applies.
 
 **One gate.** Every route under `/clubs/admin/{token}`, those registered
 under the shared roots too (late changes, timelines, calendars,
@@ -3549,6 +3574,18 @@ more than two years ahead (`competitions.CheckDateAhead`), so 120 days after
 it can't be decades away.
 Change a note and the page together; `web/privacy_test.go` checks the key
 phrases.
+
+## Removing a saved link from a device
+
+**Competitions and clubs** (`/competitions`) lists the links the browser has
+saved, each with **Remove from this device** (2026-12-22). It asks in place
+("The link keeps working elsewhere. If it's saved nowhere else, copy it
+first." **Copy the link**, **Remove**, **Keep it**). Removing takes that link
+out of every list the browser keeps (`removeLink` in
+`static/js/competitions.js`), with what was noted under its address and the
+offline copies of its pages. Nothing changes on the server, and opening the
+link again saves it again. Taps not yet sent from the On the day page are
+left.
 
 ## Offline
 

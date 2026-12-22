@@ -66,11 +66,11 @@ func TestCoachSignoff(t *testing.T) {
 	}
 
 	// Ann sees only Y (no coach); Bob sees X and Y.
-	if page := do(t, h, http.MethodGet, ann, nil).Body.String(); strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "1 to sign off") {
+	if page := do(t, h, http.MethodGet, ann, nil).Body.String(); strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "Sign off the 1 waiting") {
 		t.Error("Ann sees members without a coach, not Bob's")
 	}
 	page = do(t, h, http.MethodGet, bob, nil).Body.String()
-	if !strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "2 to sign off") {
+	if !strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "Sign off the 2 waiting") {
 		t.Error("Bob sees his member and those without a coach")
 	}
 	xEntry := regexp.MustCompile(`href="(` + regexp.QuoteMeta(bob) + `/members/[^"]+)">X</a>`).FindStringSubmatch(page)[1]

@@ -62,7 +62,7 @@ nothing: its skills are listed under it, and it's performed as written.
 1. Go to **tariff.pardy.ie/competitions** and tap **New competition**.
 2. Fill in the **Name**, the **Date** and when **Entries close** (Irish and UK
    time). Tick the **Levels** gymnasts can enter; your own levels are under
-   **Your own levels**. Missing one? Tap **+ New level** there: what you've
+   **Your own levels**. **Tick all** ticks a whole group at once. Missing one? Tap **+ New level** there: what you've
    typed is kept, you make and save the level, and you come back to the form
    with everything as it was and the new level ticked.
 3. Under **Synchro, tumbling and DMT**, tick any synchro levels, and type the
@@ -751,7 +751,9 @@ venue setup, **Run again**.
 4. To enter a competition, open the **club link** the organiser gave you,
    choose your club (or paste its club admin link, or your own if your
    role can enter entries) and tap **Enter the club**. Members can then add
-   their entries.
+   their entries. No club yet? Tap **Create your club →** on that page: give
+   its name and the new club is entered straight away. Save the club admin
+   link you're shown.
 
 Your club page is in four sections, in a menu at the top: **Competitions**,
 **Members**, **Coaches** and **Settings** (only with the club admin link, or
@@ -821,7 +823,7 @@ open them, so **tariff.pardy.ie/competitions** lists the club.
   with each competition's organiser, marked removed by the club, and their
   offers to judge or help are taken back; after entries close the organiser
   may charge for that, and the ask says so. To take someone out of just one
-  competition, use **Take out of this competition** on its Entries page:
+  competition, use **Take a member out** on its Entries page:
   choose the member and **Their entries**, **Their offer to judge or help**
   or **Both** (asked first, with any charge), while changes are open. A member who also coaches needs no coach link:
   tap **More**, **Make a coach too**,
@@ -918,7 +920,8 @@ and it opens the club as their role there.
 
 1. Open your club's **Join link**, type your name and tap **Join**. Your own
    page opens; it's saved in this browser, so on this phone your entries are
-   simply there. One phone can hold several people's pages at a club (a parent
+   simply there. Tap **Copy my link** and send it to yourself, so you can get
+   back to your page from another phone. One phone can hold several people's pages at a club (a parent
    joins each child, a coach handles several members): just join again with the
    other name (the join page shows the form under **Join as someone else**). It
    also lists the pages already on this phone with **Open**. If the club
@@ -1143,6 +1146,10 @@ entries.
 To find an entry, type part of a member's name in **Find a name**, or narrow
 the list by competition, level, problems or sign-off.
 
+Where entries are waiting for you, **Sign off the 6 waiting →** takes you
+through them one after another: **Skip this one** leaves one for later, and
+after the last you're back at the list.
+
 1. Tap a member to see their entry, checked.
 2. Tap **Sign off** if you've seen them perform it safely and it's ready, or
    **Not yet** with a note of what needs to change. The next entry waiting
@@ -1310,7 +1317,9 @@ deleted after 90 days.
 
 Competition entries are kept on the server. The links to them are saved in the
 browser, so copy any you'd hate to lose: clearing the browser's data, or using
-a private window, loses the saved links (not the entries). With all your roles
+a private window, loses the saved links (not the entries). On a shared or
+borrowed device, go to **tariff.pardy.ie/competitions** and tap **Remove from
+this device** beside each of your links: the link keeps working elsewhere. With all your roles
 on one page, keeping that one link is enough.
 
 Pages you've opened on your phone still open without a connection, as they were when last loaded, for up to 30 days. A page whose link has been replaced or deleted is dropped from the phone the next time it's opened online.

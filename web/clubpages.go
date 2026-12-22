@@ -1420,7 +1420,12 @@ func (p *competitionPages) clubLink(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	render(w, r, views.ClubLink(views.ClubLinkPage{Competition: summary(c, p.now()), Action: r.URL.Path}))
+	render(w, r, views.ClubLink(p.clubLinkPage(r, c)))
+}
+
+// clubLinkPage is the club link's page for c.
+func (p *competitionPages) clubLinkPage(r *http.Request, c store.Competition) views.ClubLinkPage {
+	return views.ClubLinkPage{Competition: summary(c, p.now()), Action: r.URL.Path, NewClub: r.URL.Path + "/new", Closed: !p.now().Before(c.Deadline)}
 }
 
 // enterClub enters the club whose link is posted (clubAdmin: the link, or
@@ -1446,7 +1451,9 @@ func (p *competitionPages) enterClub(w http.ResponseWriter, r *http.Request) {
 	}
 	if problem != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		render(w, r, views.ClubLink(views.ClubLinkPage{Competition: summary(c, p.now()), Action: r.URL.Path, Problems: []string{problem}}))
+		page := p.clubLinkPage(r, c)
+		page.Problems = []string{problem}
+		render(w, r, views.ClubLink(page))
 		return
 	}
 	if err := p.st.AttachClub(r.Context(), club.ID, c.ID); err != nil {

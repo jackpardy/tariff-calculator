@@ -247,6 +247,7 @@ Dates are when built, where known.
 - [Copying a competition](features/competition-entries.md#copying-a-competition): its set-up for another, or with its entries as a private rehearsal copy that sends nothing and is deleted after 30 days; a finished competition's set-up kept for 3 years (2026-11-13).
 - [Deleting a competition, and putting it back](features/competition-entries.md#deleting-a-competition-and-putting-it-back): kept 14 days, closed to everyone; the organiser or the maintainer puts it back, and only the maintainer can delete it sooner, when asked (2026-12-22).
 - [Entering made easier](features/competition-entries.md#a-member-personal-link): the Routine Builder and back without losing the entry, an Enter button, and set routines' skills on the form (2026-12-22).
+- Clubs, coaches and saved links made easier: [sign off the waiting](features/competition-entries.md#coaches-coach-link) one after another, [a new club from a competition's club link](features/competition-entries.md#club-roles-and-links-adr-0015), Copy my link on joining, [Remove from this device](features/competition-entries.md#removing-a-saved-link-from-a-device), Tick all levels, and Take a member out beside Enter a member (2026-12-22).
 
 ## Fees, limits, late requests
 
