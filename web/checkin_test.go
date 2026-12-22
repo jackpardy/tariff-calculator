@@ -36,8 +36,8 @@ func TestCheckinAndScratches(t *testing.T) {
 	if dayFlights(t, page)[0].Checkin != "0 of 3 here" || !strings.Contains(page, chip(t, views.NotYet, "0 of 3 here")) || strings.Count(page, chip(t, views.NotYet, "Not yet")) != 3 {
 		t.Errorf("nothing marked yet: %+v", dayFlights(t, page))
 	}
-	if !strings.Contains(page, ">Here</button>") || !strings.Contains(page, ">Scratched</button>") || strings.Contains(page, `value="">Clear</button>`) {
-		t.Error("Here and Scratched are offered, Clear isn't until something is marked")
+	if !strings.Contains(page, ">Here</button>") || !strings.Contains(page, ">Scratched</button>") || undoable(page) != 0 {
+		t.Error("Here and Scratched are offered, Undo isn't until something is marked")
 	}
 	ann, bea := checkinEntry(t, page, "Ann"), checkinEntry(t, page, "Bea")
 	mark := func(link, entry, status string) string {
@@ -60,8 +60,14 @@ func TestCheckinAndScratches(t *testing.T) {
 		!strings.Contains(page, chip(t, views.Done, "Here")) || !strings.Contains(page, chip(t, views.Stopped, "Scratched")) {
 		t.Errorf("each gymnast's state: %s", page)
 	}
-	if !strings.Contains(page, `value="">Clear</button>`) {
-		t.Error("Clear is offered once something is marked")
+	if undoable(page) != 2 {
+		t.Error("Undo is offered on each marked row")
+	}
+	// Both buttons stay, whatever's marked; the marked one does nothing.
+	if strings.Count(page, ">Here</button>") != 3 || strings.Count(page, ">Scratched</button>") != 3 ||
+		strings.Count(page, `type="button" name="status" value="here" aria-pressed="true"`) != 1 ||
+		strings.Count(page, `type="button" name="status" value="scratched" aria-pressed="true"`) != 1 {
+		t.Errorf("Here and Scratched on every row, the marked one not sending: %s", page)
 	}
 	// Doing it again does nothing, and says so.
 	if to := mark(admin, bea, "scratched"); !strings.Contains(to, "notice=") {

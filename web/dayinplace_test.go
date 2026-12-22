@@ -165,6 +165,8 @@ func TestDayPageUpdatesInPlace(t *testing.T) {
 	step(t, ctx, "tapping Here and waiting for its tag",
 		chromedp.Click(here, chromedp.ByQuery),
 		chromedp.WaitVisible(checkin+` .chip-state-done`, chromedp.ByQuery),
+		// The row shows the tap before the server has it: wait for its answer.
+		poll(`!document.querySelector('[data-tap-waiting]')`),
 	)
 	step(t, ctx, "reading the page after the tap",
 		chromedp.Evaluate(`window.scrollY`, &scrolledAfter),

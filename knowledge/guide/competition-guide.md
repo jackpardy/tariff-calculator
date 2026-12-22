@@ -594,7 +594,9 @@ a **Change** button to open it.
    of the day** opens the delay page filled in. Gymnasts and officials see "Panel 2 is
    running about 15 min late" on their page once an area is 5 minutes or more
    out. Under each flight, **Check-in** lists its gymnasts: tap **Here** as
-   they arrive, or **Scratched** for a no-show (**Clear** takes it back).
+   they arrive, or **Scratched** for a no-show. The one you tapped fills in
+   with a tick and both buttons stay where they are, so tapping twice does no
+   harm; tap the other to change it, or **Undo** to take the mark back.
    Scratched gymnasts are struck through on the printed sheets, and if one
    also has a seat on a panel that day, or is still entered in other flights
    that day, the page says so under their name, with a link to "what if they

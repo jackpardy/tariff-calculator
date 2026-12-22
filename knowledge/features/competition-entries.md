@@ -2070,7 +2070,9 @@ official's check-in, Still officiating/competing) are first kept on the
 phone, in
 `localStorage` (`static/js/taps.js`), with the phone's clock when tapped.
 The page shows each at once as done but waiting ("Started at 10:02: waiting
-to send"), with the buttons as they'll be once it's sent (`markFlight`: not
+to send"; a check-in's row instead says "Waiting to send" where who marked it
+goes, so it doesn't grow, `markRow`), with the buttons as they'll be once
+it's sent (`markFlight`: not
 started, warming up, competing, finished): Started waiting offers Warm-up
 over and Finished, Warm-up over or a Next gymnast waiting leaves Finished,
 and Started shows who's up, which is on the page hidden for every
@@ -2092,8 +2094,8 @@ stops the rest there, in order, and is tried again; a try counts at most once
 every 30 seconds however often taps are sent, and it's given up after 10, so
 only once it has failed for about five minutes. Then the notice names it
 ("Here for Katie Collins wasn't recorded: tap it again.": the gymnast's or
-official's name, or the flight's) and its buttons go back to how they were
-before the tap.
+official's name, or the flight's) and its buttons (a check-in's whole row) go
+back to how they were before the tap.
 When none are left the page shows the server's state (the last answer's page,
 or a fresh copy if the taps came from another day's page), with every notice.
 Without storage on the phone, a tap is sent at once as before.
@@ -2124,10 +2126,10 @@ more was made: "Marked a flight started: BUCS L3 (Panel 1) (tapped at 09:50)".
   it's earlier than the start (09:45)"); one for a flight not started is
   refused.
 - **Undo**: as before, it takes back what it names if it's there.
-- **Here, Scratched, Clear** (gymnasts) and **Here, Missing, Clear**
+- **Here, Scratched, Undo** (gymnasts) and **Here, Missing, Undo**
   (officials, per flight of the run): the latest tap wins. One older than the
   last mark changes nothing and says so ("they were marked again later, at
-  10:00"). A Clear removes the mark and its time, so an older tap arriving
+  10:00"). An Undo removes the mark and its time, so an older tap arriving
   after it still applies.
 - **At the same moment**: the store checks all of the above but Undo again as
   it writes, so two phones sending at once can't leave the wrong tap standing.
@@ -2169,8 +2171,8 @@ and runs the search again); lists opened only by the search aren't kept for
 a reload, as lists opened by hand are. The page uses the screen's width with
 at most three areas side by side (two on a tablet, one on a phone), so a name
 and its Here and Scratched share a line on a laptop. Every button, dropdown,
-day tab and link on the areas and warnings is at least 40px tall, and Notify
-is a box on its own line, apart from Here and Scratched. The **Venue screen**
+day tab and link on the areas and warnings is at least 40px tall (Undo and
+Notify on a check-in row are links with a 40px place to tap). The **Venue screen**
 and **Desk messages** buttons at the top are named as in the menu (the
 screen's opens on the day shown); the organiser is told to make a Venue
 screen link under Settings, and a link that can't make links that the
@@ -2219,11 +2221,29 @@ the first; undoing a finish keeps it. Taps post to `/day/up` (organiser,
 "everything", chair and timetable links), update in place like the other day
 buttons, and aren't put in the history (one per routine would bury the rest).
 
+<a id="check-in-rows"></a>**A check-in row** (2026-12-22, a second tap on
+Here once scratched the gymnast). Its two buttons never move or change size,
+so a second tap lands on the same button: the number and name on the first
+line; the club (or the official's role), the state's chip, who marked it (cut
+short with …, and first to give way) and **Undo** on the second; **Here** and
+**Scratched** (or **Missing**) beside them, at the row's top. The one that's
+marked is filled with a tick ("✓ Here", `aria-pressed`) and is a plain button
+that sends nothing; the other is faded but in its place, and one tap changes
+straight to it. Undo does what Clear did. A row's height is the same in every
+state: **Notify**, offered only to someone not marked here, sits on the second
+line where Undo goes and opens across the row (a missing official's **What if
+they leave** is the one thing that adds a line). Under 600px the second line
+takes the row's width beneath the buttons, and under 360px the two buttons go
+side by side below it. While a tap waits for a signal the row is drawn the same
+way (`markRow` in `static/js/taps.js`), and the script keeps the tapped row
+where it is on the screen whatever appears above it (the count of taps
+waiting, a notice, a scratch warning).
+
 **Check-in and scratches** (built 2026-10-09): under each flight on the day
 page, a folded **Check-in · 8 of 10 here, 1 scratched** lists the flight's
-gymnasts in running order (entries since withdrawn are left out), each with
-their state and the buttons that would change it: **Here**, **Scratched** and
-**Clear**. They post to `/day/checkin` (`entry`, `status` = `here`,
+gymnasts in running order (entries since withdrawn are left out), a row each
+([how a row looks](#check-in-rows)) with **Here**, **Scratched** and, once
+marked, **Undo**. They post to `/day/checkin` (`entry`, `status` = `here`,
 `scratched` or empty to clear, `day`), which stores one row per entry in
 `checkins` (status, when, who; no row means not marked yet). The entry has to
 be in a flight of the published timetable; a tap that changes nothing is
@@ -2261,7 +2281,7 @@ timetable links can clear.
 
 Two things clear both kinds without the desk doing anything. **Checking in any
 other entry** of the person ("here") clears them, computed from the check-ins
-rather than stored, so taking that check-in back (Clear) brings the warnings
+rather than stored, so taking that check-in back (Undo) brings the warnings
 back. And the person can say so themselves: on **My competition**, if one of
 their entries is scratched and they have officiating seats or other entries
 (any day) whose warning isn't cleared, a box says "You're scratched from
@@ -2276,9 +2296,9 @@ aren't in the history, but the person drops off the day page's list.
 
 **Panel check-in** (built 2026-10-09). Beside each flight's gymnasts' check-in, a
 folded **Panel · 4 of 6 here, 1 missing** lists the seats that have someone in
-them (empty seats are left out): the official's name, their role, their state
-(**Here** or **Missing**, with who marked it) and the buttons that would change
-it, **Here**, **Missing** and **Clear**. They post to `/day/officials`
+them (empty seats are left out), a [row](#check-in-rows) each: the official's
+name, their role, their state (**Here** or **Missing**, with who marked it) and
+**Here**, **Missing** and, once marked, **Undo**. They post to `/day/officials`
 (`person` key, `flight` key, `status` = `here`, `missing` or empty to clear,
 `day`), which stores one row per person and flight in `official_checkins`
 (migration 28: status, who, when; no row means not marked). The person must
@@ -2295,14 +2315,14 @@ the rota uses for a run's judges), and the status is stored for every flight of
 the run where the person holds a seat (seats that change between flights, a
 recorder say, are only marked where they hold them). Each flight's list reads
 its own rows, so marking Mary here on flight 1 of 2 shows her here on flight 2
-too, and Clear on either takes both back.
+too, and Undo on either takes both back.
 
 **Missing → what if.** A missing official has **What if they leave** (for links
 that can use the timetable), which opens the [leave](#what-if-an-official-has-to-leave)
 tool for them and that day, as for a scratched official. **Here** on any flight
 also counts as "here somewhere" for the scratch warnings: a scratched person
 who is checked in for their panel has turned up, so both of their warnings go,
-computed rather than stored (so Clear brings them back). **Missing** doesn't
+computed rather than stored (so Undo brings them back). **Missing** doesn't
 clear anything. On the printed chair of judges sheets (`sheet=judges`) the
 panel line puts " ✓" after the name of each official who is checked in for that
 flight; the other sheets don't.

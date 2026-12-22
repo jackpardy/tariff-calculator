@@ -355,6 +355,18 @@ func renderNode(n *html.Node) string {
 
 // On the day.
 
+// undoable counts the check-in rows offering Undo: it's in every row, hidden
+// until something is marked.
+func undoable(page string) int {
+	n := 0
+	for _, m := range regexp.MustCompile(`<button class="comp-mark-undo[^>]*>Undo</button>`).FindAllString(page, -1) {
+		if !strings.Contains(m, " hidden") {
+			n++
+		}
+	}
+	return n
+}
+
 // dayArea is an area on the organiser's On the day page.
 type dayArea struct {
 	Status  string // "" with nothing started, "On time", "Running 15 min late"…
@@ -592,7 +604,7 @@ func dayFlightOf(box *html.Node) dayFlight {
 				}
 			}
 			state := ""
-			if chip := firstByClass(name, "chip"); chip != nil && !hasClass(chip, "chip-state-not-yet") {
+			if chip := firstByClass(row, "chip"); chip != nil && !hasClass(chip, "chip-state-not-yet") {
 				state = strings.ToLower(textOf(chip))
 			}
 			f.Gymnasts[who] = state

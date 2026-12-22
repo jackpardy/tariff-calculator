@@ -809,7 +809,17 @@
                 plainSubmit(form, submitter);
                 return;
             }
-            show(fresh, form.closest(submitter?.value === 'finish' ? '.comp-day-area, .comp-day-card' : '.comp-flight, .comp-day-card')?.id || 'day-areas', shut);
+            show(fresh, form.matches('.comp-mark') ? form.id : form.closest(submitter?.value === 'finish' ? '.comp-day-area, .comp-day-card' : '.comp-flight, .comp-day-card')?.id || 'day-areas', shut);
+        };
+
+        // hold runs change keeping the element with the id anchor where it is
+        // on the screen, whatever appears or goes above it (the count of taps
+        // waiting, a notice), so what was tapped stays under the finger.
+        const hold = (anchor, change) => {
+            const before = document.getElementById(anchor)?.getBoundingClientRect().top;
+            change();
+            const after = document.getElementById(anchor)?.getBoundingClientRect().top;
+            if (before !== undefined && after !== undefined && after !== before) { window.scrollBy(0, after - before); }
         };
 
         // One at a time, so a slow answer can't undo a newer one.
@@ -872,11 +882,13 @@
                         } catch (e) { /* no signal again: the page stays as it is */ }
                     }
                     if (fresh) { show(fresh, tapAnchor); }
-                    say(notices);
+                    hold(tapAnchor, () => say(notices));
                 }
                 const left = taps.load();
-                DayTaps.markWaiting(left, answers.filter((a) => a.gaveUp).map((a) => a.tap));
-                DayTaps.count(left.length);
+                hold(tapAnchor, () => {
+                    DayTaps.markWaiting(left, answers.filter((a) => a.gaveUp).map((a) => a.tap));
+                    DayTaps.count(left.length);
+                });
             });
         };
 
@@ -891,11 +903,14 @@
             if (tap && taps.add(tap)) {
                 // Finished moves the flight down to those finished: keep the
                 // area where it is instead, so the next flight is in its place.
+                // A check-in keeps its own row in place (its form has an id).
                 const at = submitter?.value === 'finish' ? '.comp-day-area, .comp-day-card' : '.comp-flight, .comp-day-card';
-                tapAnchor = form.closest(at)?.id || (form.closest('#day-warnings') ? 'day-warnings' : 'day-areas');
+                tapAnchor = form.matches('.comp-mark') ? form.id : form.closest(at)?.id || (form.closest('#day-warnings') ? 'day-warnings' : 'day-areas');
                 // Shown as done at once; the count only once it's waiting.
-                DayTaps.markWaiting(taps.load());
-                if (!navigator.onLine) { DayTaps.count(taps.load().length); }
+                hold(tapAnchor, () => {
+                    DayTaps.markWaiting(taps.load());
+                    if (!navigator.onLine) { DayTaps.count(taps.load().length); }
+                });
                 sendTaps();
                 return;
             }

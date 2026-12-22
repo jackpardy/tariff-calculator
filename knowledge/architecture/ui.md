@@ -61,7 +61,7 @@ Every button on these pages has one of these looks
 | Remove or delete | `button is-small is-text has-text-danger` | Remove, Delete, Withdraw, Delete from your page |
 | Delete a whole competition or club | `button is-small is-danger`, in a `comp-danger-zone` (red edge, red-outlined Delete), after typing "delete" (`typeToDelete`; the server checks the word too) | Delete the competition, Delete the club: set apart from every other remove, and never by accident (the owner, 2026-10-19) |
 | Quiet, a link that's a button | `button is-small is-text` | Untick all, Send all again, Make the change anyway |
-| Sets a state (On the day) | `button is-small is-state-done` / `is-state-stopped` | Here; Scratched, Missing |
+| Sets a state (On the day) | `button is-small is-state-done` / `is-state-stopped`, with `aria-pressed`: the marked one filled with a tick and sending nothing, the other faded, both where they always are | Here; Scratched, Missing |
 
 - Teal is the main action's colour, everywhere: not green, blue or yellow.
   A form has one main action; a second choice beside it is ordinary.

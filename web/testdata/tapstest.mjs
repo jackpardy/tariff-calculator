@@ -153,10 +153,12 @@ check('competing: Finished, marked', shownBy() === 'finish' && buttons[2].classL
 DayTaps.markFlight(form, [{ value: 'start' }], true);
 check('Next gymnast waiting: competing', shownBy() === 'finish');
 
-// A tap given up: its form back as it was before the tap, unless another
-// tap on it is still waiting.
+// A tap given up: its check-in's row back as it was before the tap, unless
+// another tap on it is still waiting.
 let replaced = null;
-const checkinForm = { tapShown: 'as it was', replaceWith: (el) => { replaced = el; } };
+const asItWas = {};
+const checkinRow = { tapShown: asItWas, hidden: true, replaceWith: (el) => { replaced = el; } };
+const checkinForm = { closest: (sel) => sel === '.comp-mark-row' ? { ...checkinRow, querySelector: () => null, querySelectorAll: () => [], dataset: {} } : null, toggleAttribute: () => {}, querySelectorAll: () => [] };
 ctx.CSS = { escape: (s) => s };
 ctx.document = {
     querySelectorAll: () => [],
@@ -165,7 +167,7 @@ ctx.document = {
 DayTaps.markWaiting([{ form: 'checkin:k' }], [{ form: 'checkin:k' }]);
 check('not while another tap on it waits', replaced === null);
 DayTaps.markWaiting([], [{ form: 'checkin:k' }, { form: 'flight:f' }]);
-check('a given-up tap\'s form is put back', replaced === 'as it was');
+check('a given-up tap\'s form is put back', replaced === asItWas && asItWas.hidden === true);
 check('and a flight\'s buttons as it was', shownBy() === 'start' && up.hidden);
 
 // A kept Warm-up over goes with when it was tapped.

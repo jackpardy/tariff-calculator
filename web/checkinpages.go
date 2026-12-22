@@ -49,7 +49,6 @@ func checkinOf(f competitions.ScheduledFlight, byID map[string]store.Entry, chec
 		c := checkins[id]
 		g := views.DayGymnast{
 			Entry: id, FlightGymnast: views.FlightGymnast{No: n + 1, Name: e.Entry.Gymnasts(), Club: clubOf(e)}, State: c.Status, Who: c.Who,
-			CanHere: c.Status != store.CheckedIn, CanScratch: c.Status != store.Scratched, CanClear: c.Status != "",
 		}
 		if len(keys[id]) > 0 {
 			g.Person = keys[id][0]
