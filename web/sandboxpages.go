@@ -147,11 +147,15 @@ func sandboxCards(l demo.Links) []views.SandboxCard {
 		}
 		return p.Name + ", " + p.Club
 	}
+	helpers := []views.SandboxLink{link("Checking cards", l.CardChecker), link("A chair of judges", l.Chair)}
+	if l.Marshal != "" { // not in a copy made before there was one
+		helpers = append(helpers, link("Marshals", l.Marshal))
+	}
 	cards := []views.SandboxCard{
 		{Role: "Organiser", Try: "Entries, the timetable and On the day: plan the timetable of the competition open for entries; run the day of the other, which is under way.",
 			Links: []views.SandboxLink{link("Entries open", l.Open.Organiser), link("On the day", l.Day.Organiser+"/day"), link("Its timetable", l.Day.Organiser+"/timetable")}},
-		{Role: "A helper", Try: "Check the gymnasts' cards while entries are open, or chair a panel's judges on the day.",
-			Links: []views.SandboxLink{link("Checking cards", l.CardChecker), link("A chair of judges", l.Chair)}},
+		{Role: "A helper", Try: "Check the gymnasts' cards while entries are open, or chair a panel's judges or marshal an area on the day.",
+			Links: helpers},
 		{Role: "A club admin", Who: who(l.CompSec), Try: "Set your club up: make roles and a link for each person on Settings. Enter your club's members and send the club's entries; send the organiser a message.",
 			Links: []views.SandboxLink{link("The club's page", l.CompSec.Link), link("Settings", l.CompSec.Link+"/settings")}},
 		{Role: "A coach", Who: who(l.Coach), Try: "Sign off your gymnasts' routines, and see the skills they're learning.",

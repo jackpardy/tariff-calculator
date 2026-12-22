@@ -48,6 +48,10 @@ func allowed(kind, pattern string) bool {
 		return !post || !(path == "/links" || path == "/links/{id}/remove" || path == "/ties/remove" || path == "/replace-link" || path == "/delete" || path == "/put-back" || path == "/ask-delete-now")
 	case store.LinkScreen:
 		return get && path == "/screen" // nothing else, not even flagging a concern
+	case store.LinkMarshal:
+		// On the day and what marking it needs, and feedback about the app:
+		// not telling anyone anything, nor flagging a concern.
+		return get && path == "/day" || post && (path == "/day/flight" || path == "/day/checkin" || path == "/day/clear" || path == "/day/officials" || path == "/day/up" || path == "/day/times" || path == "/feedback")
 	}
 	if post && (path == "/concerns" || path == "/feedback") {
 		return true // anyone can flag a concern, or send feedback about the app
@@ -78,6 +82,7 @@ func access(r *http.Request) views.Access {
 	l := linkOf(r)
 	return views.Access{
 		Who: l.Name, Organiser: l.Kind == store.LinkOrganiser,
+		Entries:   can(r, "GET", ""),
 		Settings:  can(r, "POST", "/deadline"),
 		Remove:    can(r, "POST", "/remove"),
 		Check:     can(r, "POST", "/entries/{id}/check"),
@@ -111,6 +116,10 @@ func (s *statusRecorder) WriteHeader(code int) {
 
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
+// onlyPage is the one page the links of a kind are for, where any other
+// address under them leads.
+var onlyPage = map[string]string{store.LinkScreen: "/screen", store.LinkMarshal: "/day"}
+
 // gate lets a request through to an admin route only by a link that can use
 // it, and records each change it makes in the competition's history. A
 // deleted competition's links go no further than deletedGate.
@@ -126,10 +135,10 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			return
 		}
 		if !allowed(link.Kind, pattern) {
-			// A venue screen's link only shows the screen: opened as given
-			// (or at any page), it goes there.
-			if link.Kind == store.LinkScreen && r.Method == http.MethodGet {
-				http.Redirect(w, r, adminPath(r.PathValue("token"))+"/screen", http.StatusFound)
+			// A venue screen's link only shows the screen, and a marshals'
+			// only On the day: opened as given (or at any page), it goes there.
+			if page := onlyPage[link.Kind]; page != "" && r.Method == http.MethodGet {
+				http.Redirect(w, r, adminPath(r.PathValue("token"))+page, http.StatusFound)
 				return
 			}
 			message(w, r, http.StatusForbidden, "Not with this link", "This link can't do that. Ask the organiser.")
@@ -246,7 +255,7 @@ func (p *competitionPages) describe(r *http.Request, c store.Competition, patter
 		}
 		return "Made it private"
 	case "/links":
-		return "Made a link for " + strings.TrimSpace(f("name")) + " (" + linkKinds[f("kind")] + ")"
+		return "Made a link for " + linkName(f("name"), f("kind")) + " (" + linkKinds[f("kind")] + ")"
 	case "/links/{id}/remove":
 		return "Removed a link"
 	case "/replace-link":
@@ -446,6 +455,16 @@ var linkKinds = map[string]string{
 	store.LinkTimetable:  "timetable and officials",
 	store.LinkChair:      "chairs of judges",
 	store.LinkScreen:     "venue screen",
+	store.LinkMarshal:    "marshals",
+}
+
+// linkName is what a new link is called: as typed, or for the marshals', which
+// needs no other name, theirs if nothing was.
+func linkName(typed, kind string) string {
+	if name := strings.TrimSpace(typed); name != "" || kind != store.LinkMarshal {
+		return name
+	}
+	return views.MarshalsLink
 }
 
 func (p *competitionPages) registerAccess(handle func(string, http.HandlerFunc)) {
@@ -463,7 +482,7 @@ func (p *competitionPages) addLink(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	name := strings.TrimSpace(r.FormValue("name"))
+	name := linkName(r.FormValue("name"), r.FormValue("kind"))
 	if name == "" || len([]rune(name)) > 60 || linkKinds[r.FormValue("kind")] == "" {
 		noteRefused(w)
 		backToSettings(w, r, "Give the link a name (who it's for) and say what it can do.")

@@ -21,6 +21,7 @@ const (
 	LinkTimetable  = "timetable"  // the timetable and officials, and see the entries
 	LinkChair      = "chair"      // chairs of judges: see the entries and print the timetable's sheets
 	LinkScreen     = "screen"     // a venue screen: what's on each area now and next, and nothing else
+	LinkMarshal    = "marshal"    // marshals: run On the day, and nothing else
 )
 
 // MaxLinks is how many extra links a competition can have.
@@ -96,7 +97,7 @@ func (s *Store) adminVia(ctx context.Context, personal, id string) (Competition,
 // kept only as a hash: shown once, like the admin link.
 func (s *Store) AddLink(ctx context.Context, competitionID, name, kind string) (Link, string, error) {
 	switch kind {
-	case LinkEverything, LinkCards, LinkTimetable, LinkChair, LinkScreen:
+	case LinkEverything, LinkCards, LinkTimetable, LinkChair, LinkScreen, LinkMarshal:
 	default:
 		return Link{}, "", errors.New("unknown kind of link")
 	}

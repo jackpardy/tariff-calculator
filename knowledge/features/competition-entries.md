@@ -183,9 +183,11 @@ pages (`allowed` in `web/access.go`) except the venue screen link.
 
 On the Settings page the organiser makes **links for helpers**, each
 named (who it's for) and of a kind: **checking cards** (see the entries,
-mark cards checked with notes, review videos), **chairs of judges** (see
-the entries, print the chair of judges, score and marshal sheets and the
-panel timeline), **timetable and officials** (plan, change and publish
+mark cards checked with notes, review videos), **marshals** (see
+[below](#the-marshals-link); named **Marshals** unless given another name),
+**chairs of judges** (run On the day, see the entries, print the chair of
+judges, score and marshal sheets and the panel timeline, and send desk
+messages), **timetable and officials** (plan, change and publish
 them, Notify now, see the entries), **venue screen** (see
 [the venue screen](#the-venue-screen); it can open that page and nothing
 else, not even the dashboard or flagging a concern) and **everything but
@@ -205,7 +207,18 @@ something already removed): a handler that refuses says so with
 answer of 400 or more, or a page that only asks first, is left out too. The
 club's history, under club links, is kept the same way.
 
-**Concerns:** anyone with an admin link can **flag a concern**, on an entry
+<a id="the-marshals-link"></a>**The marshals' link** (`store.LinkMarshal`)
+runs On the day and nothing else: the page and each area's, gymnasts' and
+officials' check-in, Started, Warm-up over, Finished and Undo, who's up,
+"still officiating" and "still competing", and correcting a flight's times
+(and Feedback about the app, which every page has). No entries, people,
+sheets, cards, concerns, desk messages (Notify on a row included), telling
+everyone, or settings. It has no menu, names are plain text, and opening the
+link, or any other page under it, goes to On the day; a change it may not
+make is refused. Before the timetable is published it says so. On the day
+links to no printed sheet, so the link prints none.
+
+**Concerns:** anyone with an admin link that sees the entries can **flag a concern**, on an entry
 or generally (**Flag a concern**, a button opening the form). They share a
 list with [messages to the organiser](#messages-to-the-organiser): the
 dashboard lists the open ones under a **Messages and concerns** heading with
@@ -236,7 +249,7 @@ admin page.
 **Who reads them.** Only the organiser's and the co-organisers'
 (everything) links see a message, its replies, the organiser's note on
 resolving it and any count of it, because only they can resolve concerns.
-The helper links (card checking, chairs of judges, timetable, venue screen)
+The helper links (card checking, chairs of judges, timetable)
 see the concerns helpers flagged, never the messages: they share a table
 (`concerns`, [ADR 0009](../../docs/adr/0009-helper-links.md)), but
 `concernViews` in `web/access.go` leaves messages out unless the link may
@@ -1937,7 +1950,8 @@ which ("..., from flight 2", "..., on flights 1 and 3").
 ## On the day: flights started and finished
 
 Once the timetable is published, **On the day** (a button on the entries
-page, and `/day` under the admin link) is where the marshal or chair of
+page, and `/day` under the admin link; the
+[marshals' link](#the-marshals-link) opens here) is where the marshal or chair of
 judges records what really happened. It shows one day at a time (today's if
 today is a day of the timetable, else the first; tabs switch), as an
 **overview** of the areas with flights that day: a card for each, with how

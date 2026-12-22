@@ -11,6 +11,7 @@ import (
 type Access struct {
 	Who       string // the link's name, "Organiser" for the admin link
 	Organiser bool   // the admin link: links, replacing it, deleting
+	Entries   bool   // the entries, on the competition's first page
 	Settings  bool   // the competition's settings
 	Remove    bool   // removing, holding and restoring entries
 	Check     bool   // checking cards and reviewing videos
@@ -36,10 +37,15 @@ type LinkKind struct {
 	Value, Label, Help string
 }
 
+// MarshalsLink is what the marshals' link is called unless it's given another
+// name.
+const MarshalsLink = "Marshals"
+
 // LinkKinds are the kinds of extra link, in the order offered.
 var LinkKinds = []LinkKind{
 	{"cards", "Checking cards", "For difficulty judges: see every entry, mark cards checked with notes, review videos."},
-	{"chair", "Chairs of judges", "See every entry and print the timetable's sheets (chair of judges, score sheets, marshal); flag concerns."},
+	{"marshal", "Marshals", "Run On the day and nothing else: check gymnasts and officials in, Started, Finished, who's up. No cards, fees or settings."},
+	{"chair", "Chairs of judges", "Run On the day (check-in, Started, Finished), see every entry, print the sheets, send desk messages; flag concerns."},
 	{"timetable", "Timetable and officials", "Plan, change and publish the timetable and the officials, and see the entries."},
 	{"everything", "Everything but links and deleting", "A co-organiser: all you can do, except making or removing links, replacing the admin link and deleting the competition."},
 	{"screen", "Venue screen", "For a screen at the venue: shows what's on each area now and next, and nothing else."},
@@ -49,7 +55,7 @@ var LinkKinds = []LinkKind{
 templ linksBox(base string, links []LinkView) {
 	<div class="mb-4">
 		<p class="label is-small mb-1">Links for your helpers</p>
-		<p class="help mb-2">Each can do only part of what your admin link can, and the history says which link made each change. Anyone can flag a concern for you.</p>
+		<p class="help mb-2">Each can do only part of what your admin link can, and the history says which link made each change. Those who see the entries can flag a concern for you.</p>
 		if len(links) > 0 {
 			// A row each, Remove always at the right.
 			<ul class="mb-2">
@@ -74,14 +80,22 @@ templ linksBox(base string, links []LinkView) {
 		@opens("", "", "Make a link", len(links) == 0) {
 			<form method="post" action={ templ.SafeURL(base + "/links") }>
 				<div class="field">
-					<input class="input is-small" name="name" required maxlength="60" placeholder="Who it's for, e.g. Difficulty judges" aria-label="Who the link is for"/>
+					<input class="input is-small" name="name" required maxlength="60" placeholder="Who it's for, e.g. Difficulty judges" aria-label="Who the link is for" data-link-name/>
 				</div>
 				// The choices smaller than the box's heading, under one of their own.
 				<fieldset class="field">
 					<legend class="label is-small mb-1">What it can do</legend>
 					for i, k := range LinkKinds {
 						<label class="radio is-block mb-1 ml-0 is-size-7">
-							<input type="radio" name="kind" value={ k.Value } checked?={ i == 0 }/>
+							<input
+								type="radio"
+								name="kind"
+								value={ k.Value }
+								checked?={ i == 0 }
+								if k.Value == "marshal" {
+									data-name={ MarshalsLink }
+								}
+							/>
 							<span class="has-text-weight-semibold">{ k.Label }</span> <span class="has-text-grey">{ k.Help }</span>
 						</label>
 					}

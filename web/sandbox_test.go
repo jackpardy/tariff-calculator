@@ -190,7 +190,7 @@ func TestSandboxSeed(t *testing.T) {
 
 	// The start page lists the copy's links, and says notifications are off.
 	page := do(t, s.h, http.MethodGet, "/sandbox", nil).Body.String()
-	for _, want := range []string{l.Open.Organiser, l.Day.Organiser + "/day", l.CardChecker, l.Chair, l.CompSec.Link, l.Coach.Link, l.Member.Link,
+	for _, want := range []string{l.Open.Organiser, l.Day.Organiser + "/day", l.CardChecker, l.Chair, l.Marshal, l.CompSec.Link, l.Coach.Link, l.Member.Link,
 		l.Own.Link, l.OwnSignoff, l.Screen, l.Open.Enter, html.EscapeString(views.NotificationsOff)} {
 		if want == "" || !strings.Contains(page, want) {
 			t.Errorf("the start page doesn't have %q", want)
@@ -198,7 +198,7 @@ func TestSandboxSeed(t *testing.T) {
 	}
 	// Every link on it opens.
 	for _, href := range []string{l.Open.Organiser, l.Day.Organiser + "/day", l.CardChecker, l.Chair, l.CompSec.Link, l.Coach.Link, l.Member.Link,
-		l.Member.Link + "/competitions/" + l.Day.ID + "/day", l.Own.Link, l.OwnSignoff, l.Screen + "/screen", l.Open.Enter} {
+		l.Member.Link + "/competitions/" + l.Day.ID + "/day", l.Own.Link, l.OwnSignoff, l.Marshal + "/day", l.Screen + "/screen", l.Open.Enter} {
 		if rec := do(t, s.h, http.MethodGet, href, nil); rec.Code != http.StatusOK {
 			t.Errorf("%s: %d", href, rec.Code)
 		}

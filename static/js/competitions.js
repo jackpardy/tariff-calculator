@@ -1317,6 +1317,16 @@
         }
     }
 
+    // The marshals' link needs no name of its own: choosing it fills one in
+    // (data-name), unless something has been typed, and choosing another kind
+    // takes it out again.
+    document.addEventListener('change', (event) => {
+        if (!event.target.matches('input[type="radio"][name="kind"]')) return;
+        const name = event.target.form.querySelector('[data-link-name]');
+        if (!name || (name.value !== '' && name.value !== name.dataset.filled)) return;
+        name.value = name.dataset.filled = event.target.dataset.name || '';
+    });
+
     document.addEventListener('DOMContentLoaded', () => {
         keepOffline();
         listTools();

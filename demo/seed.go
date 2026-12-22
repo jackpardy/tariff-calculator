@@ -411,6 +411,7 @@ type made struct {
 	name, admin, id     string // the organiser's link and the competition's id
 	enter               string // the link to enter on one's own
 	judges, chairs      string // helpers' links: checking cards, and chairs of judges
+	marshals            string // the marshals' link
 	screen              string // the venue screen's link
 	runs                []clubRun
 	owns                []string // the entries of gymnasts on their own (their entry links)
@@ -831,6 +832,7 @@ func (s *seeder) run(out io.Writer) error {
 	}
 	judges, chairs := helper("Difficulty judges", "cards"), helper("Chairs of judges", "chair")
 	helper("Timetable team", "timetable")
+	marshals := helper("Marshals", "marshal")
 	screen := helper("Venue screen", "screen")
 	entryLinks := regexp.MustCompile(`href="`+regexp.QuoteMeta(admin)+`/entries/([^"#]+)"`).FindAllStringSubmatch(s.get(admin), 4)
 	for i, m := range entryLinks {
@@ -881,7 +883,7 @@ func (s *seeder) run(out io.Writer) error {
 		return s.err
 	}
 
-	s.made = made{name: s.v.name, admin: admin, id: compID, enter: enter, judges: judges, chairs: chairs, screen: screen,
+	s.made = made{name: s.v.name, admin: admin, id: compID, enter: enter, judges: judges, chairs: chairs, marshals: marshals, screen: screen,
 		runs: runs, owns: owns, ownPage: ownPage, ownSignoff: ownSignoff, ownName: ownName}
 	fmt.Fprintf(out, "Made %s: %d club members and 6 gymnasts on their own.\n\n", s.v.name, len(everyone))
 	fmt.Fprintf(out, "Organiser (dashboard):  %s\n", admin)
@@ -889,6 +891,7 @@ func (s *seeder) run(out io.Writer) error {
 	fmt.Fprintf(out, "Officials:              %s/officials\n", admin)
 	fmt.Fprintf(out, "Difficulty judges:      %s\n", judges)
 	fmt.Fprintf(out, "Chairs of judges:       %s\n", chairs)
+	fmt.Fprintf(out, "Marshals:               %s\n", marshals)
 	fmt.Fprintf(out, "Venue screen:           %s\n\n", screen)
 	fmt.Fprintln(out, "Clubs (club admin pages):")
 	for _, c := range clubAdmins {

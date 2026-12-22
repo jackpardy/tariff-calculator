@@ -101,7 +101,10 @@ func orgMenu(base string, a views.Access, m menuState, current string) []views.M
 	}
 
 	// A section's first page has a name of its own, not the section's again.
-	entries := []views.MenuItem{item("All entries", menuEntries, "")}
+	var entries []views.MenuItem
+	if a.Entries {
+		entries = append(entries, item("All entries", menuEntries, ""))
+	}
 	if a.People {
 		entries = append(entries, item("People", menuPeople, ""))
 	}

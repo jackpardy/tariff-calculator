@@ -138,9 +138,10 @@ copy full of made-up clubs and gymnasts, with a link for each role.
   close (a level change, a routine change, or both), each with its own fee
   charged only if accepted, and whether a coach must sign it off first.
   Entries, changes and sign-offs can each close at their own time.
-- **Links for helpers**: give those checking cards, chairs of judges, the
-  timetable team, a venue screen or a co-organiser a link of their own; every
-  change is listed in a history, and anyone with a link can flag a concern.
+- **Links for helpers**: give those checking cards, marshals, chairs of
+  judges, the timetable team, a venue screen or a co-organiser a link of their
+  own; every change is listed in a history, and helpers who see the entries can
+  flag a concern.
 - **Tell the organiser**: members, coaches, comp secs and gymnasts send the
   organiser a message from their pages, named, and about any of their
   entries or whole events if they choose; it joins the concerns on the

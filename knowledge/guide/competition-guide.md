@@ -188,9 +188,12 @@ pair's one routine), checked as the Routine Builder checks them.
   or remove its entries and plan again; no seat problems are shown for them.
 - **Links for your helpers** (under **Links** on the Settings page): tap
   **Make a link**, name it (who it's for) and choose what it can do: **Checking cards** (for
-  difficulty judges: check cards, add notes, review videos), **Chairs of
-  judges** (see the entries and print the chair of judges, score and
-  marshal sheets), **Timetable and officials**, **Venue screen** (for a
+  difficulty judges: check cards, add notes, review videos), **Marshals**
+  (On the day and nothing else: check gymnasts and officials in, Started,
+  Finished, who's up; no entries, cards, fees or settings. The name is filled
+  in for you), **Chairs of judges** (run On the day, see the entries, print
+  the chair of judges, score and marshal sheets, send desk messages and flag
+  concerns), **Timetable and officials**, **Venue screen** (for a
   screen at the venue: what's on each area now and next, and nothing else; see
   [On the day](#on-the-day-venue-screen) below), or **Everything but links
   and deleting** (a co-organiser). Copy the link straight away: it's shown
@@ -262,8 +265,8 @@ pair's one routine), checked as the Routine Builder checks them.
   their own can **Tell the organiser** something from their pages for the
   competition ("my surname is spelled wrong on the timetable"), with their
   name and club, and the entries or events it's about if they choose
-  ([how](#tell-the-organiser)). Anyone with one of your links can **Flag a
-  concern**, about an entry or generally ("element 7 isn't on the card"). A
+  ([how](#tell-the-organiser)). Anyone with one of your links that sees the
+  entries can **Flag a concern**, about an entry or generally ("element 7 isn't on the card"). A
   chip at the top of the entries page says how many are open and goes to
   them, listed at the foot of the page, each with who sent it. A message
   says **Waiting for you** until you answer: tap **Received** to let them

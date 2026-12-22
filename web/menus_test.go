@@ -63,7 +63,7 @@ func TestOrgMenuByAccess(t *testing.T) {
 		}
 		return "-"
 	}
-	all := views.Access{Organiser: true, Settings: true, Timetable: true, Sheets: true, Officials: true, Coaches: true, Day: true, Desk: true, Screen: true, People: true}
+	all := views.Access{Organiser: true, Entries: true, Settings: true, Timetable: true, Sheets: true, Officials: true, Coaches: true, Day: true, Desk: true, Screen: true, People: true}
 	m := menuState{Published: true, Planned: true, ApproveCoaches: true, LateWaiting: 2, CoachesWaiting: 3}
 	menu := orgMenu(base, all, m, menuLate)
 	if got := labels(menu); got != "Entries, Timetable, On the day, Settings" {
@@ -91,6 +91,10 @@ func TestOrgMenuByAccess(t *testing.T) {
 	if got := items(orgMenu(base, views.Access{Screen: true, Day: true}, m, menuScreen), "Entries"); strings.Contains(got, "People") {
 		t.Errorf("the venue screen's menu: %s", got)
 	}
+	// One that runs On the day alone has that page alone, so no menu is drawn.
+	if marshals := orgMenu(base, views.Access{Day: true}, m, menuDay); len(marshals) != 1 || labels(marshals) != "On the day" || items(marshals, "On the day") != "Areas" {
+		t.Errorf("the marshals' menu: %+v", marshals)
+	}
 
 	// Not yet published, planned or approving coaches: those pages aren't offered.
 	menu = orgMenu(base, all, menuState{}, menuEntries)
@@ -116,18 +120,18 @@ func TestOrgMenuByAccess(t *testing.T) {
 	}
 
 	// A link for checking cards sees entries and history.
-	cards := views.Access{Check: true, People: true}
+	cards := views.Access{Entries: true, Check: true, People: true}
 	if got := labels(orgMenu(base, cards, m, menuEntries)); got != "Entries" {
 		t.Errorf("a cards link: %s", got)
 	}
 	// A chair of judges: the sheets are buttons on the entries page, not in the menu.
-	chair := views.Access{Sheets: true, Day: true, Desk: true, Screen: true, People: true}
+	chair := views.Access{Entries: true, Sheets: true, Day: true, Desk: true, Screen: true, People: true}
 	menu = orgMenu(base, chair, m, menuEntries)
 	if got := labels(menu); got != "Entries, On the day" {
 		t.Errorf("a chair's link: %s", got)
 	}
 	// Timetable team: the timetable and officials, not settings.
-	team := views.Access{Timetable: true, Sheets: true, Officials: true, Day: true, Desk: true, Screen: true, People: true}
+	team := views.Access{Entries: true, Timetable: true, Sheets: true, Officials: true, Day: true, Desk: true, Screen: true, People: true}
 	if got := labels(orgMenu(base, team, m, menuEntries)); got != "Entries, Timetable, On the day" {
 		t.Errorf("a timetable link: %s", got)
 	}
