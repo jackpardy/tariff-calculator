@@ -27,8 +27,8 @@ type Area struct {
 	Discipline string `json:"discipline"` // Trampoline, Tumbling or DMT
 }
 
-// AreaDiscipline is the discipline of the areas that run a discipline, and
-// of the qualifications its coaches need: trampoline for synchro.
+// AreaDiscipline is the discipline of the areas that run a discipline:
+// trampoline for synchro.
 func AreaDiscipline(discipline string) string {
 	if discipline == Synchro {
 		return Trampoline

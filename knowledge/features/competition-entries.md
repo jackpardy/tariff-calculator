@@ -2741,13 +2741,7 @@ Where a competition requires it, each entry needs a coach's **sign-off**
   approves them again with their sign-offs before (`undo=coach-<id>`). Turning approval on where entries are signed off by
   coaches not approved asks first, saying how many entries that leaves
   waiting for a coach's sign-off (`waitingOnApproval`,
-  `Store.UnapprovedSignoffs`). An approval covers the **disciplines** the
-  coach has sent a qualification in (synchro by trampoline's), or all of them
-  where they have none and were approved anyway, and never their **own
-  entries**, a pair they're the partner in included (`signsFor`, 2026-12-22).
-  An entry it doesn't cover says why on its row and page, isn't one of those
-  waiting for them, and tells the member it needs another coach. Sign-offs
-  given before stay. A sign-off records which
+  `Store.UnapprovedSignoffs`). A sign-off records which
   coach gave it (`signed_coach`); it counts only while that coach is
   approved, worked out as entries are read, so nothing is erased. An
   unapproved coach sees why on their page and can't sign off; the

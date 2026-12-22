@@ -184,32 +184,6 @@ func (s *Store) CoachEntries(ctx context.Context, c Coach) ([]MemberEntry, error
 	return s.memberEntries(ctx, coachSees, c.ID, c.ClubID)
 }
 
-// CoachOwn are a coach's own entries, for those they can't sign off: the
-// members of their club who are them (ADR 0010), and the pairs they're the
-// confirmed partner in.
-func (s *Store) CoachOwn(ctx context.Context, c Coach) (members []string, pairs []PairEntry, err error) {
-	if c.PersonID == "" {
-		return nil, nil, nil
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM members WHERE club_id = $1 AND person_id = $2`, c.ClubID, c.PersonID)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, nil, err
-		}
-		members = append(members, id)
-	}
-	if err := rows.Err(); err != nil || len(members) == 0 {
-		return members, nil, err
-	}
-	pairs, err = s.pairEntries(ctx, `%s.partner_member IN (SELECT id FROM members WHERE club_id = $1 AND person_id = $2)`, c.ClubID, c.PersonID)
-	return members, pairs, err
-}
-
 // SignOff records a coach's sign-off of a member's entry for a competition
 // (signed false: not yet), under the coach's name, with a note for the member
 // and comp sec. The coach must see the member and be one the club lets sign

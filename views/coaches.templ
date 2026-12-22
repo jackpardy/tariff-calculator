@@ -156,7 +156,6 @@ type CoachRow struct {
 	Problems      int
 	Signoff       SignoffView
 	Open          string // the entry's page
-	Cannot        string // why this coach can't sign it off, where they can others there
 	Unsent        string // what became of a change or entry that wasn't sent before it closed
 	List          ListRow // what the list's search and filters see
 }
@@ -241,9 +240,6 @@ templ CoachHome(p CoachPage) {
 												@StateChip(signoffState(r.Signoff))
 											} else {
 												@signoffLine(SignoffView{Signed: r.Signoff.Signed, By: r.Signoff.By, Unapproved: r.Signoff.Unapproved, Again: r.Signoff.Again})
-											}
-											if r.Cannot != "" {
-												<p class="is-size-7">{ r.Cannot }</p>
 											}
 										</td>
 									</tr>

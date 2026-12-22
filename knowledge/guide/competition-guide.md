@@ -307,10 +307,7 @@ pair's one routine), checked as the Routine Builder checks them.
   gave still count; **Ask for these to be signed off again** on their row
   (asking first, naming the entries) sends those entries back to waiting for
   another coach's sign-off, telling the club and gymnasts why (late requests
-  they signed too). Approving a coach covers the disciplines they've sent a
-  qualification in (trampoline's covers synchro), or every discipline if they
-  have none and you approve them anyway. They can't sign off their own
-  entries. Only approved coaches can sign off, and only their
+  they signed too). Only approved coaches can sign off, and only their
   sign-offs count:
   an entry signed off by anyone else says so. **Withdraw approval** stops a
   coach's sign-offs counting, at once, with **Undo** in the note that says

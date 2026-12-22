@@ -296,7 +296,7 @@ Dates are when built, where known.
 - [A lost organiser or club admin link](operations/deploy.md#a-lost-organiser-or-club-admin-link): the maintainer's `find` and `new-admin-link` commands (2026-11-13).
 - [Tests started from a migrated copy](architecture/testing.md#the-test-kit): the race job went from about 13 minutes to about 4 on a laptop (2026-12-06).
 - [Every page usable on a phone](architecture/ui.md#fields-and-taps-on-an-iphone), the organiser's too, with what only Safari on an iPhone does (2026-12-22).
-- Small faults found by the November and December reviews: approval by [discipline, never a coach's own entry](features/competition-entries.md#coaches-coach-link), publishing that asks about someone in two places, club links after closing, and nine smaller (2026-12-22).
+- Small faults found by the November and December reviews: [publishing](features/competition-entries.md#timetable-adr-0005-step-4) that asks about someone in two places, club links after closing, and nine smaller (2026-12-22).
 - The server's access log no longer keeps secret links, and the load test passes there with 800 people (2026-12-06).
 
 [^tramponline]: TrampOnline (online entries and scoring)

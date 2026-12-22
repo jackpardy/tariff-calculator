@@ -34,24 +34,10 @@ func (p *competitionPages) registerApprovals(handle func(string, http.HandlerFun
 func coachDisciplines(c competitions.Competition) []string {
 	var out []string
 	for _, d := range c.Disciplines() {
-		if d = competitions.AreaDiscipline(d); !slices.Contains(out, d) {
-			out = append(out, d)
+		if d == competitions.Synchro {
+			d = competitions.Trampoline
 		}
-	}
-	return out
-}
-
-// approvedIn are the disciplines a coach's approval covers, of those the
-// competition asks about: the ones they've sent a qualification in, as their
-// row on the Coaches page lists them (meets). It's nil for all of them, where
-// they have none: the organiser saw that, and approved them anyway.
-func approvedIn(c competitions.Competition, s store.SentCoach) []string {
-	var out []string
-	for _, d := range coachDisciplines(c) {
-		if slices.ContainsFunc(s.Qualifications, func(cq store.CoachQualification) bool {
-			q, ok := competitions.QualificationByKey(cq.Qualification)
-			return ok && q.Meets(d, 0)
-		}) {
+		if !slices.Contains(out, d) {
 			out = append(out, d)
 		}
 	}
@@ -92,11 +78,6 @@ func askedLevels(c competitions.Competition) string {
 // qualification in, whether it meets the level, e.g. "Trampoline Level 2 ✓";
 // with none in any of them, each is a ✗.
 func meets(c competitions.Competition, keys []string) []string {
-	return meetsIn(c, coachDisciplines(c), keys)
-}
-
-// meetsIn is meets for some of the disciplines the competition asks about.
-func meetsIn(c competitions.Competition, disciplines, keys []string) []string {
 	var quals []competitions.Qualification
 	for _, k := range keys {
 		if q, ok := competitions.QualificationByKey(k); ok {
@@ -107,8 +88,8 @@ func meetsIn(c competitions.Competition, disciplines, keys []string) []string {
 	has := func(d string) bool {
 		return slices.ContainsFunc(quals, func(q competitions.Qualification) bool { return q.Meets(d, 0) })
 	}
-	coaches := slices.ContainsFunc(disciplines, has)
-	for _, d := range disciplines {
+	coaches := slices.ContainsFunc(coachDisciplines(c), has)
+	for _, d := range coachDisciplines(c) {
 		if coaches && !has(d) {
 			continue // a discipline they don't coach
 		}
@@ -266,8 +247,7 @@ func (p *competitionPages) renderApprovals(w http.ResponseWriter, r *http.Reques
 			row := views.ApprovalRow{ID: n.EntryID, Anchor: "named-" + n.EntryID, Name: n.Name + ", coach of " + n.Gymnast, Person: personPath(base, store.NamedCoachKey(n.Name)), Action: base + "/entry-coaches/" + n.EntryID,
 				Status: coachStatus(n.Status), Approved: n.Approved(), Withdrawn: n.Status == store.CoachWithdrawn, Note: n.Note,
 				Qualifications: []views.ApprovalQualification{{Name: qualificationName(n.Qualification), Certificate: base + "/entry-coaches/" + n.EntryID + "/certificate"}},
-				// Named for one entry: whether they're qualified in its discipline.
-				Meets: meetsIn(c.Competition, []string{competitions.AreaDiscipline(n.Discipline)}, []string{n.Qualification})}
+				Meets:          meets(c.Competition, []string{n.Qualification})}
 			row.List = views.ListRow{Name: row.Name, Values: map[string][]string{"club": {individualsClub}, "status": {coachStatusValue(n.Status)}}}
 			individuals.Coaches = append(individuals.Coaches, row)
 		}

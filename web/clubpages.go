@@ -595,9 +595,8 @@ type clubCompetitionCtx struct {
 	ours                   map[string]bool
 	byID                   map[string]store.Member
 	seen                   *competitionsSeen
-	sent                   map[string]store.SentCoach // coaches sent to it, where it approves them
-	home                   bool                       // the counts alone (views.ClubAdmin): faster with many entries
-	enter, fees, organiser bool                       // link role permissions (ADR 0015)
+	home                   bool // the counts alone (views.ClubAdmin): faster with many entries
+	enter, fees, organiser bool // link role permissions (ADR 0015)
 }
 
 func (p *competitionPages) clubCompetitions(r *http.Request, club store.Club, base string, members []store.Member, coaches []store.Coach,
@@ -649,11 +648,6 @@ func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompet
 	sent, err := p.entriesOf(ctx, c.ID)
 	if err != nil {
 		return views.ClubCompetition{}, err
-	}
-	if !ccCtx.home {
-		if ccCtx.sent, err = p.coachesSent(ctx, c, club.ID); err != nil {
-			return views.ClubCompetition{}, err
-		}
 	}
 	now := p.now()
 	cc := views.ClubCompetition{ID: c.ID, Competition: summary(c, now), ApproveCoaches: c.ApproveCoaches && c.Signoff,
@@ -763,15 +757,6 @@ func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompet
 	return cc, nil
 }
 
-// coachesSent are a club's coaches sent to a competition that approves them,
-// by coach; none where it doesn't.
-func (p *competitionPages) coachesSent(ctx context.Context, c store.Competition, clubID string) (map[string]store.SentCoach, error) {
-	if !c.Signoff || !c.ApproveCoaches {
-		return nil, nil
-	}
-	return p.st.ClubSentCoaches(ctx, clubID, c.ID)
-}
-
 // clubEntryRow builds one member's entry row for a club competition table and
 // reports whether the entry still needs to be sent to the competition.
 func (p *competitionPages) clubEntryRow(ctx context.Context, ccCtx clubCompetitionCtx, c store.Competition, cc views.ClubCompetition, now time.Time,
@@ -784,8 +769,7 @@ func (p *competitionPages) clubEntryRow(ctx context.Context, ccCtx clubCompetiti
 	row := views.ClubEntryRow{Member: e.MemberName, Level: e.Entry.Event(), Status: "Sent", Note: e.Note, Signoff: memberSignoff(c.Competition, e)}
 	// Who signs it off, only where no one can: it's the same on every row otherwise.
 	if !cc.NoSigner {
-		whoSignsOff(&row.Signoff, ccCtx.byID[e.MemberID], ccCtx.coaches, ccCtx.club.CoachesSeeAll, ccCtx.base+"/coaches",
-			barredFrom(c, ccCtx.sent, ccCtx.byID[e.MemberID], e.Discipline))
+		whoSignsOff(&row.Signoff, ccCtx.byID[e.MemberID], ccCtx.coaches, ccCtx.club.CoachesSeeAll, ccCtx.base+"/coaches")
 		if row.Signoff.Coaches == "" {
 			row.Signoff.Waiting = ""
 		}
@@ -1092,12 +1076,7 @@ func (p *competitionPages) renderMemberEdit(w http.ResponseWriter, r *http.Reque
 				failed(w, r, err)
 				return
 			}
-			sent, err := p.coachesSent(r.Context(), c, club.ID)
-			if err != nil {
-				failed(w, r, err)
-				return
-			}
-			whoSignsOff(&signoff, m, coaches, club.CoachesSeeAll, clubCoachesPath(r.PathValue("token")), barredFrom(c, sent, m, existing.Discipline))
+			whoSignsOff(&signoff, m, coaches, club.CoachesSeeAll, clubCoachesPath(r.PathValue("token")))
 		}
 		shown.Signoff = signoff
 		page.Card = &shown
@@ -1750,7 +1729,6 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 	var sent []store.Entry
 	var latestLate map[string]store.LateRequest
 	var coaches []store.Coach // who can sign off, read once an entry needs it
-	var coachesSent map[string]store.SentCoach
 	seeAll := false
 	disciplines := c.Disciplines()
 	entered := 0
@@ -1809,11 +1787,8 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 				if seeAll, err = p.st.CoachesSeeAll(ctx, m.ClubID); err != nil {
 					return mc, err
 				}
-				if coachesSent, err = p.coachesSent(ctx, c, m.ClubID); err != nil {
-					return mc, err
-				}
 			}
-			whoSignsOff(&signoff, m, coaches, seeAll, "", barredFrom(c, coachesSent, m, d))
+			whoSignsOff(&signoff, m, coaches, seeAll, "")
 			withSignoff(&shown, signoff)
 			if warn, err := seen.pairWarning(c.ID, copyID); err != nil {
 				return mc, err

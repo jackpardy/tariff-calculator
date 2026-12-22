@@ -1,4 +1,3 @@
-* **Update**: Where a competition approves coaches, [an approval covers the disciplines the coach is qualified in](features/competition-entries.md#coaches-coach-link), and never their own entries.
 * **Update**: [Publishing](features/competition-entries.md#timetable-adr-0005-step-4) a timetable that has someone in two places at once says who first.
 * **Update**: Once entries have closed, a [club link](features/competition-entries.md#club-roles-and-links-adr-0015) enters no new club, unless late entries are taken; and its notice says what members can do.
 * **Update**: A [desk message](features/competition-entries.md#messages-from-the-organisers-desk) to chosen people says who it's for, on their club's and coach's pages and in their emails.
