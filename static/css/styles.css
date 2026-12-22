@@ -938,7 +938,9 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 /* Notify's summary takes no more of the line than Undo does. */
 .comp-mark-row .comp-notify > summary { display: flex; justify-self: start; }
 .comp-mark-row .comp-notify > summary::before { content: none; }
-#day-areas .comp-mark .button { width: 4.75rem; min-height: 3rem; padding-left: 0; padding-right: 0; }
+/* Each a fixed width, the longer words' wider, so "✓ Scratched" has room around it. */
+#day-areas .comp-mark .button { width: 4.25rem; min-height: 3rem; padding-left: 0; padding-right: 0; }
+#day-areas .comp-mark .button.is-state-stopped { width: 5.25rem; }
 /* The one that's marked is filled, with a tick; the other stays in its place, faded. */
 .button.is-state-done[aria-pressed="true"] { background-color: var(--state-done-ink); color: #fff; cursor: default; }
 .button.is-state-stopped[aria-pressed="true"] { background-color: var(--state-stopped-ink); color: #fff; cursor: default; }
