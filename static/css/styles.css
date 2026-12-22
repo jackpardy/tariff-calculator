@@ -1039,6 +1039,7 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
     .screen-grid { grid-template-columns: repeat(var(--tall-columns), minmax(0, 1fr)); grid-template-rows: repeat(var(--tall-rows), minmax(0, 1fr)); }
     .screen-card, .screen-rows-2 .screen-card { display: flex; flex-direction: column; }
     .screen-rows-2 .screen-next { border-left: 0; border-top: 2px solid #ddd; }
+    .screen-size-1 .screen-names { columns: 1; }
     .screen-tall-side .screen-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: auto minmax(0, 1fr); }
     .screen-tall-side .screen-card > .screen-band { grid-column: 1 / -1; }
     .screen-tall-side .screen-next { border-top: 0; border-left: 2px solid #ddd; }

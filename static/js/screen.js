@@ -174,7 +174,7 @@
         const shown = (part, what) => [...part.querySelectorAll(what)].filter((e) => e.getClientRects().length);
         const em = (e) => parseFloat(getComputedStyle(e).fontSize);
         const extraLines = (e) => Math.max(0, Math.round(e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight))
-            - (e.querySelector('.screen-half') ? 2 : 1));
+            - (e.textContent.includes(' & ') ? 2 : 1));
         const state = (part) => ({
             tall: overflows(part),
             wide: part.scrollWidth > part.clientWidth + 1 || shown(part, names).some((e) => e.scrollWidth > e.clientWidth + 1),

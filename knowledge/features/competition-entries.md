@@ -2391,7 +2391,7 @@ today) is a slim strip along the bottom in its colour: "Next: … · warm-up
 one row of up to four, else two rows (seven busy areas, as at ISTO, are two
 rows of four). If every area is quiet they all keep their cards. A screen
 stood on its end (a portrait TV) has fewer across and more down: one, up to
-three busy areas, else two. Text scales with the screen's width, and fewer
+three busy areas, else two; its lists of names are always one column. Text scales with the screen's width, and fewer
 cards get bigger text.
 
 **Within a card.** With nothing on now, the whole card is what's next. With a
