@@ -42,6 +42,8 @@ self.addEventListener('notificationclick', (event) => {
 // secret-link pages, on their own phone. Only pages (text/html) are kept, not
 // files such as certificates, CSVs or calendars, which are sent no-store and
 // stay out of the cache.
+// competitions.js takes a link's pages out of this cache too (Remove from this
+// device), so it knows the name.
 const PAGES = 'pages-v1';
 const STATIC = 'static-v1';
 const MAX_PAGES = 60;

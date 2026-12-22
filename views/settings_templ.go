@@ -870,7 +870,7 @@ func CompetitionSettings(p SettingsPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = liveBox(p.Base, p.Competition, p.LiveDate, p.LiveTime, "settings").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = liveBox(p.Base, p.Competition, p.LiveDate, p.LiveTime, "settings", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

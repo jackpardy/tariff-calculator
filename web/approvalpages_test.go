@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -103,14 +104,14 @@ func TestCoachApprovalPages(t *testing.T) {
 		}
 		return do(t, h, http.MethodGet, e[1], nil).Body.String()
 	}
-	if p := problems(); strings.Contains(p, "Not signed off by a coach") || strings.Contains(p, "approved coach") {
+	if p := problems(); strings.Contains(p, "Waiting for sign-off") || strings.Contains(p, "approved them") {
 		t.Error("Ann's sign-off counts")
 	}
 
 	// Withdrawn: it doesn't, and says why; Ann sees it.
 	redirected(t, h, admin+"/coaches/"+annID, url.Values{"action": {"withdraw"}, "note": {"Certificate out of date"}})
-	if p := problems(); !strings.Contains(p, "Signed off by Ann, who isn&#39;t an approved coach") && !strings.Contains(p, "Signed off by Ann, who isn't an approved coach") {
-		t.Error("an unapproved coach's sign-off is a problem")
+	if p := problems(); !strings.Contains(p, "Waiting for sign-off") || !strings.Contains(html.UnescapeString(p), "hasn't approved them as a coach") || strings.Contains(html.UnescapeString(p), "isn't an approved coach") {
+		t.Error("an unapproved coach's sign-off is still waited for, and isn't a problem with the card")
 	}
 	// Her name opens her page, though she isn't approved now: she's someone
 	// at the competition. Its asterisk says she isn't approved.
@@ -128,7 +129,7 @@ func TestCoachApprovalPages(t *testing.T) {
 		t.Error("approving again asks about her sign-offs")
 	}
 	redirected(t, h, admin+"/coaches/"+annID, url.Values{"action": {"afresh"}})
-	if p := problems(); !strings.Contains(p, "approved coach") {
+	if p := problems(); !strings.Contains(p, "approved them") {
 		t.Error("only sign-offs from now on")
 	}
 	// Signing off again counts; withdrawn and approved again with her
@@ -146,7 +147,7 @@ func TestCoachApprovalPages(t *testing.T) {
 		t.Fatalf("the notice has Undo, approving her again: %s", page)
 	}
 	redirected(t, h, undo[1], url.Values{"action": {"approve"}, "anyway": {"1"}})
-	if p := problems(); strings.Contains(p, "approved coach") || strings.Contains(p, "Not signed off") {
+	if p := problems(); strings.Contains(p, "approved them") || strings.Contains(p, "Waiting for sign-off") {
 		t.Error("approved again with her sign-offs")
 	}
 
@@ -253,12 +254,12 @@ func TestIndividualCoachPages(t *testing.T) {
 		e := regexp.MustCompile(`href="(` + regexp.QuoteMeta(admin) + `/entries/[^"?]+)`).FindStringSubmatch(dash)
 		return do(t, h, http.MethodGet, e[1], nil).Body.String()
 	}
-	if p := entryPage(); strings.Contains(p, "Not signed off") || strings.Contains(p, "approved coach") || !signedOffBy(t, p, "Ann") {
+	if p := entryPage(); strings.Contains(p, "Waiting for sign-off") || strings.Contains(p, "approved them") || !signedOffBy(t, p, "Ann") {
 		t.Error("Ann's sign-off counts")
 	}
 	// Withdrawn: it doesn't.
 	redirected(t, h, action[1], url.Values{"action": {"withdraw"}, "note": {"Wrong certificate"}})
-	if p := entryPage(); !strings.Contains(p, "approved coach") {
+	if p := entryPage(); !strings.Contains(p, "approved them") {
 		t.Error("withdrawn: not counted")
 	}
 	if page := do(t, h, http.MethodGet, own, nil).Body.String(); !strings.Contains(page, "Wrong certificate") {

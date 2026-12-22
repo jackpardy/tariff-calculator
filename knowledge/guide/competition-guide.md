@@ -62,7 +62,7 @@ nothing: its skills are listed under it, and it's performed as written.
 1. Go to **tariff.pardy.ie/competitions** and tap **New competition**.
 2. Fill in the **Name**, the **Date** and when **Entries close** (Irish and UK
    time). Tick the **Levels** gymnasts can enter; your own levels are under
-   **Your own levels**. Missing one? Tap **+ New level** there: what you've
+   **Your own levels**. **Tick all** ticks a whole group at once. Missing one? Tap **+ New level** there: what you've
    typed is kept, you make and save the level, and you come back to the form
    with everything as it was and the new level ticked.
 3. Under **Synchro, tumbling and DMT**, tick any synchro levels, and type the
@@ -112,15 +112,19 @@ Competition (the settings themselves) and History.
 On a phone the bar scrolls sideways: its edge fades, with a small arrow, where there's more. A helper's link shows only the sections
 it can open.
 
-The entries page shows the counts, then a table for each event (a level, or
+The top of the entries page shows **what needs doing** as tiles: messages and
+concerns open, cards with problems, entries waiting for a coach, not checked,
+on a waiting list, and the days until entries close. Tap one to see what it
+counts. Then comes a table for each event (a level, or
 "Synchro BUCS L3", "Tumbling Novice"): gymnast (both names for a synchro pair), club,
-each exercise, requirements met, problems, video and coach sign-off where
+each exercise, requirements met, problems (what's wrong with the card, in a
+few words; a sign-off still to come isn't one), video and coach sign-off where
 asked, when it was sent, and whether you've checked it. To find entries:
 **search** for a gymnast (accents, case and spaces don't matter, so
 "marykate" finds Mary Kate, and synchro partners count), filter by club, coach (or no coach), checked or not, signed off or
 not, video, men or women, or **Problems only**, and sort by club, gymnast,
 latest sent or coach. The filters stay in the page's address, so you can
-bookmark or share a view; **Print** and **Download CSV**, below the entries, use them too. The page opens on the entries; the competition's dates and counts are at the bottom. With many filters, they're under **Filters**, which says how many are on. Each choice says how many entries it would leave ("UCD (12)"), and one that would leave none is greyed out. The filters you've chosen are listed under the search ("Club: UCD ×"): tap one to take it off. Each event's table starts folded (tap its heading to open it) and
+bookmark or share a view; **Print** and **Download CSV** use them too. The competition's dates are at the bottom. With many filters, they're under **Filters**, which says how many are on. Each choice says how many entries it would leave ("UCD (12)"), and one that would leave none is greyed out. The filters you've chosen are listed under the search ("Club: UCD ×"): tap one to take it off. Each event's table starts folded (tap its heading to open it) and
 says how many of its entries are shown ("12 of 96"); **Columns** chooses which columns show (Sent is hidden until you tick it, so the rest fit a laptop's screen) and can clip long text to one line, and dragging the edge of a heading makes a column wider or narrower; a table's edge fades where there's more to scroll to. The Coach column names the coach and says **Signed off**, **Needs changes** or **Waiting**; an asterisk after a coach's name means they aren't approved to sign off for this competition, so their sign-off doesn't count. **Expand all** opens every one (it then reads **Collapse all**, to fold them again), and
 your browser remembers which you left open. A search or filter opens the
 events it finds people in. Tap a gymnast to see both exercises in full (a synchro
@@ -268,9 +272,12 @@ pair's one routine), checked as the Routine Builder checks them.
   competition ("my surname is spelled wrong on the timetable"), with their
   name and club, and the entries or events it's about if they choose
   ([how](#tell-the-organiser)). Anyone with one of your links that sees the
-  entries can **Flag a concern**, about an entry or generally ("element 7 isn't on the card"). A
-  chip at the top of the entries page says how many are open and goes to
-  them, listed at the foot of the page, each with who sent it. A message
+  entries can **Flag a concern**, about an entry or generally ("element 7
+  isn't on the card"). A
+  tile at the top of the entries page says how many are open and goes to
+  them, listed at the foot of the page, each with who sent it. Those about an
+  entry also show at the top of its page, where you can answer them, and its
+  row says **Concern**. A message
   says **Waiting for you** until you answer: tap **Received** to let them
   know you have it, **Reply** to write back (they see it on their page, and
   hear by push or email if they've asked to), and **Resolve** when it's
@@ -764,7 +771,9 @@ venue setup, **Run again**.
 4. To enter a competition, open the **club link** the organiser gave you,
    choose your club (or paste its club admin link, or your own if your
    role can enter entries) and tap **Enter the club**. Members can then add
-   their entries.
+   their entries. No club yet? Tap **Create your club →** on that page: give
+   its name and the new club is entered straight away. Save the club admin
+   link you're shown.
 
 Your club page is in four sections, in a menu at the top: **Competitions**,
 **Members**, **Coaches** and **Settings** (only with the club admin link, or
@@ -834,7 +843,7 @@ open them, so **tariff.pardy.ie/competitions** lists the club.
   with each competition's organiser, marked removed by the club, and their
   offers to judge or help are taken back; after entries close the organiser
   may charge for that, and the ask says so. To take someone out of just one
-  competition, use **Take out of this competition** on its Entries page:
+  competition, use **Take a member out** on its Entries page:
   choose the member and **Their entries**, **Their offer to judge or help**
   or **Both** (asked first, with any charge), while changes are open. A member who also coaches needs no coach link:
   tap **More**, **Make a coach too**,
@@ -931,7 +940,8 @@ and it opens the club as their role there.
 
 1. Open your club's **Join link**, type your name and tap **Join**. Your own
    page opens; it's saved in this browser, so on this phone your entries are
-   simply there. One phone can hold several people's pages at a club (a parent
+   simply there. Tap **Copy my link** and send it to yourself, so you can get
+   back to your page from another phone. One phone can hold several people's pages at a club (a parent
    joins each child, a coach handles several members): just join again with the
    other name (the join page shows the form under **Join as someone else**). It
    also lists the pages already on this phone with **Open**. If the club
@@ -1156,6 +1166,10 @@ entries.
 To find an entry, type part of a member's name in **Find a name**, or narrow
 the list by competition, level, problems or sign-off.
 
+Where entries are waiting for you, **Sign off the 6 waiting →** takes you
+through them one after another: **Skip this one** leaves one for later, and
+after the last you're back at the list.
+
 1. Tap a member to see their entry, checked.
 2. Tap **Sign off** if you've seen them perform it safely and it's ready, or
    **Not yet** with a note of what needs to change. The next entry waiting
@@ -1323,7 +1337,9 @@ deleted after 90 days.
 
 Competition entries are kept on the server. The links to them are saved in the
 browser, so copy any you'd hate to lose: clearing the browser's data, or using
-a private window, loses the saved links (not the entries). With all your roles
+a private window, loses the saved links (not the entries). On a shared or
+borrowed device, go to **tariff.pardy.ie/competitions** and tap **Remove from
+this device** beside each of your links: the link keeps working elsewhere. With all your roles
 on one page, keeping that one link is enough.
 
 Pages you've opened on your phone still open without a connection, as they were when last loaded, for up to 30 days. A page whose link has been replaced or deleted is dropped from the phone the next time it's opened online.

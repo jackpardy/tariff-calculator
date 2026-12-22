@@ -127,7 +127,7 @@ copy full of made-up clubs and gymnasts, with a link for each role.
   list says who's free then and who's busy, and a seat whose holder can't
   have it any more (withdrawn, say) is flagged.
 - **For the organiser**: one table per level with every problem (men and
-  women apart where they rank apart), each entry in full, notes back to the club, printed competition cards, a CSV, and
+  women apart where they rank apart), what needs doing above it, each entry in full, notes back to the club, printed competition cards, a CSV, and
   setting up in private, then opening and closing entries when you choose.
 - **Entry fees**: an amount per entry for each discipline and a club fee if
   you have one, payments recorded as they come in, and an invoice for each

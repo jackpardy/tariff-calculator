@@ -109,8 +109,10 @@ first). A co-organiser's link
 opens it without the links box, replacing the admin link or deleting. Each
 form posts to its own route, which comes back to the Settings page with a
 notice (moving a level comes back to `#level-order`, which opens its row); the history records them as
-before. The entries page keeps the **Go live now** box while the competition
-is private.
+before. While the competition is private the entries page puts the **Go live
+now** box first (under the admin link just after it's made), saying **Private:
+nobody can enter yet**, when it goes live if a time is set, or, with entries
+already made, **Paused: nobody can send or change entries**.
 
 ## All people (roadmap 2026-10-14)
 
@@ -222,13 +224,18 @@ links to no printed sheet, so the link prints none.
 or generally (**Flag a concern**, a button opening the form). They share a
 list with [messages to the organiser](#messages-to-the-organiser): the
 dashboard lists the open ones under a **Messages and concerns** heading with
-a count chip (and a "3 messages and concerns open" chip above the entries,
-linking down to them), with who and when, and those resolved closed beneath
+a count chip (and a tile above the entries, linking down to them), with who
+and when, and those resolved closed beneath
 (with none open, one line opening to them); the organiser and co-organisers
 mark each resolved, with a note of their own (messages also take replies,
 below). Up to 2,000 a competition. The demo has helpers' links (printed by
 `demo`), three cards checked, two concerns and a member's message, with the
 organiser's reply and the member's answer.
+The open ones naming an entry also show at the top of **that entry's page**,
+under its sign-off, with who, when, the words and the replies, to every link
+that sees them on the list, with **Reply** and **Resolve** for those that may,
+coming back to the entry; its row on the list is tagged **Concern**. Resolved
+ones are one line there.
 
 ## Messages to the organiser
 
@@ -846,7 +853,8 @@ the page's address so a view can be kept or shared:
   ignoring case, accents and punctuation (`competitions.NameMatches`);
 - **filters**: club, coach (who signed off, else the member's coach; or
   none), checked, signed off, video (missing, to review, need more, OK),
-  men or women, problems only;
+  men or women, problems only (signed off or not has **Waiting for a
+  coach** too);
 - **sort**: by club (as stored), gymnast, latest sent or coach;
 - **print and CSV what's shown**: a **Print** menu (Cards, Cards not
   checked, and for a link with the sheets but no timetable page the
@@ -863,8 +871,20 @@ the page's address so a view can be kept or shared:
 | B. Kelly | DCU | Set 2 | 5.9 | 4/5 ✗ | Repeat (element 7) | missing | 4 Mar (changed since) | – |
 | C. Ryan | On their own | 2.1 | 6.2 | 9/10 ✗ | Element 10 must land on feet. | provided | 5 Mar | – |
 
-- Counts at the top: entries per level and club, how many have problems, how
-  many aren't checked yet, and any late ones.
+- **What needs doing**, as tiles above the list (`web/dashboardtiles.go`):
+  messages and concerns open, cards with problems, entries waiting for a
+  coach, not checked, on waiting lists, and the days until entries close.
+  Each opens what it counts; one with nothing to do isn't shown, nor is one
+  the link can't act on, and with nothing to do there's no row. The counts at
+  the foot are only those no tile says (withdrawn, removed by the club,
+  clubs).
+- **A problem is a wrong card** (2026-12-22): a missing coach's sign-off is
+  shown in the Coach column as **Waiting**, and isn't counted or listed as a
+  problem on the organiser's pages or a coach's and club's lists. A member's
+  or individual's own pages still say their entry needs signing off. The
+  Problems column says what's wrong in a few words ("9 elements, needs 10 ·
+  element 9 repeats", or the first and "+3 more"); the long words are on the
+  entry's page and the chip's title.
 - Each club's rows show when the club last sent its entries.
 - Every column comes from the same checks as the
   [routine builder](routine-builder.md): [routine validation](../domain/routine-validation.md),
@@ -997,8 +1017,10 @@ in the history ("X: offer to judge or help taken back by the club"). A
 member who offers again and is sent is an official again.
 
 **Taking a member out of one competition.** On the club's Entries page for
-a competition (links with Enter and change entries), **Take out of this
-competition** chooses a member with entries or an offer there and **Their
+a competition (links with Enter and change entries), **Enter a member** and
+**Take a member out** sit side by side, each opening its form under both
+(2026-12-22). The second says "They stay in the club. You're asked before
+anything changes." and chooses a member with entries or an offer there and **Their
 entries**, **Their offer to judge or help** or **Both** (`POST
 …/competitions/{id}/take-out`); the member stays in the club. It asks first
 ("Take Y out of Student Open?": what comes out, that sent entries stay with
@@ -2700,10 +2722,20 @@ Where a competition requires it, each entry needs a coach's **sign-off**
 - A member chooses their coach under Your details, or the comp sec does on
   the club's Members section. A coach sees their own members and every member without a
   coach; the club can let **every coach see every member**.
+- **Going through those waiting** (2026-12-22): where a coach may sign off
+  entries of a competition, its facts are followed by **Sign off the 6
+  waiting →**, and the list starts with them under "6 waiting for you", the
+  rest under "The rest" (the two headings go while the list is searched or
+  filtered). The button opens the first with `walk=1`: after **Sign off** or
+  **Not yet** the next opens, saying how many are left; **Skip this one** goes
+  on without answering; after the last it's back to the list, saying that all
+  are signed off, or how many skipped are still waiting. Without the button
+  (sign-offs closed, a coach who doesn't sign off or isn't approved) the count
+  is a chip as before. An entry opened from the list behaves as it did.
 - The coach's page lists each competition's entries they see, with problems
   and sign-off, and how many are waiting. The coach and the comp sec count
   an entry's problems as the organiser does (`competitions.EntryProblems`):
-  a synchro pair's levels, the card, and a missing sign-off, from the
+  a synchro pair's levels and the card, not a missing sign-off, from the
   competition's copy while it's what the member has, else from the member's
   own. Opening one shows it checked, with
   **Sign off** and **Not yet**, and a note the member and comp sec see.
@@ -2712,7 +2744,7 @@ Where a competition requires it, each entry needs a coach's **sign-off**
   sign-off, not "Needs changes". The sign-off goes to the
   competition with the entry when the club sends it.
 - Unsigned entries can still be sent: the organiser's dashboard has a Coach
-  column, counts "Not signed off by a coach" as a problem, and the CSV says
+  column (**Waiting**, with a filter and a tile for those) and the CSV says
   who signed off.
 - An individual's entry page gives a **sign-off link** to send their coach,
   who signs off under their name, without a coach page. Where the
@@ -2786,7 +2818,10 @@ of its own:
   ask the competition secretary for a new link. Or it may be a different
   person with the same name: join anyway."), saying nothing more about
   the member and never their link; **Join anyway** makes the second member. A
-  different name joins at once, whatever the phone already has. One phone is
+  different name joins at once, whatever the phone already has. Just after
+  joining, the member's page says it's saved on this phone and to send
+  themselves its link, with **Copy my link** (2026-12-22; without JavaScript,
+  and where the browser won't copy, the link is shown to copy by hand). One phone is
   often used for several people at a club (a parent joins each child, a coach
   handles several members), so this stays easy: a browser with pages saved at
   this club (member links saved with the club's one-way tag, `competitions.js`)
@@ -2910,6 +2945,16 @@ same; the store finds the club by either (`ClubByLink`, which says which
 link; `ClubByAdmin` is the club alone). Entering the club in a competition
 through its club link takes the club admin link or one whose role can enter
 entries.
+
+**Someone without a club** (2026-12-22) gets "New here?" first on the club
+link, with **Create your club →** (`/competitions/club/{token}/new`), and
+"Already have a club?" with the admin link box under it; with clubs saved in
+the browser, those come first. The new club is entered at once and lands on
+its page as any new club does: the notice to keep the admin link first, then
+"*Club* is entered in *competition*" with a way to it. If entries have closed,
+the competition has been paused since the form was shown, or its organiser has
+deleted it, the club is still made and the page says it wasn't entered and
+why. The same limit on making clubs applies.
 
 **One gate.** Every route under `/clubs/admin/{token}`, those registered
 under the shared roots too (late changes, timelines, calendars,
@@ -3619,6 +3664,18 @@ more than two years ahead (`competitions.CheckDateAhead`), so 120 days after
 it can't be decades away.
 Change a note and the page together; `web/privacy_test.go` checks the key
 phrases.
+
+## Removing a saved link from a device
+
+**Competitions and clubs** (`/competitions`) lists the links the browser has
+saved, each with **Remove from this device** (2026-12-22). It asks in place
+("The link keeps working elsewhere. If it's saved nowhere else, copy it
+first." **Copy the link**, **Remove**, **Keep it**). Removing takes that link
+out of every list the browser keeps (`removeLink` in
+`static/js/competitions.js`), with what was noted under its address and the
+offline copies of its pages. Nothing changes on the server, and opening the
+link again saves it again. Taps not yet sent from the On the day page are
+left.
 
 ## Offline
 

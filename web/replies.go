@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -24,8 +25,19 @@ func (p *competitionPages) registerReplies(handle func(string, http.HandlerFunc)
 	handle("POST "+adminPrefix+"/concerns/{id}/reply", p.replyToMessage)
 }
 
-// concernsBack is the dashboard's messages and concerns.
-func concernsBack(r *http.Request) string { return adminPath(r.PathValue("token")) + "#concerns" }
+// concernsBack is where an answer to a concern or message comes back to: the
+// dashboard's messages and concerns, or those at the top of the entry's page
+// it was answered on (back: the entry's id), with the list's filters kept.
+func concernsBack(r *http.Request) string {
+	base := adminPath(r.PathValue("token"))
+	back := r.PostFormValue("back")
+	if back == "" {
+		return base + "#concerns"
+	}
+	q, _ := url.ParseQuery(strings.TrimPrefix(listQuery(r.URL.Query()), "?"))
+	q.Set("at", "concerns") // the notice shows there, not down the page
+	return base + "/entries/" + url.PathEscape(back) + "?" + q.Encode() + "#concerns"
+}
 
 // receivedMessage tells a message's sender the organiser has it.
 func (p *competitionPages) receivedMessage(w http.ResponseWriter, r *http.Request) {

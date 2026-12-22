@@ -151,7 +151,7 @@ func TestPeople(t *testing.T) {
 	mo := personLink(t, list, admin, "Mo")
 	page := do(t, h, http.MethodGet, mo, nil).Body.String()
 	for _, want := range []string{"<h1 class=\"title is-4\">Mo</h1>", "UCD ·", `<span class="chip chip-who chip-who-organiser mr-1">Judge</span>`, `<span class="chip chip-who chip-who-organiser mr-1">Chair</span>`,
-		"← People", `href="` + admin + `/entries/`, "BUCS L3</a>", `<span class="chip chip-state-attention">3 problems</span>`, "Coach: <a href=\"" + admin + "/people/c:", ">Ann</a>",
+		"← People", `href="` + admin + `/entries/`, "BUCS L3</a>", `<span class="chip chip-state-attention">2 problems</span>`, "Coach: <a href=\"" + admin + "/people/c:", ">Ann</a>",
 		"Judge Trampoline (execution, difficulty and chair at any level, and HD) · sent by their club", "Can judge:", "Judging rule: anyone, as they offer.", "No timetable is planned yet.",
 		"The timetable isn't published yet"} {
 		if !strings.Contains(page, want) {

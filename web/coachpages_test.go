@@ -66,11 +66,11 @@ func TestCoachSignoff(t *testing.T) {
 	}
 
 	// Ann sees only Y (no coach); Bob sees X and Y.
-	if page := do(t, h, http.MethodGet, ann, nil).Body.String(); strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "1 to sign off") {
+	if page := do(t, h, http.MethodGet, ann, nil).Body.String(); strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "Sign off the 1 waiting") {
 		t.Error("Ann sees members without a coach, not Bob's")
 	}
 	page = do(t, h, http.MethodGet, bob, nil).Body.String()
-	if !strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "2 to sign off") {
+	if !strings.Contains(page, ">X</a>") || !strings.Contains(page, ">Y</a>") || !strings.Contains(page, "Sign off the 2 waiting") {
 		t.Error("Bob sees his member and those without a coach")
 	}
 	xEntry := regexp.MustCompile(`href="(` + regexp.QuoteMeta(bob) + `/members/[^"]+)">X</a>`).FindStringSubmatch(page)[1]
@@ -103,8 +103,8 @@ func TestCoachSignoff(t *testing.T) {
 		t.Errorf("the comp sec sees each entry's sign-off: %q, %q", x, y)
 	}
 	// The comp sec and the coaches count an entry's problems as the
-	// organiser does: Y's missing sign-off is one more than X, signed off,
-	// has.
+	// organiser does: Y's missing sign-off isn't one, so Y has as many as X,
+	// signed off.
 	problems := func(page, member string) string {
 		for _, row := range tableRows(t, page) {
 			// The comp sec's name cell also holds Change, under the name.
@@ -114,7 +114,7 @@ func TestCoachSignoff(t *testing.T) {
 		}
 		return "no row"
 	}
-	if y, x := problems(clubPage, "Y"), problems(clubPage, "X"); y != "3 problems" || x != "2 problems" {
+	if y, x := problems(clubPage, "Y"), problems(clubPage, "X"); y != "2 problems" || x != "2 problems" {
 		t.Errorf("the comp sec's problems: Y %s, X %s", y, x)
 	}
 	// Each opens what it's about: the problems chip the entry, Bob's name his
@@ -127,19 +127,29 @@ func TestCoachSignoff(t *testing.T) {
 	} else if !strings.Contains(do(t, h, http.MethodGet, m[1], nil).Body.String(), `id="`+m[2]+`"`) {
 		t.Error("and the Coaches page has it")
 	}
-	if y, x := problems(do(t, h, http.MethodGet, ann, nil).Body.String(), "Y"), problems(do(t, h, http.MethodGet, ann, nil).Body.String(), "X"); y != "3 problems" || x != "2 problems" {
+	if y, x := problems(do(t, h, http.MethodGet, ann, nil).Body.String(), "Y"), problems(do(t, h, http.MethodGet, ann, nil).Body.String(), "X"); y != "2 problems" || x != "2 problems" {
 		t.Errorf("the coach's problems: Y %s, X %s", y, x)
 	}
 	redirected(t, h, formAction(t, clubPage, club+"/competitions/"), url.Values{"which": {"all"}})
 	dash = do(t, h, http.MethodGet, admin, nil).Body.String()
 	if !strings.Contains(dash, ">Coach</th>") || !slices.Contains(rowOf(t, dash, "X"), "Bob Signed off") || !slices.Contains(rowOf(t, dash, "Y"), "Waiting") {
-		t.Error("the organiser sees who signed off, and the entry without one flagged")
+		t.Error("the organiser sees who signed off, and the entry waiting for one")
 	}
 	yEntry := regexp.MustCompile(`href="(` + regexp.QuoteMeta(admin) + `/entries/[^"]+)">Y</a>`).FindStringSubmatch(dash)[1]
-	if page := do(t, h, http.MethodGet, yEntry, nil).Body.String(); !strings.Contains(page, "<li>Not signed off by a coach</li>") {
-		t.Error("not signed off is one of the entry's problems")
+	// Waiting for a coach is said by the sign-off, not listed as a problem.
+	if page := do(t, h, http.MethodGet, yEntry, nil).Body.String(); !strings.Contains(page, chip(t, views.InProgress, "Waiting for sign-off")) || strings.Contains(page, "Not signed off by a coach") {
+		t.Error("waiting for a coach is shown, and isn't a problem")
+	}
+	// Those waiting have a filter of their own, and the sheet counts no
+	// problem for it.
+	waiting := do(t, h, http.MethodGet, admin+"?signedoff=waiting", nil).Body.String()
+	if !strings.Contains(waiting, ">Y</a>") || strings.Contains(waiting, ">X</a>") || !strings.Contains(waiting, "Waiting for a coach") {
+		t.Error("only the entry waiting for a coach is shown")
 	}
 	csv := do(t, h, http.MethodGet, admin+"/entries.csv", nil).Body.String()
+	if strings.Contains(csv, "Not signed off") {
+		t.Errorf("waiting isn't a problem in the CSV:\n%s", csv)
+	}
 	if !strings.Contains(csv, ",Bob,,") {
 		t.Errorf("the CSV says who signed off:\n%s", csv)
 	}

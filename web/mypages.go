@@ -273,6 +273,24 @@ func byWarmUp(events []views.MyEvent, warmUp map[string]int) {
 	slices.SortStableFunc(events, func(a, b views.MyEvent) int { return cmp.Compare(at(a), at(b)) })
 }
 
+// stillToSignOff adds, on the page of the person competing, a coach's
+// sign-off an entry of theirs waits for to its problems, so they see what's
+// left to happen. It isn't a problem with the card, so the organiser's page
+// of them doesn't say it.
+func stillToSignOff(page *views.MyCompetitionPage, c competitions.Competition, entries []store.Entry) {
+	for i := range page.Events {
+		ev := &page.Events[i]
+		n := slices.IndexFunc(entries, func(e store.Entry) bool { return e.ID == ev.ID })
+		if n < 0 || ev.StatusState == views.Done {
+			continue
+		}
+		if problem := storedSignoff(c, entries[n]).Problem(); problem != "" {
+			ev.Problems = append(slices.Clip(ev.Problems), problem)
+			ev.Status, ev.StatusState = views.Count(len(ev.Problems), "problem", "problems"), views.Attention
+		}
+	}
+}
+
 // renderDay shows a person's competition: key is who they are, as the
 // timetable knows them, and club is their club's id ("" for an individual).
 // frame has what the page of theirs it came from gives it: who they are
@@ -284,6 +302,7 @@ func (p *competitionPages) renderDay(w http.ResponseWriter, r *http.Request, c s
 		failed(w, r, err)
 		return
 	}
+	stillToSignOff(&page, c.Competition, f.entries)
 	page.Over, page.Menu, page.Back, page.BackLabel = frame.Over, frame.Menu, frame.Back, frame.BackLabel
 	page.Notice = r.URL.Query().Get("notice")
 	own := strings.TrimSuffix(r.URL.Path, "/day")

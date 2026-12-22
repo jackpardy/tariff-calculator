@@ -33,7 +33,7 @@ approved by the maintainer first.
 | `store/store_test.go` | Migrations, every kind of link (hashed, replaced, wrong), individual and club entries, sending and re-sending, deadlines, limits and deletion (competitions 120 days after, clubs 13 months unused), each on a fresh SQLite file |
 | `store/migrations_test.go` | Refusing a database migrated further than the app knows, a table rebuild run with foreign keys off (and refused if a reference breaks), and migration 33 clearing notifications' page paths, and 36 giving individuals' notifications to the individual |
 | `store/personkey_test.go`, `web/samepeople_test.go` | Person keys: each kind made and read back, an entry's coach keyed by record, every column holding keys covered by `renameKey` (a schema check), migration 35 moving saved coach keys, and one person across roles in the timetable: a member who coaches (not checked) or enters on their own warned against themselves and kept apart by the planner; a coach's gymnasts on two areas break nothing, and people in two places come first |
-| `competitions/problems_test.go` | An entry's problems in one order (pair levels, card, sign-off), as the organiser's, club's and coach's pages count them |
+| `competitions/problems_test.go` | An entry's problems in one order (pair levels, card), in long and short words, as the organiser's, club's and coach's pages count them |
 | `store/certificates_test.go` | Certificates' limits: 3 MB each, 60 MB a club and a competition's individuals, none on a nearly full disk |
 | `catalog/*_test.go` | Picker categories, shape options, search by name, alias and notation |
 | `static/static_test.go` | Hashed URLs and caching headers |

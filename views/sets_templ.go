@@ -298,7 +298,7 @@ func RequirementsPage(groups []requirements.BuiltinGroup) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</span></p><p class=\"set-meta\" x-show=\"s.set.source\" x-text=\"s.set.source\"></p><details class=\"set-rules\"><summary x-text=\"`${elementsOf(s.set).length} elements`\"></summary><ol><template x-for=\"(text, i) in elementsOf(s.set)\" x-bind:key=\"i\"><li x-text=\"text\"></li></template></ol></details></div><div class=\"set-actions\" x-show=\"asking !== 'set:' + s.id\"><a class=\"button is-small\" x-bind:href=\"`/?setRoutine=${s.id}`\">Edit</a> <button class=\"button is-small\" type=\"button\" x-on:click=\"Share.open('sets', [s.id])\">Share</button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</span></p><p class=\"set-meta\" x-show=\"s.set.source\" x-text=\"s.set.source\"></p><details class=\"set-rules\"><summary x-text=\"`${elementsOf(s.set).length} ${elementsOf(s.set).length === 1 ? 'element' : 'elements'}`\"></summary><ol><template x-for=\"(text, i) in elementsOf(s.set)\" x-bind:key=\"i\"><li x-text=\"text\"></li></template></ol></details></div><div class=\"set-actions\" x-show=\"asking !== 'set:' + s.id\"><a class=\"button is-small\" x-bind:href=\"`/?setRoutine=${s.id}`\">Edit</a> <button class=\"button is-small\" type=\"button\" x-on:click=\"Share.open('sets', [s.id])\">Share</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -3270,15 +3270,15 @@ func builtinGroup(name string, sets []requirements.Builtin) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var132 string
-				templ_7745c5c3_Var132, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(len(routine)))
+				templ_7745c5c3_Var132, templ_7745c5c3_Err = templ.JoinStringErrs(Count(len(routine), "element", "elements"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/sets.templ`, Line: 1143, Col: 45}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/sets.templ`, Line: 1143, Col: 61}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var132))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 275, " elements</summary><ol>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 275, "</summary><ol>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

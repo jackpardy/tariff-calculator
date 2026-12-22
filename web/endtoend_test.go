@@ -87,6 +87,9 @@ func TestCompetitionEndToEnd(t *testing.T) {
 			// The coach signs off everyone in the club, then the comp sec sends.
 			signed := 0
 			for _, m := range regexp.MustCompile(`href="(`+regexp.QuoteMeta(coach)+`/members/[^"]+)"`).FindAllStringSubmatch(do(t, h, http.MethodGet, coach, nil).Body.String(), -1) {
+				if strings.Contains(m[1], "walk=1") {
+					continue // the button that goes through them
+				}
 				redirected(t, h, unescape(m[1]), url.Values{"signed": {"1"}})
 				signed++
 			}

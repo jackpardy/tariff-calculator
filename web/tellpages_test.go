@@ -124,7 +124,7 @@ func TestTellOrganiser(t *testing.T) {
 	if !regexp.MustCompile(`<a href="` + regexp.QuoteMeta(admin) + `/entries/[^"]+">Ann · BUCS L3</a>: My surname is missing`).MatchString(page) {
 		t.Errorf("the organiser sees which entry: %s", page)
 	}
-	if !strings.Contains(page, "messages and concerns open") || !strings.Contains(page, "Messages and concerns") {
+	if !strings.Contains(page, `comp-tile-label">message`) || !strings.Contains(page, "Messages and concerns") {
 		t.Error("the dashboard names them messages and concerns")
 	}
 	// ...never someone else's.

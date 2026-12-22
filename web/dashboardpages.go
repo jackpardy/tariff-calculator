@@ -89,12 +89,15 @@ type judged struct {
 	card     competitions.Card
 	err      error // the entry couldn't be checked (its level is gone)
 	problems []string
+	words    string // the problems in a few words (competitions.Summary)
+	more     int    // how many the words leave out
+	waiting  bool   // waiting for a coach's sign-off (signoffWaiting)
 	video    string // videoStatus
 }
 
 // judge checks every entry.
 func judge(c competitions.Competition, entries []store.Entry) []judged {
-	all := enteredAll(c, entries)
+	all := enteredAll(entries)
 	out := make([]judged, len(entries))
 	for i, e := range entries {
 		j := judged{Entry: e, club: e.ClubName}
@@ -102,53 +105,64 @@ func judge(c competitions.Competition, entries []store.Entry) []judged {
 			j.club = "individual"
 		}
 		j.card, j.err = c.Check(e.Entry)
-		j.problems = entryProblems(c, e, all)
+		list := entryProblemList(c, e, all)
+		j.words, j.more = competitions.Summary(list)
+		for _, problem := range list {
+			j.problems = append(j.problems, problem.Long)
+		}
 		j.video = videoStatus(c, j)
+		j.waiting = signoffWaiting(storedSignoff(c, e)) && !e.Withdrawn
 		out[i] = j
 	}
 	return out
 }
 
-// entered is an entry as competitions.EntryProblems works out its problems,
-// with its sign-off as the organiser sees it: none once it's withdrawn.
-func entered(c competitions.Competition, e store.Entry) competitions.Entered {
-	en := competitions.Entered{Entry: e.Entry, People: e.People()}
-	if !e.Withdrawn {
-		en.Signoff = storedSignoff(c, e).Problem()
-	}
-	return en
+// signoffWaiting says whether an entry waits for a coach: one is needed, and
+// none who counts has signed it or asked for changes. It isn't a problem with
+// the entry, so it's counted and filtered by itself.
+func signoffWaiting(s views.SignoffView) bool {
+	return s.Required && !s.Signed && (s.By == "" || s.Unapproved)
+}
+
+// entered is an entry as competitions.EntryProblems works out its problems.
+func entered(e store.Entry) competitions.Entered {
+	return competitions.Entered{Entry: e.Entry, People: e.People()}
 }
 
 // enteredAll are a competition's entries that count for a synchro pair's
 // individual levels: those not withdrawn.
-func enteredAll(c competitions.Competition, entries []store.Entry) []competitions.Entered {
+func enteredAll(entries []store.Entry) []competitions.Entered {
 	var out []competitions.Entered
 	for _, e := range entries {
 		if !e.Withdrawn {
-			out = append(out, entered(c, e))
+			out = append(out, entered(e))
 		}
 	}
 	return out
 }
 
-// entryProblems are an entry's problems, as the organiser, its club and its
-// coach all see them (competitions.EntryProblems); all are enteredAll. A
+// entryProblemList are an entry's problems, as the organiser, its club and
+// its coach all see them (competitions.EntryProblems); all are enteredAll. A
 // withdrawn entry's pair isn't checked.
-func entryProblems(c competitions.Competition, e store.Entry, all []competitions.Entered) []string {
-	out := cardProblems(c, e, all)
+func entryProblemList(c competitions.Competition, e store.Entry, all []competitions.Entered) []competitions.Problem {
+	if e.Withdrawn {
+		all = nil
+	}
+	out := c.EntryProblemList(entered(e), all)
 	if line := partnerGoneLine(e); line != "" {
-		out = append(out, line)
+		out = append(out, competitions.Problem{Long: line, Short: "needs a new partner"})
 	}
 	return out
 }
 
-// cardProblems are entryProblems but for a partner the club removed: what
-// the club's pages work out the same way, saying that in their own words.
+// cardProblems are an entry's problems but for a partner the club removed:
+// what the club's pages work out the same way, saying that in their own
+// words.
 func cardProblems(c competitions.Competition, e store.Entry, all []competitions.Entered) []string {
 	if e.Withdrawn {
 		all = nil
 	}
-	return c.EntryProblems(entered(c, e), all)
+	return c.EntryProblems(entered(e), all)
 }
 
 // partnerGoneLine is the organiser's line for a pair's entry whose partner
@@ -183,13 +197,13 @@ func partnerGoneForThem(g *store.PartnerGone) string {
 // synchroLevels checks each synchro pair's level against their individual
 // trampoline levels (by entry index; competitions.PairLevel).
 func synchroLevels(c competitions.Competition, entries []store.Entry) map[int]string {
-	all := enteredAll(c, entries)
+	all := enteredAll(entries)
 	out := map[int]string{}
 	for i, e := range entries {
 		if e.Withdrawn {
 			continue
 		}
-		if problem := c.PairLevel(entered(c, e), all); problem != "" {
+		if problem := c.PairLevel(entered(e), all); problem != "" {
 			out[i] = problem
 		}
 	}
@@ -199,7 +213,7 @@ func synchroLevels(c competitions.Competition, entries []store.Entry) map[int]st
 // matches says whether an entry passes the dashboard's filter: club (a
 // club's name, or "individual"), problems=1, unchecked=1, level, entry (an
 // id), q (a name, gymnast or synchro partner), coach (their name, or "none"),
-// checked and signedoff (yes or no), video (missing, provided, OK or need
+// checked and signedoff (yes or no, and waiting for a coach), video (missing, provided, OK or need
 // more) and category (Men or Women).
 func (j judged) matches(q url.Values) bool {
 	yesNo := func(key string, is bool) bool {
@@ -216,7 +230,8 @@ func (j judged) matches(q url.Values) bool {
 		coach == "none" && j.CoachName() != "",
 		coach != "" && coach != "none" && coach != j.CoachName(),
 		!yesNo("checked", j.Checked()),
-		!yesNo("signedoff", j.SignedOff()),
+		q.Get("signedoff") == "waiting" && !j.waiting,
+		q.Get("signedoff") != "waiting" && !yesNo("signedoff", j.SignedOff()),
 		q.Get("video") != "" && q.Get("video") != j.video,
 		q.Get("category") != "" && q.Get("category") != j.Entry.Entry.Category:
 		return false
@@ -236,6 +251,9 @@ func (j judged) filterValues() map[string][]string {
 	}
 	coach := cmp.Or(j.CoachName(), "none")
 	v := map[string][]string{"club": {j.club}, "coach": {coach}, "checked": yesNo(j.Checked()), "signedoff": yesNo(j.SignedOff())}
+	if j.waiting {
+		v["signedoff"] = append(v["signedoff"], "waiting")
+	}
 	if len(j.problems) > 0 && !j.Withdrawn {
 		v["problems"] = []string{"1"}
 	}
@@ -320,7 +338,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	d := views.Dashboard{
 		Base: adminPath(r.PathValue("token")), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuEntries),
 		Club: q.Get("club"), ProblemsOnly: q.Get("problems") == "1",
-		Entries: len(entries), New: q.Get("new"), Notice: q.Get("notice"),
+		Entries: len(entries), Made: len(all), Rehearsal: c.Rehearsal(), New: q.Get("new"), Notice: q.Get("notice"),
 		LiveDate: liveDate, LiveTime: liveTime, List: listQuery(q),
 	}
 	if !c.NotifyDue.IsZero() {
@@ -347,6 +365,14 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	if d.Concerns, d.OpenConcerns, err = p.concernViews(r.Context(), r, c, d.Base); err != nil {
 		failed(w, r, err)
 		return
+	}
+	about := map[string]bool{} // the entries an open concern or message names
+	for _, k := range d.Concerns {
+		if k.Open {
+			for _, id := range k.Entries {
+				about[id] = true
+			}
+		}
 	}
 	if d.Access.Timetable && c.Timetable != nil && c.Timetable.Planned {
 		f, err := p.liveRota(r.Context(), c)
@@ -413,6 +439,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	d.CanSplit = c.Split.Any()
 	coaches := map[string]bool{}
 	sentAt := map[string]time.Time{}
+	waitingCoach := 0
 	people := personKeys(live(entries)) // whose page each live entry links to
 	judgedIn, err := p.judgedOf(r.Context(), c.ID, false)
 	if err != nil {
@@ -450,6 +477,9 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 		if !j.Checked() && !j.Withdrawn {
 			d.Unchecked++
 		}
+		if j.waiting {
+			waitingCoach++
+		}
 		if !j.Withdrawn { // listed, but not counted: nor are what each filter choice would leave
 			d.All = append(d.All, views.ListRow{Name: j.Entry.Entry.Gymnasts(), Values: j.filterValues()})
 		}
@@ -461,19 +491,21 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		sentAt[j.ID] = j.SentAt
 		row := dashboardRow(c.Competition, d.Base, j, people)
+		row.Concern = about[j.ID]
 		n := section(j.Entry.Entry.Event(), categoryOf(c.Competition, j.Entry.Entry))
 		d.Levels[n].Rows = append(d.Levels[n].Rows, row)
 	}
 	slices.SortFunc(d.Coaches, competitions.CompareNames)
 	slices.SortFunc(d.Clubs, competitions.CompareNames)
 	finishDashboardLevels(c, &d, entries, sentAt)
+	d.Tiles = dashboardTiles(c, d, waitingCoach, p.now())
 	render(w, r, views.CompetitionDashboard(d))
 }
 
 // dashboardRow builds one entries-table row for a judged competition entry.
 func dashboardRow(c competitions.Competition, base string, j judged, people map[string][]string) views.DashboardRow {
 	row := views.DashboardRow{
-		ID: j.ID, Gymnast: j.Entry.Entry.Gymnasts(), Club: j.club, Problems: j.problems, Coach: j.CoachName(),
+		ID: j.ID, Gymnast: j.Entry.Entry.Gymnasts(), Club: j.club, Problems: j.problems, Words: j.words, More: j.more, Coach: j.CoachName(),
 		Sent: j.SentAt.In(local).Format("2 Jan, 15:04"), Checked: j.Checked(), Note: j.Note, Withdrawn: j.Withdrawn, ClubRemoved: clubRemovedText(j.Entry),
 		Video: videoStatus(c, j), Signoff: storedSignoff(c, j.Entry), Category: j.Entry.Entry.Category,
 	}
@@ -521,7 +553,7 @@ func finishDashboardLevels(c store.Competition, d *views.Dashboard, entries []st
 		}
 		l.Anchor, l.Total = "level-"+strconv.Itoa(i), totals[sectionKey(l.Level, l.Category)]
 		if limit := c.Limits[l.Level]; limit > 0 {
-			l.Places = fmt.Sprintf("%d of %d places", inLevel[l.Level], limit)
+			l.Places = fmt.Sprintf("%d of %s", inLevel[l.Level], views.Count(limit, "place", "places"))
 			if l.Category != "" {
 				l.Places = l.Level + ": " + l.Places // a limit is the level's, men and women together
 			}
@@ -866,7 +898,7 @@ func exerciseSummary(ex competitions.Exercise, c requirements.Checked) string {
 		return c.SetName
 	}
 	if !c.Checks.ScoreDifficulty {
-		return fmt.Sprintf("%d skills", len(c.Validation.Skills))
+		return views.Count(len(c.Validation.Skills), "skill", "skills")
 	}
 	return fmt.Sprintf("%.1f", c.Validation.TotalTariff)
 }
@@ -891,12 +923,35 @@ func (p *competitionPages) entry(w http.ResponseWriter, r *http.Request) {
 	if k := e.SignerKey(); k != "" {
 		signoff.Link = personPath(adminPath(r.PathValue("token")), k)
 	}
-	withSignoff(&shown, signoff)
+	shown.Signoff = signoff
+	concerns, _, err := p.concernViews(r.Context(), r, c, adminPath(r.PathValue("token")))
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
+	var open []views.ConcernView
+	resolved := 0
+	for _, k := range concerns {
+		switch {
+		case !slices.Contains(k.Entries, e.ID):
+		case !k.Open:
+			resolved++
+		default:
+			k.Back, k.Query = e.ID, listQuery(r.URL.Query())
+			open = append(open, k)
+		}
+	}
+	// A concern answered at the top says so there.
+	notice, said := r.URL.Query().Get("notice"), ""
+	if r.URL.Query().Get("at") == "concerns" {
+		notice, said = "", notice
+	}
 	render(w, r, views.CompetitionEntry(views.EntryDetail{
 		Base: adminPath(r.PathValue("token")), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuEntries),
 		Card: shown, Sent: e.SentAt.In(local).Format("Monday 2 January, 15:04"),
 		ID: e.ID, Checked: checkedText(e), Note: e.Note, VideoReview: e.VideoReview, VideoNote: e.VideoNote,
-		Withdrawn: e.Withdrawn, ClubRemoved: clubRemovedText(e), PartnerGone: partnerGoneLine(e), Access: access(r), Notice: r.URL.Query().Get("notice"), LetIn: e.LetIn,
+		Withdrawn: e.Withdrawn, ClubRemoved: clubRemovedText(e), PartnerGone: partnerGoneLine(e), Access: access(r), Notice: notice, LetIn: e.LetIn,
+		Concerns: open, Resolved: resolved, Said: said,
 		List: listQuery(r.URL.Query()),
 	}))
 }

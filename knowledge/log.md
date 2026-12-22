@@ -3,6 +3,11 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-22
+* **Update**: [Organisers' entries page](features/competition-entries.md#dashboard): a card waiting for a coach's sign-off is no longer counted as a problem, and the Problems column says what's wrong in a few words.
+* **Update**: [Organisers' entries page](features/competition-entries.md#dashboard) shows what needs doing as tiles above the list, each opening what it counts.
+* **Update**: [Concerns and messages](features/competition-entries.md#dashboard) about an entry show at the top of its page, answered from there.
+* **Update**: [While a competition is private](features/competition-entries.md#going-live), going live comes first on its entries page.
+* **Update**: [Counts](features/competition-entries.md#dashboard) of one say one: "1 entry", "1 skill", "1 club".
 * **Update**: [Going to the Routine Builder](features/competition-entries.md#a-member-personal-link) from an entry form and back keeps everything on the form; the builder says which entry it's for, checks against its level, and Use this routine goes back with it chosen
 * **Update**: a member who hasn't entered sees "You haven't entered yet" first, with a button for each discipline; My competition shows once there's something of theirs on it
 * **Update**: an entry form lists the skills of each set routine under its choice

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,7 +42,9 @@ func removedSetup(t *testing.T, h http.Handler) (admin, club, ann, annID string,
 	redirected(t, h, club+"/competitions/"+comp[1]+"/coaches", url.Values{"coach": {annID}})
 	redirected(t, h, admin+"/coaches/"+annID, url.Values{"action": {"approve"}})
 	home := do(t, h, http.MethodGet, ann, nil).Body.String()
+	// The rows' links, not the button that goes through them (&walk=1).
 	opens := regexp.MustCompile(`href="(`+regexp.QuoteMeta(ann)+`/members/[^"]+)"`).FindAllStringSubmatch(home, -1)
+	opens = slices.DeleteFunc(opens, func(m []string) bool { return strings.Contains(m[1], "walk=1") })
 	if len(opens) != 2 {
 		t.Fatalf("Ann sees X and Y: %d", len(opens))
 	}
@@ -106,7 +109,7 @@ func TestRemovedStayVisible(t *testing.T) {
 		!strings.Contains(coaches, "British Gymnastics Level 3 Trampoline Coach") || !strings.Contains(coaches, "Ask for these to be signed off again") {
 		t.Fatalf("Ann's row: %s", coaches)
 	}
-	if strings.Contains(do(t, h, http.MethodGet, admin, nil).Body.String(), "Not signed off by a coach") {
+	if slices.Contains(rowOf(t, do(t, h, http.MethodGet, admin, nil).Body.String(), "Y"), "Waiting") {
 		t.Error("Y's sign-off still counts")
 	}
 
@@ -131,7 +134,7 @@ func TestRemovedStayVisible(t *testing.T) {
 	if y == nil {
 		t.Fatal("Y's entry on the dashboard")
 	}
-	if page := html.UnescapeString(do(t, h, http.MethodGet, y[1], nil).Body.String()); !strings.Contains(page, "Not signed off by a coach") || !strings.Contains(page, reason) {
+	if page := html.UnescapeString(do(t, h, http.MethodGet, y[1], nil).Body.String()); !strings.Contains(page, "Waiting for sign-off") || !strings.Contains(page, reason) {
 		t.Error("the organiser sees it waiting, and why")
 	}
 	if page := html.UnescapeString(clubEntriesPage(t, h, club)); !strings.Contains(page, reason) {

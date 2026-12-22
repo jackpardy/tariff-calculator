@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"tariffCalculator/competitions"
 	"tariffCalculator/store"
@@ -70,8 +72,7 @@ func whoSignsOff(s *views.SignoffView, m store.Member, coaches []store.Coach, se
 
 // memberProblems are a member's entry's problems as the organiser sees them
 // (entryProblems): the competition's copy's, while it's what the member has;
-// otherwise the member's own, worked out the same way, with its sign-off as
-// it stands. sent are the competition's entries, all those enteredAll.
+// otherwise the member's own, worked out the same way. sent are the competition's entries, all those enteredAll.
 func memberProblems(c competitions.Competition, e store.MemberEntry, sent []store.Entry, all []competitions.Entered) []string {
 	people := []string{store.MemberKey(e.MemberID)}
 	for _, s := range sent {
@@ -83,7 +84,7 @@ func memberProblems(c competitions.Competition, e store.MemberEntry, sent []stor
 		}
 		people = s.People()
 	}
-	return withPartnerGone(c.EntryProblems(competitions.Entered{Entry: e.Entry, People: people, Signoff: memberSignoff(c, e).Problem()}, all), e)
+	return withPartnerGone(c.EntryProblems(competitions.Entered{Entry: e.Entry, People: people}, all), e)
 }
 
 // withPartnerGone adds to a member's entry's problems a partner the club
@@ -95,8 +96,10 @@ func withPartnerGone(problems []string, e store.MemberEntry) []string {
 	return problems
 }
 
-// withSignoff adds an entry's sign-off to its card, and a missing one to its
-// problems, as the organiser's dashboard counts it.
+// withSignoff adds an entry's sign-off to its card and, on the pages of the
+// person whose entry it is, a missing one to its problems, so they see what's
+// left to happen. The organiser's, the club's and the coach's pages only set
+// the card's sign-off: an entry waiting for a coach isn't wrong.
 func withSignoff(card *views.EntryCard, s views.SignoffView) {
 	card.Signoff = s
 	if problem := s.Problem(); problem != "" {
@@ -382,7 +385,7 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			failed(w, r, err)
 			return
 		}
-		all := enteredAll(c.Competition, sent)
+		all := enteredAll(sent)
 		for _, e := range entries {
 			if e.CompetitionID != c.ID {
 				continue
@@ -395,10 +398,22 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			if !e.SignedOff() {
 				cc.Waiting++
 			}
+			waits := awaitsCoach(c, coach, cc.Cannot, e, lost, p.now())
+			if waits {
+				cc.ToSignOff++
+				if cc.SignOffFirst == "" {
+					cc.SignOffFirst = row.Open + "&walk=1"
+				}
+			}
 			row.List = views.ListRow{Name: e.MemberName, Values: map[string][]string{
 				"competition": {c.ID}, "level": {row.Level}, "problems": {hasValue(row.Problems > 0)}, "signoff": {coachSignoffValue(row.Signoff)},
 			}}
-			cc.Rows = append(cc.Rows, row)
+			// Those waiting go ahead of the rest, each in the list's order.
+			if waits {
+				cc.Rows = slices.Insert(cc.Rows, cc.ToSignOff-1, row)
+			} else {
+				cc.Rows = append(cc.Rows, row)
+			}
 			levels = append(levels, row.Level)
 		}
 		page.Tools.Total += len(cc.Rows)
@@ -421,6 +436,63 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render(w, r, views.CoachHome(page))
+}
+
+// awaitsCoach says whether an entry waits for this coach's answer now: the
+// competition asks for sign-off and takes it, the coach may give it (cannot
+// is why not), and no coach has said yes or not yet. e is what the coach
+// signs (heldAs); one never sent before entries closed isn't going anywhere.
+func awaitsCoach(c store.Competition, coach store.Coach, cannot string, e store.MemberEntry, lost unsent, now time.Time) bool {
+	return coach.SignsOff && c.Signoff && c.SignoffsOpen(now) && cannot == "" && !lost.Never && !e.SignedOff() && e.SignedBy == ""
+}
+
+// signoffWalk is what's left of a coach's run through the entries waiting at
+// a competition, from the one for at's member and discipline (ADR 0004
+// Decision 11): the next one after it in the list's order, how many wait
+// besides it, and whether every other entry is signed off.
+type signoffWalk struct {
+	next   *store.MemberEntry
+	left   int
+	signed bool
+}
+
+func (p *competitionPages) walkFrom(ctx context.Context, coach store.Coach, c store.Competition, cannot string, at store.MemberEntry) (signoffWalk, error) {
+	walk := signoffWalk{signed: true}
+	entries, err := p.st.CoachEntries(ctx, coach)
+	if err != nil {
+		return walk, err
+	}
+	sent, err := p.entriesOf(ctx, c.ID)
+	if err != nil {
+		return walk, err
+	}
+	past := false
+	for _, e := range entries {
+		if e.CompetitionID != c.ID {
+			continue
+		}
+		if e.MemberID == at.MemberID && e.Discipline == at.Discipline {
+			past = true
+			continue
+		}
+		held, lost := heldAs(c, e, sent, p.now(), e.MemberName)
+		if !lost.Never && !held.SignedOff() {
+			walk.signed = false
+		}
+		if !awaitsCoach(c, coach, cannot, held, lost, p.now()) {
+			continue
+		}
+		walk.left++
+		if past && walk.next == nil {
+			walk.next = &held
+		}
+	}
+	return walk, nil
+}
+
+// walkPath is an entry's page within a run through those waiting.
+func walkPath(token, competitionID string, e store.MemberEntry) string {
+	return coachPath(token) + "/members/" + e.MemberID + "/competitions/" + competitionID + "?discipline=" + e.Discipline + "&walk=1"
 }
 
 // coachSees is the entry the URL names, if the coach sees it, with its competition.
@@ -474,7 +546,7 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	withSignoff(&shown, memberSignoff(c.Competition, e))
+	shown.Signoff = memberSignoff(c.Competition, e)
 	frame := coachFrame(r, coach, club, coachEntriesTab, nil)
 	page := views.SignoffPage{
 		Frame: &frame, Back: coachPath(r.PathValue("token")), Competition: summary(c, p.now()),
@@ -496,6 +568,18 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if why != "" {
 		page.Cannot = why
+	}
+	if r.URL.Query().Get("walk") == "1" && page.Cannot == "" && c.SignoffsOpen(p.now()) {
+		walk, err := p.walkFrom(r.Context(), coach, c, "", own)
+		if err != nil {
+			failed(w, r, err)
+			return
+		}
+		page.Action += "&walk=1"
+		page.Skip = coachPath(r.PathValue("token"))
+		if walk.next != nil {
+			page.Skip = walkPath(r.PathValue("token"), c.ID, *walk.next)
+		}
 	}
 	render(w, r, views.SignoffEntry(page))
 }
@@ -558,6 +642,26 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 	notice := fmt.Sprintf("Signed off %s's %s entry for %s.", e.MemberName, e.Entry.Event(), c.Name)
 	if !signed {
 		notice = fmt.Sprintf("Told %s their %s entry for %s isn't ready yet.", e.MemberName, e.Entry.Event(), c.Name)
+	}
+	// Going through those waiting (Sign off the 6 waiting): on down the list,
+	// and back to it after the last, saying what's left.
+	if r.URL.Query().Get("walk") == "1" {
+		walk, err := p.walkFrom(r.Context(), coach, c, "", e)
+		if err != nil {
+			failed(w, r, err)
+			return
+		}
+		switch {
+		case walk.next != nil:
+			seeOther(w, r, walkPath(r.PathValue("token"), c.ID, *walk.next), fmt.Sprintf("%s %d left to sign off.", notice, walk.left))
+		case walk.left > 0:
+			seeOther(w, r, coachPath(r.PathValue("token")), fmt.Sprintf("%s %d you skipped still waiting.", notice, walk.left))
+		case walk.signed && signed:
+			seeOther(w, r, coachPath(r.PathValue("token")), fmt.Sprintf("%s All the entries for %s are signed off.", notice, c.Name))
+		default:
+			seeOther(w, r, coachPath(r.PathValue("token")), notice+" Nothing else is waiting for you there.")
+		}
+		return
 	}
 	// On to the next entry at the competition waiting for a sign-off, after
 	// this one in the list (by name); back to the list once there's none.
