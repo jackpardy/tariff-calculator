@@ -109,3 +109,53 @@ const RoutineStore = (() => {
 
     return { load, save, current, newId, nextName, label, keepable, keep, memberLinks, coachLinks };
 })();
+
+// EntryTrip: going from an entry form to the Routine Builder and back. As
+// someone leaves the form (static/js/competitions.js) it's kept in this
+// browser as a draft, with what the builder needs to know: {at, form, fields,
+// box, competition, whose, level, exercise, requirements, against, routine,
+// others, used}. Each trip has an id of its own, carried only by the
+// builder's address (?trip=), the way back (#trip=) and the form's place in
+// the tab's history, so a form opened any other way never finds a draft. One
+// is dropped when it's used or the form is sent, or after a day.
+const EntryTrip = (() => {
+    const key = 'trampolineEntryTrips';
+    const maxAge = 24 * 60 * 60 * 1000;
+
+    // load is the trips under way, by id, without the old ones.
+    function load() {
+        let trips;
+        try { trips = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { trips = null; }
+        const fresh = Object.entries(trips || {}).filter(([, t]) => t && t.at <= Date.now() && Date.now() - t.at < maxAge);
+        return Object.fromEntries(fresh);
+    }
+
+    // save says whether it could.
+    function save(trips) {
+        try {
+            if (Object.keys(trips).length === 0) { localStorage.removeItem(key); } else { localStorage.setItem(key, JSON.stringify(trips)); }
+            return true;
+        } catch (e) {
+            console.error('Could not keep the entry form:', e);
+            return false;
+        }
+    }
+
+    const get = (id) => (id && Object.hasOwn(load(), id) ? load()[id] : null);
+    const put = (id, trip) => save({ ...load(), [id]: { ...trip, at: Date.now() } });
+    function drop(id) {
+        const trips = load();
+        delete trips[id];
+        save(trips);
+    }
+    // tidy forgets the old ones, on any page with this script.
+    function tidy() {
+        try { if (localStorage.getItem(key) !== null) { save(load()); } } catch (e) { /* no storage */ }
+    }
+    tidy();
+
+    // hash is the end of the way back to the form, for its page to know.
+    const hash = (id) => `#trip=${id}`;
+
+    return { get, put, drop, newId: RoutineStore.newId, hash };
+})();

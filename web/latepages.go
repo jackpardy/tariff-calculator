@@ -318,6 +318,15 @@ type lateTarget struct {
 	club     store.Club
 }
 
+// whose names the member a comp sec asks for, for the form ("Ann Ryan's"),
+// "" when they ask for themselves.
+func (t lateTarget) whose() string {
+	if t.member == "" || t.byMember {
+		return ""
+	}
+	return t.gymnast + "'s"
+}
+
 // heldFor says whether a request of this kind, asked now, waits for the
 // club to send it: a member's, where the club doesn't let members ask for
 // it themselves.
@@ -526,6 +535,7 @@ func (p *competitionPages) lateRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Form = entryForm(c.Competition, start, action, submit)
 		page.Form.Problems, page.Form.Member, page.Form.Note, page.Form.NoteText = nil, true, true, r.FormValue("note")
+		page.Form.Whose = t.whose()
 		page.Ask = true
 	}
 	for _, kind := range competitions.LateKinds {
@@ -581,7 +591,7 @@ func (p *competitionPages) askLate(w http.ResponseWriter, r *http.Request, t lat
 			page := views.LateRequestPage{Competition: summary(c, p.now()), Back: t.back, BackTo: t.backTo, Gymnast: t.gymnast, New: true, Ask: true,
 				Problems: problems, Form: entryForm(c.Competition, e, r.URL.Path, "Ask to enter late"),
 				Signoff: c.Signoff, SignoffFirst: c.Signoff && c.Late.SignoffFirst}
-			page.Form.Member, page.Form.Note, page.Form.NoteText = true, true, note
+			page.Form.Member, page.Form.Note, page.Form.NoteText, page.Form.Whose = true, true, note, t.whose()
 			render(w, r, views.LateRequest(page))
 			return
 		}
@@ -606,7 +616,7 @@ func (p *competitionPages) askLate(w http.ResponseWriter, r *http.Request, t lat
 			page := views.LateRequestPage{Competition: summary(c, p.now()), Back: t.back, BackTo: t.backTo, Gymnast: t.gymnast, New: true, Ask: true,
 				Problems: problems, Form: entryForm(c.Competition, e, r.URL.Path+"?discipline="+url.QueryEscape(e.Discipline), "Ask to enter late"),
 				Signoff: c.Signoff, SignoffFirst: c.Signoff && c.Late.SignoffFirst}
-			page.Form.Member, page.Form.Note, page.Form.NoteText = true, true, note
+			page.Form.Member, page.Form.Note, page.Form.NoteText, page.Form.Whose = true, true, note, t.whose()
 			render(w, r, views.LateRequest(page))
 			return
 		}

@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,10 +30,11 @@ import (
 // gatedMailer sends nothing until it's opened, then takes a while over each
 // email; addresses starting "fail" are refused for good, "busy" for now.
 type gatedMailer struct {
-	open chan struct{}
-	each time.Duration
-	mu   sync.Mutex
-	got  map[string]int // tries, by address
+	open  chan struct{}
+	each  time.Duration
+	taken atomic.Int32 // emails given to it to send
+	mu    sync.Mutex
+	got   map[string]int // tries, by address
 }
 
 func newGatedMailer(each time.Duration) *gatedMailer {
@@ -40,6 +42,7 @@ func newGatedMailer(each time.Duration) *gatedMailer {
 }
 
 func (m *gatedMailer) send(to, subject, body string, headers map[string]string) error {
+	m.taken.Add(1)
 	<-m.open
 	time.Sleep(m.each)
 	m.mu.Lock()
@@ -339,6 +342,13 @@ func TestDeskCountsSurviveARestart(t *testing.T) {
 	admin, cID, clubID := deskCompetition(t, s)
 	subscribe(t, s.st, cID, clubID, store.ByEmail, []string{"a@example.com", "b@example.com", "c@example.com", "d@example.com", "e@example.com", "f@example.com"})
 	redirected(t, routesWithPages(s.p), admin+"/desk", url.Values{"to": {"club"}, "club": {clubID}, "text": {"Hello"}})
+	// The workers start on their own: stopped before one has an email, none
+	// is cut off.
+	for deadline := time.Now().Add(10 * time.Second); stuck.taken.Load() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no worker took an email")
+		}
+	}
 	start := time.Now()
 	if left := s.p.notify.send.stop(100 * time.Millisecond); left == 0 {
 		t.Error("the emails cut off are counted")
