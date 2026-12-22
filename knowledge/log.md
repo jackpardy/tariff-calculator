@@ -3,6 +3,12 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-22
+* **Update**: A coach's page has **Sign off the N waiting →**, which goes through their waiting entries one after another with a way to skip, and lists those first.
+* **Update**: A competition's club link offers **Create your club →** to someone without one; the new club is entered at once and its page says so under the admin link notice, or why it wasn't.
+* **Update**: Just after joining a club, a member's page says to send themselves its link, with **Copy my link**.
+* **Update**: Each saved link on Competitions and clubs has **Remove from this device**, which asks first and takes it, with its offline pages, out of this browser only.
+* **Update**: Each group of levels has **Tick all** (then **Untick all**) and a count of those ticked.
+* **Update**: On a club's page for a competition, **Take a member out** sits beside **Enter a member**.
 * **Update**: [Organisers' entries page](features/competition-entries.md#dashboard): a card waiting for a coach's sign-off is no longer counted as a problem, and the Problems column says what's wrong in a few words.
 * **Update**: [Organisers' entries page](features/competition-entries.md#dashboard) shows what needs doing as tiles above the list, each opening what it counts.
 * **Update**: [Concerns and messages](features/competition-entries.md#dashboard) about an entry show at the top of its page, answered from there.
