@@ -97,7 +97,7 @@ templ TariffSheet(rv skills.RoutineValidation, required map[int]bool, checks Che
 			for _, f := range sheetFields {
 				<label class={ "field-" + f.Key }>
 					{ f.Label }
-					<input type="text" aria-label={ f.Label } value={ details[f.Key] }/>
+					<input type="text" aria-label={ f.Label } value={ details[f.Key] } { nameTyped... }/>
 				</label>
 			}
 		</div>

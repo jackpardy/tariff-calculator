@@ -356,7 +356,7 @@ templ CompetitionOfficials(p OfficialsPage) {
 			} else {
 				@listTools(p.Tools)
 				<div class="table-container">
-					<table class="table is-fullwidth is-narrow comp-table comp-stack" id={ p.Tools.ID }>
+					<table class="table is-fullwidth is-narrow comp-table comp-stack comp-who" id={ p.Tools.ID }>
 						<thead><tr><th>Name</th><th>Club</th><th>Can do</th><th>Qualified</th><th></th></tr></thead>
 						<tbody>
 							for _, o := range p.Officials {
@@ -442,8 +442,8 @@ templ addOfficial(p OfficialsPage) {
 	@opens("", "A judge or helper who isn't entering, perhaps with no club", "Add someone", false) {
 		<form method="post" action={ templ.SafeURL(p.Base + "/officials/add") }>
 			<div class="field">
-				<input class="input is-small" name="name" required maxlength="80" placeholder="Name" aria-label="Name"/>
-				<input class="input is-small mt-1" name="club" maxlength="80" placeholder="Club (leave blank if none)" aria-label="Club"/>
+				<input class="input is-small" name="name" required maxlength="80" placeholder="Name" aria-label="Name" { nameTyped... }/>
+				<input class="input is-small mt-1" name="club" maxlength="80" placeholder="Club (leave blank if none)" aria-label="Club" { nameTyped... }/>
 			</div>
 			for _, d := range p.Add.Disciplines {
 				@offerDisciplineRow(d)

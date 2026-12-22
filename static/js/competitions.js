@@ -1347,10 +1347,13 @@
         const slowNote = banner.querySelector('[data-offline-slow]');
         if (down) { down.hidden = slow; }
         if (slowNote) { slowNote.hidden = !slow; }
+        // A page that isn't a copy has just come from the server, whatever the
+        // phone says: Safari can go on counting itself offline after a change
+        // of network. So it shows only when the connection drops later.
         const show = () => { banner.hidden = navigator.onLine && !fromCopy; };
         window.addEventListener('offline', show);
         window.addEventListener('online', show);
-        show();
+        banner.hidden = !fromCopy;
     }
 
     // keepOffline registers the service worker (sw.js), which keeps the pages

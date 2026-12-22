@@ -304,7 +304,7 @@ templ signoffForm(p SignoffPage) {
 		if p.AskName {
 			<div class="field">
 				<label class="label is-small" for="coach-name">Your name (coach)</label>
-				<input class="input is-small" id="coach-name" name="coach" required maxlength="80" value={ p.Name }/>
+				<input class="input is-small" id="coach-name" name="coach" required maxlength="80" value={ p.Name } { nameTyped... }/>
 			</div>
 		}
 		<div class="field">

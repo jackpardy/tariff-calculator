@@ -30,7 +30,7 @@ templ People(p PeoplePage) {
 			} else {
 				@listTools(p.Tools)
 				<div class="table-container">
-					<table class="table is-fullwidth is-narrow comp-stack" id={ p.Tools.ID }>
+					<table class="table is-fullwidth is-narrow comp-stack comp-who" id={ p.Tools.ID }>
 						<thead><tr><th>Name</th><th>Club</th><th>What they do</th></tr></thead>
 						<tbody>
 							for _, r := range p.People {

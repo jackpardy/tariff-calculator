@@ -190,7 +190,7 @@ templ skillsAdd(p SkillsPart) {
 		<h3 class="title is-6">Mark a skill</h3>
 		<form method="get" action={ templ.SafeURL(p.Search) } class="field has-addons mb-3">
 			<div class="control is-expanded">
-				<input class="input" type="search" name="q" value={ p.Query } placeholder="A name or FIG notation, e.g. barani, 41/" aria-label="Find a skill"/>
+				<input class="input" type="search" name="q" value={ p.Query } placeholder="A name or FIG notation, e.g. barani, 41/" aria-label="Find a skill" { searchTyped... }/>
 			</div>
 			<div class="control"><button class="button" type="submit">Find</button></div>
 		</form>
@@ -353,7 +353,7 @@ templ CoachClubSkills(p ClubSkillsPage) {
 			<h3 class="title is-6">Name a skill</h3>
 			<form method="get" action={ templ.SafeURL(p.Search) } class="field has-addons mb-3">
 				<div class="control is-expanded">
-					<input class="input" type="search" name="q" value={ p.Query } placeholder="Find the skill: a name or FIG notation" aria-label="Find a skill to name"/>
+					<input class="input" type="search" name="q" value={ p.Query } placeholder="Find the skill: a name or FIG notation" aria-label="Find a skill to name" { searchTyped... }/>
 				</div>
 				<div class="control"><button class="button" type="submit">Find</button></div>
 			</form>

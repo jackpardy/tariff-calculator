@@ -143,7 +143,7 @@ templ listTools(t ListTools) {
 // and Clear.
 templ listControls(t ListTools) {
 	<div class="comp-list-controls">
-		<input class="input is-small comp-list-search" type="search" placeholder="Find a name" aria-label="Find a name" data-list-search autocomplete="off" { searchAttrs(t)... }/>
+		<input class="input is-small comp-list-search" type="search" placeholder="Find a name" aria-label="Find a name" data-list-search autocomplete="off" { searchAttrs(t)... } { searchTyped... }/>
 		// More than a few filters go under a Filters button, saying how many
 		// are on, so they don't fill a row of their own.
 		if len(t.Filters) > maxInlineFilters {

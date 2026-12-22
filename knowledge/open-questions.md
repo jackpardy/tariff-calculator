@@ -103,5 +103,10 @@ share sheet and QR scanning ([sharing](features/sharing.md)), the keyboard
 appearing with the skill card open, Levels mode's tabs on a narrow screen, and
 the [view screen](features/view.md) filling a phone or tablet held either way.
 
+Tried in the iPhone simulator (2026-12-22, Safari on iOS 27.3), so not a real
+phone either: every page, check-in and its taps without signal, entering, the
+builder, the timetable's forms and a file chosen from the phone
+([what Safari does differently](architecture/ui.md#fields-and-taps-on-an-iphone)).
+
 Checked on an iPhone (2026-10-05): the tariff sheet scrolls to its toolbar, and
 the pop-up menus (the builder's More, "Show on sheet") stay on screen.

@@ -66,6 +66,7 @@ templ chooserPanel(kind, side string, groups []chooserGroup) {
 			class="input is-small chooser-search"
 			type="search"
 			autocomplete="off"
+			{ searchTyped... }
 			x-model="chooser.q"
 			if kind == chooseCheck {
 				placeholder="Find requirements, e.g. BUCS L7 or novice"

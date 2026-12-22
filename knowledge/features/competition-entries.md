@@ -1989,7 +1989,9 @@ Correct the times under them; then its
 later flights and those finished, each closed, opening to the same. Every
 form on an area's page posts the area too, and comes back to that page.
 **Find a name** on the overview searches everyone in each area's flights,
-shown only when found, each linking to their flight on its area's page; on
+shown only when found, each linking to their flight on its area's page (on a
+phone, how the areas are running and the notes on scratched gymnasts step
+aside until it's cleared, so who it found is right under it); on
 an area's page it searches its check-in rows. Each flight shows its three
 planned times, when it actually started, its warm-up was over and it
 finished ("Started 09:02 · warm-up over 09:14 · finished —"), and who tapped
@@ -3729,7 +3731,9 @@ While the phone is offline, a banner at the top of each page says "You're
 offline: this is the page as it was when last opened", with the day and time
 the server made it (Irish time, e.g. "Saturday 14:05"). It goes when the
 connection comes back; a page that is still the kept copy then needs a
-reload. When the copy is shown because the server was slow, not because the
+reload. A page that has just come from the server never shows it, whatever
+the phone says: Safari can go on saying it's offline after a change of network
+(2026-12-22). When the copy is shown because the server was slow, not because the
 phone is offline, the banner says "This is taking a while to load, so here's
 the page as it was at Saturday 14:05. If you just sent something, it may still
 be on its way: Try again to see."; Try again reloads the page.

@@ -206,4 +206,13 @@
         watchEdges();
     });
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
+    // Safari can run this before the styles have come, when nothing has its
+    // width yet: measured again once everything has.
+    if (document.readyState !== 'complete') {
+        window.addEventListener('load', () => {
+            document.querySelectorAll('.tabs').forEach(currentInView);
+            document.querySelectorAll('table[data-table-view]').forEach((t) => apply(t.dataset.tableView));
+            watchEdges();
+        });
+    }
 })();
