@@ -1434,6 +1434,9 @@ form:has(input[name="to"][value="people"]:not(:checked)) .desk-to-people { displ
 .comp-entry-concern { background: var(--state-attention-bg); border-radius: 6px; padding: 0.75rem 1rem; }
 .comp-entry-concern .comp-concern { margin: 0; border: 0; padding: 0; }
 .comp-entry-concern .has-text-grey { color: var(--state-attention-ink) !important; }
+/* The box is the chip's colour: its words start where the text does. */
+.comp-entry-concern .comp-concern > p > .chip-state-attention:first-child { padding-left: 0; }
+.comp-entry-concern .comp-opens-action { margin-bottom: 0; }
 
 /* What needs doing on the entries page: tiles, two or three to a row on a
    phone, the ones that need the organiser in the attention colours. */
