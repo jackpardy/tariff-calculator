@@ -675,7 +675,7 @@ a **Change** button to open it.
    screen** on the Desk messages page.
 12. **Desk messages** (a button on the entries page, and a link at the top of
    On the day; chairs of judges' and timetable links get it too): send a
-   message at once to a club, a flight (its gymnasts, its officials or both), all officials, one
+   message at once to everyone, a club, a flight (its gymnasts, its officials or both), all officials, one
    panel's officials, or people you pick (search by name or club to find them;
    people you've ticked stay ticked), and tick **Ask them to come to the
    organisers' desk** to call someone over. It is pushed and emailed straight
@@ -686,6 +686,11 @@ a **Change** button to open it.
    a few hundred people takes a minute or so). The page lists what you sent
    and how many were told, are still to go, or failed: reload it to see how
    the sending is going.
+   **Everyone** is every club, coach, gymnast and official. It asks you first,
+   saying how many clubs and gymnasts on their own it goes to. Tick **Show it
+   on the venue screen too** to put the same words up on the venue screen for
+   15 minutes; if they're too long for the screen (160 characters) it says so
+   and nothing is sent.
 
 **What if there's a delay?** (under **Timetable**, once planned): choose the
 day, when the hold-up starts, how many minutes and which areas (none ticked

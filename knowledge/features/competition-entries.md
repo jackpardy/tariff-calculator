@@ -2459,7 +2459,8 @@ when, each with **Take down**. They show even before the timetable is
 published, latest first, one at a time: with several, each shows for 8
 seconds in turn, counted ("2 of 3"), so they never push the areas down
 (`static/js/screen.js`). The history records each one put up and taken
-down. The links that can send desk messages can do this too. A competition
+down. The links that can send desk messages can do this too, and a [message
+to everyone](#a-message-to-everyone) can put itself up. A competition
 keeps its latest 50 announcements, shown or not (`store.MaxScreenNotices`;
 `store/screennotices.go`, `web/screennotices.go`).
 
@@ -2475,7 +2476,8 @@ organiser, a co-organiser ("everything"), a chair of judges or a timetable
 link send a message straight away, with no grace wait, or ask people to come to the
 organisers' desk. Cards links can't use it.
 
-**To** is one of: a **club** (a select of the clubs entered: its comp sec,
+**To** is one of: **everyone** (every club, coach, gymnast and official: see
+[below](#a-message-to-everyone)); a **club**, chosen to start with (a select of the clubs entered: its comp sec,
 coaches and members); **a flight** (a select of the published flights,
 grouped by day and area, with **Its gymnasts** and **Its officials** to
 tick, either or both: the gymnasts in it, with a synchro pair's partner,
@@ -2491,6 +2493,20 @@ characters, and **Ask them to come to the organisers' desk** starts it with
 form is resolved to person keys (members `m:<id>`, individuals by person
 `i:...`, organiser-added officials `o:<id>`) and, for a club, the club's
 id; nothing is sent if there is no one to send it to.
+
+<a id="a-message-to-everyone"></a>**Everyone** (listed first, but not
+chosen to start with) reaches everyone that a message to each club entered,
+to all officials and to each gymnast on their own would reach, each address
+told once; its audience is "Everyone". It asks first, on the page ([Asking
+first](../architecture/ui.md#asking-first)), saying how many: "It goes to 25
+clubs and 6 gymnasts on their own.", with what was typed kept in the form; the
+button reads **Send to everyone**, with that beside it. With no one entered or
+offered to officiate it is greyed out. Only with Everyone is there **Show it
+on the venue screen too**, as other messages may be about one person: the
+same words go up as an [announcement](#the-venue-screen) for 15 minutes (the
+first length the announcement form offers). If they're more than an
+announcement takes (160 characters) the page says so before asking, keeping
+what was typed, and nothing is sent or shown.
 
 **Who is told** (`notifier.tellDesk`, in `desk.go`): every confirmed
 subscription (push, and confirmed emails; any topic, since it is urgent) that

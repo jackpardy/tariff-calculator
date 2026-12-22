@@ -1419,10 +1419,13 @@ details.comp-tt-day > summary::before { content: none; }
 .comp-opens.comp-opens-action[open] > summary .comp-opens-close { display: none; }
 
 /* The desk's To: each choice's controls only while it's chosen. */
+form:has(input[name="to"][value="everyone"]:not(:checked)) .desk-to-everyone,
+form:has(input[name="to"][value="everyone"]:checked) .desk-not-everyone,
 form:has(input[name="to"][value="club"]:not(:checked)) .desk-to-club,
 form:has(input[name="to"][value="flight"]:not(:checked)) .desk-to-flight,
 form:has(input[name="to"][value="panel"]:not(:checked)) .desk-to-panel,
 form:has(input[name="to"][value="people"]:not(:checked)) .desk-to-people { display: none; }
+.comp-desk-send { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.5rem; }
 /* A stacked table's number boxes sit beside their labels. */
 @media screen and (max-width: 768px) {
   table.comp-stack > tbody > tr > td > .comp-num { display: inline-block; width: 5rem; margin-left: 0.4rem; }
