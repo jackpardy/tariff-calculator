@@ -185,9 +185,11 @@ pages (`allowed` in `web/access.go`) except the venue screen link.
 
 On the Settings page the organiser makes **links for helpers**, each
 named (who it's for) and of a kind: **checking cards** (see the entries,
-mark cards checked with notes, review videos), **chairs of judges** (see
-the entries, print the chair of judges, score and marshal sheets and the
-panel timeline), **timetable and officials** (plan, change and publish
+mark cards checked with notes, review videos), **marshals** (see
+[below](#the-marshals-link); named **Marshals** unless given another name),
+**chairs of judges** (run On the day, see the entries, print the chair of
+judges, score and marshal sheets and the panel timeline, and send desk
+messages), **timetable and officials** (plan, change and publish
 them, Notify now, see the entries), **venue screen** (see
 [the venue screen](#the-venue-screen); it can open that page and nothing
 else, not even the dashboard or flagging a concern) and **everything but
@@ -207,7 +209,18 @@ something already removed): a handler that refuses says so with
 answer of 400 or more, or a page that only asks first, is left out too. The
 club's history, under club links, is kept the same way.
 
-**Concerns:** anyone with an admin link can **flag a concern**, on an entry
+<a id="the-marshals-link"></a>**The marshals' link** (`store.LinkMarshal`)
+runs On the day and nothing else: the page and each area's, gymnasts' and
+officials' check-in, Started, Warm-up over, Finished and Undo, who's up,
+"still officiating" and "still competing", and correcting a flight's times
+(and Feedback about the app, which every page has). No entries, people,
+sheets, cards, concerns, desk messages (Notify on a row included), telling
+everyone, or settings. It has no menu, names are plain text, and opening the
+link, or any other page under it, goes to On the day; a change it may not
+make is refused. Before the timetable is published it says so. On the day
+links to no printed sheet, so the link prints none.
+
+**Concerns:** anyone with an admin link that sees the entries can **flag a concern**, on an entry
 or generally (**Flag a concern**, a button opening the form). They share a
 list with [messages to the organiser](#messages-to-the-organiser): the
 dashboard lists the open ones under a **Messages and concerns** heading with
@@ -243,7 +256,7 @@ admin page.
 **Who reads them.** Only the organiser's and the co-organisers'
 (everything) links see a message, its replies, the organiser's note on
 resolving it and any count of it, because only they can resolve concerns.
-The helper links (card checking, chairs of judges, timetable, venue screen)
+The helper links (card checking, chairs of judges, timetable)
 see the concerns helpers flagged, never the messages: they share a table
 (`concerns`, [ADR 0009](../../docs/adr/0009-helper-links.md)), but
 `concernViews` in `web/access.go` leaves messages out unless the link may
@@ -1496,7 +1509,8 @@ are then filled flight by flight.
   them); **Earlier** swaps a flight with the one before it in its event;
   redraw a flight's order, move a gymnast to another flight or take them
   out, and place entries made since planning. On a flight's card these are
-  buttons at least 40px tall: **Move a gymnast**, one a flight, opening who
+  buttons at least 40px tall, all inside the card however long the flights'
+  names are: **Move a gymnast**, one a flight, opening who
   (the flight's gymnasts by running number) and where to (the other flights
   of its discipline, filled in by `static/js/fill.js` when it opens; the
   server refuses a flight of another discipline; left on "Choose a gymnast"
@@ -1959,7 +1973,8 @@ which ("..., from flight 2", "..., on flights 1 and 3").
 ## On the day: flights started and finished
 
 Once the timetable is published, **On the day** (a button on the entries
-page, and `/day` under the admin link) is where the marshal or chair of
+page, and `/day` under the admin link; the
+[marshals' link](#the-marshals-link) opens here) is where the marshal or chair of
 judges records what really happened. It shows one day at a time (today's if
 today is a day of the timetable, else the first; tabs switch), as an
 **overview** of the areas with flights that day: a card for each, with how
@@ -2092,7 +2107,9 @@ official's check-in, Still officiating/competing) are first kept on the
 phone, in
 `localStorage` (`static/js/taps.js`), with the phone's clock when tapped.
 The page shows each at once as done but waiting ("Started at 10:02: waiting
-to send"), with the buttons as they'll be once it's sent (`markFlight`: not
+to send"; a check-in's row instead says "Waiting to send" where who marked it
+goes, so it doesn't grow, `markRow`), with the buttons as they'll be once
+it's sent (`markFlight`: not
 started, warming up, competing, finished): Started waiting offers Warm-up
 over and Finished, Warm-up over or a Next gymnast waiting leaves Finished,
 and Started shows who's up, which is on the page hidden for every
@@ -2114,8 +2131,8 @@ stops the rest there, in order, and is tried again; a try counts at most once
 every 30 seconds however often taps are sent, and it's given up after 10, so
 only once it has failed for about five minutes. Then the notice names it
 ("Here for Katie Collins wasn't recorded: tap it again.": the gymnast's or
-official's name, or the flight's) and its buttons go back to how they were
-before the tap.
+official's name, or the flight's) and its buttons (a check-in's whole row) go
+back to how they were before the tap.
 When none are left the page shows the server's state (the last answer's page,
 or a fresh copy if the taps came from another day's page), with every notice.
 Without storage on the phone, a tap is sent at once as before.
@@ -2146,10 +2163,10 @@ more was made: "Marked a flight started: BUCS L3 (Panel 1) (tapped at 09:50)".
   it's earlier than the start (09:45)"); one for a flight not started is
   refused.
 - **Undo**: as before, it takes back what it names if it's there.
-- **Here, Scratched, Clear** (gymnasts) and **Here, Missing, Clear**
+- **Here, Scratched, Undo** (gymnasts) and **Here, Missing, Undo**
   (officials, per flight of the run): the latest tap wins. One older than the
   last mark changes nothing and says so ("they were marked again later, at
-  10:00"). A Clear removes the mark and its time, so an older tap arriving
+  10:00"). An Undo removes the mark and its time, so an older tap arriving
   after it still applies.
 - **At the same moment**: the store checks all of the above but Undo again as
   it writes, so two phones sending at once can't leave the wrong tap standing.
@@ -2191,8 +2208,8 @@ and runs the search again); lists opened only by the search aren't kept for
 a reload, as lists opened by hand are. The page uses the screen's width with
 at most three areas side by side (two on a tablet, one on a phone), so a name
 and its Here and Scratched share a line on a laptop. Every button, dropdown,
-day tab and link on the areas and warnings is at least 40px tall, and Notify
-is a box on its own line, apart from Here and Scratched. The **Venue screen**
+day tab and link on the areas and warnings is at least 40px tall (Undo and
+Notify on a check-in row are links with a 40px place to tap). The **Venue screen**
 and **Desk messages** buttons at the top are named as in the menu (the
 screen's opens on the day shown); the organiser is told to make a Venue
 screen link under Settings, and a link that can't make links that the
@@ -2241,11 +2258,29 @@ the first; undoing a finish keeps it. Taps post to `/day/up` (organiser,
 "everything", chair and timetable links), update in place like the other day
 buttons, and aren't put in the history (one per routine would bury the rest).
 
+<a id="check-in-rows"></a>**A check-in row** (2026-12-22, a second tap on
+Here once scratched the gymnast). Its two buttons never move or change size,
+so a second tap lands on the same button: the number and name on the first
+line; the club (or the official's role), the state's chip, who marked it (cut
+short with …, and first to give way) and **Undo** on the second; **Here** and
+**Scratched** (or **Missing**) beside them, at the row's top. The one that's
+marked is filled with a tick ("✓ Here", `aria-pressed`) and is a plain button
+that sends nothing; the other is faded but in its place, and one tap changes
+straight to it. Undo does what Clear did. A row's height is the same in every
+state: **Notify**, offered only to someone not marked here, sits on the second
+line where Undo goes and opens across the row (a missing official's **What if
+they leave** is the one thing that adds a line). Under 600px the second line
+takes the row's width beneath the buttons, and under 360px the two buttons go
+side by side below it. While a tap waits for a signal the row is drawn the same
+way (`markRow` in `static/js/taps.js`), and the script keeps the tapped row
+where it is on the screen whatever appears above it (the count of taps
+waiting, a notice, a scratch warning).
+
 **Check-in and scratches** (built 2026-10-09): under each flight on the day
 page, a folded **Check-in · 8 of 10 here, 1 scratched** lists the flight's
-gymnasts in running order (entries since withdrawn are left out), each with
-their state and the buttons that would change it: **Here**, **Scratched** and
-**Clear**. They post to `/day/checkin` (`entry`, `status` = `here`,
+gymnasts in running order (entries since withdrawn are left out), a row each
+([how a row looks](#check-in-rows)) with **Here**, **Scratched** and, once
+marked, **Undo**. They post to `/day/checkin` (`entry`, `status` = `here`,
 `scratched` or empty to clear, `day`), which stores one row per entry in
 `checkins` (status, when, who; no row means not marked yet). The entry has to
 be in a flight of the published timetable; a tap that changes nothing is
@@ -2283,7 +2318,7 @@ timetable links can clear.
 
 Two things clear both kinds without the desk doing anything. **Checking in any
 other entry** of the person ("here") clears them, computed from the check-ins
-rather than stored, so taking that check-in back (Clear) brings the warnings
+rather than stored, so taking that check-in back (Undo) brings the warnings
 back. And the person can say so themselves: on **My competition**, if one of
 their entries is scratched and they have officiating seats or other entries
 (any day) whose warning isn't cleared, a box says "You're scratched from
@@ -2298,9 +2333,9 @@ aren't in the history, but the person drops off the day page's list.
 
 **Panel check-in** (built 2026-10-09). Beside each flight's gymnasts' check-in, a
 folded **Panel · 4 of 6 here, 1 missing** lists the seats that have someone in
-them (empty seats are left out): the official's name, their role, their state
-(**Here** or **Missing**, with who marked it) and the buttons that would change
-it, **Here**, **Missing** and **Clear**. They post to `/day/officials`
+them (empty seats are left out), a [row](#check-in-rows) each: the official's
+name, their role, their state (**Here** or **Missing**, with who marked it) and
+**Here**, **Missing** and, once marked, **Undo**. They post to `/day/officials`
 (`person` key, `flight` key, `status` = `here`, `missing` or empty to clear,
 `day`), which stores one row per person and flight in `official_checkins`
 (migration 28: status, who, when; no row means not marked). The person must
@@ -2317,14 +2352,14 @@ the rota uses for a run's judges), and the status is stored for every flight of
 the run where the person holds a seat (seats that change between flights, a
 recorder say, are only marked where they hold them). Each flight's list reads
 its own rows, so marking Mary here on flight 1 of 2 shows her here on flight 2
-too, and Clear on either takes both back.
+too, and Undo on either takes both back.
 
 **Missing → what if.** A missing official has **What if they leave** (for links
 that can use the timetable), which opens the [leave](#what-if-an-official-has-to-leave)
 tool for them and that day, as for a scratched official. **Here** on any flight
 also counts as "here somewhere" for the scratch warnings: a scratched person
 who is checked in for their panel has turned up, so both of their warnings go,
-computed rather than stored (so Clear brings them back). **Missing** doesn't
+computed rather than stored (so Undo brings them back). **Missing** doesn't
 clear anything. On the printed chair of judges sheets (`sheet=judges`) the
 panel line puts " ✓" after the name of each official who is checked in for that
 flight; the other sheets don't.
@@ -2376,12 +2411,37 @@ with nothing on and nothing starting within 30 minutes (or nothing more
 today) is a slim strip along the bottom in its colour: "Next: … · warm-up
 14:00" or "Finished for the day". The rest are cards that share the screen:
 one row of up to four, else two rows (seven busy areas, as at ISTO, are two
-rows of four). If every area is quiet they all keep their cards. Text scales
-with the screen's width, and fewer cards get bigger text. In two rows, Now
-and Next sit side by side in each card. The script then shrinks every card's
-text alike until nothing in any card overflows, down to a size still readable
-across a hall; past that it shows fewer names and counts the rest in "+N
-more", so no name is ever cut off unseen.
+rows of four). If every area is quiet they all keep their cards. A screen
+stood on its end (a portrait TV) has fewer across and more down: one, up to
+three busy areas, else two; its lists of names are always one column. Text scales with the screen's width, and fewer
+cards get bigger text.
+
+**Within a card.** With nothing on now, the whole card is what's next. With a
+flight on, Now gets a little more of the card than Next (about 1.25 to 1):
+above it in one row, beside it in two. The script (`screen.js`) fits the
+cards in this order, so no name is ever cut off unseen:
+
+1. It shrinks every card's text alike until nothing in any card overflows with
+   each name on one line, down to a size still readable across a hall.
+2. A part still too full shows fewer names and counts the rest in "+N more";
+   then it leaves out the flight's times, the club and routine under who's on,
+   and last those up next. Side by side, if that would lose those up next or
+   still not fit, Now goes above Next instead, when that loses less.
+3. The names then grow, up to 2.5 times, as big as their room allows without
+   wrapping onto another line (a synchro pair may take two) or cutting a club
+   down to a stub: at five areas, whole-card lists of single names are nearly
+   twice the size. Parts of a kind grow alike, Next beside Now never grows
+   more than Now, and nothing grows into the room of something left out.
+4. Where a list still has room, it shows more of the names in its "+N more",
+   in running order, at the size already chosen; "+N more" counts what's still
+   left, or goes. Nothing else changes size. A card is sure of 4 to 16 names
+   (by how many areas are busy); the page sends up to 32 of a flight's
+   (`screenMostNames`), those over hidden for this step. Without JavaScript,
+   and on a phone, they stay hidden.
+
+A name too long for its row wraps rather than being cut off, a synchro pair
+between the two of them. On a phone the screen is a page to scroll, so
+nothing is shared or grown.
 
 Each card has:
 
@@ -2447,7 +2507,8 @@ when, each with **Take down**. They show even before the timetable is
 published, latest first, one at a time: with several, each shows for 8
 seconds in turn, counted ("2 of 3"), so they never push the areas down
 (`static/js/screen.js`). The history records each one put up and taken
-down. The links that can send desk messages can do this too. A competition
+down. The links that can send desk messages can do this too, and a [message
+to everyone](#a-message-to-everyone) can put itself up. A competition
 keeps its latest 50 announcements, shown or not (`store.MaxScreenNotices`;
 `store/screennotices.go`, `web/screennotices.go`).
 
@@ -2463,7 +2524,8 @@ organiser, a co-organiser ("everything"), a chair of judges or a timetable
 link send a message straight away, with no grace wait, or ask people to come to the
 organisers' desk. Cards links can't use it.
 
-**To** is one of: a **club** (a select of the clubs entered: its comp sec,
+**To** is one of: **everyone** (every club, coach, gymnast and official: see
+[below](#a-message-to-everyone)); a **club**, chosen to start with (a select of the clubs entered: its comp sec,
 coaches and members); **a flight** (a select of the published flights,
 grouped by day and area, with **Its gymnasts** and **Its officials** to
 tick, either or both: the gymnasts in it, with a synchro pair's partner,
@@ -2479,6 +2541,20 @@ characters, and **Ask them to come to the organisers' desk** starts it with
 form is resolved to person keys (members `m:<id>`, individuals by person
 `i:...`, organiser-added officials `o:<id>`) and, for a club, the club's
 id; nothing is sent if there is no one to send it to.
+
+<a id="a-message-to-everyone"></a>**Everyone** (listed first, but not
+chosen to start with) reaches everyone that a message to each club entered,
+to all officials and to each gymnast on their own would reach, each address
+told once; its audience is "Everyone". It asks first, on the page ([Asking
+first](../architecture/ui.md#asking-first)), saying how many: "It goes to 25
+clubs and 6 gymnasts on their own.", with what was typed kept in the form; the
+button reads **Send to everyone**, with that beside it. With no one entered or
+offered to officiate it is greyed out. Only with Everyone is there **Show it
+on the venue screen too**, as other messages may be about one person: the
+same words go up as an [announcement](#the-venue-screen) for 15 minutes (the
+first length the announcement form offers). If they're more than an
+announcement takes (160 characters) the page says so before asking, keeping
+what was typed, and nothing is sent or shown.
 
 **Who is told** (`notifier.tellDesk`, in `desk.go`): every confirmed
 subscription (push, and confirmed emails; any topic, since it is urgent) that

@@ -2,6 +2,7 @@ package views
 
 import (
 	"strconv"
+	"strings"
 
 	"tariffCalculator/static"
 )
@@ -20,6 +21,10 @@ type ScreenPage struct {
 	// Set by Fit: how the busy areas are laid out.
 	Rows, Columns int
 	Size          int // 1 (few areas, biggest text) to 4 (seven or more)
+	// And on a screen stood on its end: fewer across, more down, and whether
+	// its cards are wide enough for Now and Next side by side.
+	TallRows, TallColumns int
+	TallSide              bool
 }
 
 // ScreenColours is how many colours the areas take in turn.
@@ -27,24 +32,26 @@ const ScreenColours = 8
 
 // ScreenArea is an area's card on the venue screen.
 type ScreenArea struct {
-	Name         string
-	Colour       int    // 0 to ScreenColours-1, by the area's place in the setup
-	Now          string // the flight on now, or the break's name; "" for nothing
-	NowTimes     string // the flight's times in the timetable, as FlightTimes says them
-	Planned      bool   // Now is on by the plan only: nobody has marked it started
-	Stage        string // where the flight on now is: "Warming up" or "Competing"; "" if not marked started
-	Gymnasts     []FlightGymnast
-	More         int    // gymnasts on now not named
-	Next         string // the next flight; "" for none
-	NextWarmUp   string // when its warm-up starts in the timetable, e.g. "10:45"
-	NextCompeting string // and its competing, e.g. "10:57"
-	NextGymnasts []FlightGymnast
-	NextMore     int    // gymnasts next not named
-	Idle         bool   // nothing on and nothing soon: shown as a strip
-	Finished     bool   // nothing more today
-	Late         string // e.g. "Running 15 min late"; "" when not measured
-	Behind       bool   // running late
-	Up           *ScreenUp // who's on in the flight on now, and next; nil until the marshal taps
+	Name          string
+	Colour        int    // 0 to ScreenColours-1, by the area's place in the setup
+	Now           string // the flight on now, or the break's name; "" for nothing
+	NowTimes      string // the flight's times in the timetable, as FlightTimes says them
+	Planned       bool   // Now is on by the plan only: nobody has marked it started
+	Stage         string // where the flight on now is: "Warming up" or "Competing"; "" if not marked started
+	Gymnasts      []FlightGymnast
+	More          int             // gymnasts on now not named
+	Spare         []FlightGymnast // the first of those, sent hidden: shown where there's room
+	Next          string          // the next flight; "" for none
+	NextWarmUp    string          // when its warm-up starts in the timetable, e.g. "10:45"
+	NextCompeting string          // and its competing, e.g. "10:57"
+	NextGymnasts  []FlightGymnast
+	NextMore      int             // gymnasts next not named
+	NextSpare     []FlightGymnast // the first of those, sent hidden
+	Idle          bool            // nothing on and nothing soon: shown as a strip
+	Finished      bool            // nothing more today
+	Late          string          // e.g. "Running 15 min late"; "" when not measured
+	Behind        bool            // running late
+	Up            *ScreenUp       // who's on in the flight on now, and next; nil until the marshal taps
 }
 
 // FlightGymnast is a gymnast (or synchro pair) in a flight, as every page
@@ -56,8 +63,12 @@ type FlightGymnast struct {
 	Scratched bool // a no-show on the day: struck through
 }
 
+// screenMostNames is how many of a flight's gymnasts a list is sent at most,
+// those over what the card names being for where there's room.
+const screenMostNames = 32
+
 // Fit lays the busy areas out to fill the screen: one row of up to four,
-// else two rows, with as many names as each card has room for. Areas with
+// else two rows, with as many names as each card can be sure of. Areas with
 // nothing on and nothing soon become strips along the bottom, unless every
 // area is quiet, when they all keep their cards.
 func (p *ScreenPage) Fit() {
@@ -77,6 +88,12 @@ func (p *ScreenPage) Fit() {
 	if busy > 4 {
 		p.Rows, p.Columns = 2, (busy+1)/2
 	}
+	p.TallColumns = 1
+	if busy > 3 {
+		p.TallColumns = 2
+	}
+	p.TallRows = (busy + p.TallColumns - 1) / p.TallColumns
+	p.TallSide = busy == 3 || busy >= 7
 	switch {
 	case busy <= 2:
 		p.Size = 1
@@ -97,7 +114,7 @@ func (p *ScreenPage) Fit() {
 	for i := range p.Areas {
 		a := &p.Areas[i]
 		if more := len(a.Gymnasts) - now; more > 0 {
-			a.Gymnasts, a.More = a.Gymnasts[:now], more
+			a.Gymnasts, a.Spare, a.More = a.Gymnasts[:now], a.Gymnasts[now:min(len(a.Gymnasts), screenMostNames)], more
 		}
 		// With nothing on now, what's next has the card's room.
 		nx := next
@@ -105,7 +122,7 @@ func (p *ScreenPage) Fit() {
 			nx = now
 		}
 		if more := len(a.NextGymnasts) - nx; more > 0 {
-			a.NextGymnasts, a.NextMore = a.NextGymnasts[:nx], more
+			a.NextGymnasts, a.NextSpare, a.NextMore = a.NextGymnasts[:nx], a.NextGymnasts[nx:min(len(a.NextGymnasts), screenMostNames)], more
 		}
 	}
 }
@@ -187,7 +204,7 @@ templ Screen(p ScreenPage) {
 			} else if len(p.Areas) == 0 {
 				<p class="screen-empty">No flights on this day</p>
 			} else {
-				<div class={ "screen-grid", "screen-size-" + strconv.Itoa(p.Size), "screen-rows-" + strconv.Itoa(p.Rows) } style={ "--screen-columns: " + strconv.Itoa(p.Columns) + "; --screen-rows: " + strconv.Itoa(p.Rows) }>
+				<div class={ "screen-grid", "screen-size-" + strconv.Itoa(p.Size), "screen-rows-" + strconv.Itoa(p.Rows), templ.KV("screen-tall-side", p.TallSide) } style={ "--screen-columns: " + strconv.Itoa(p.Columns) + "; --screen-rows: " + strconv.Itoa(p.Rows) + "; --tall-columns: " + strconv.Itoa(p.TallColumns) + "; --tall-rows: " + strconv.Itoa(p.TallRows) }>
 					for _, a := range p.busyAreas() {
 						@screenCard(a)
 					}
@@ -212,7 +229,8 @@ templ Screen(p ScreenPage) {
 }
 
 // screenCard is a busy area's card: its name and lateness in its colour,
-// what's on now with its gymnasts, and what's next with theirs.
+// what's on now with its gymnasts, and what's next with theirs. With nothing
+// on now the card is all Next (the CSS hides the empty Now).
 templ screenCard(a ScreenArea) {
 	<section class={ "screen-card", screenColour(a) }>
 		<header class="screen-band">
@@ -246,7 +264,7 @@ templ screenCard(a ScreenArea) {
 			if a.Up != nil {
 				@screenUp(a.Up)
 			} else {
-				@screenNames(a.Gymnasts, a.More)
+				@screenNames(a.Gymnasts, a.Spare, a.More)
 			}
 		</div>
 		<div class="screen-part screen-next">
@@ -260,32 +278,55 @@ templ screenCard(a ScreenArea) {
 					Next · warm-up { a.NextWarmUp }
 					// Wrapping as one, on a narrow card.
 					if a.NextCompeting != "" {
+						{ " " }
 						<span class="comp-nowrap">· competing { a.NextCompeting }</span>
 					}
 				</p>
 				<p class="screen-flight">{ a.Next }</p>
-				@screenNames(a.NextGymnasts, a.NextMore)
+				@screenNames(a.NextGymnasts, a.NextSpare, a.NextMore)
 			}
 		</div>
 	</section>
 }
 
-// screenNames are a flight's gymnasts in running order, with their clubs.
-templ screenNames(gymnasts []FlightGymnast, more int) {
+// screenNames are a flight's gymnasts in running order, with their clubs:
+// those named, then the spare ones, hidden until screen.js finds room, and
+// "+N more" for all not named.
+templ screenNames(gymnasts, spare []FlightGymnast, more int) {
 	if len(gymnasts) > 0 {
 		<ul class="screen-names">
 			for _, g := range gymnasts {
-				<li class={ templ.KV("comp-scratched", g.Scratched) }>
-					<span class="screen-no">{ strconv.Itoa(g.No) }</span>
-					<span class="screen-name">{ g.Name }</span>
-					if g.Club != "" {
-						<span class="screen-club">{ g.Club }</span>
-					}
-				</li>
+				@screenName(g, false)
+			}
+			for _, g := range spare {
+				@screenName(g, true)
 			}
 			if more > 0 {
 				<li class="screen-more" data-more={ strconv.Itoa(more) }>+{ strconv.Itoa(more) } more</li>
 			}
 		</ul>
+	}
+}
+
+// screenName is one gymnast's line in a list.
+templ screenName(g FlightGymnast, spare bool) {
+	<li class={ templ.KV("comp-scratched", g.Scratched) } data-spare?={ spare } hidden?={ spare }>
+		<span class="screen-no">{ strconv.Itoa(g.No) }</span>
+		<span class="screen-name">
+			@screenWho(g.Name)
+		</span>
+		if g.Club != "" {
+			<span class="screen-club">{ g.Club }</span>
+		}
+	</li>
+}
+
+// screenWho is a name in a list on the venue screen. A synchro pair's, too
+// long for its row, breaks between the two.
+templ screenWho(name string) {
+	if a, b, pair := strings.Cut(name, " & "); pair {
+		<span class="screen-half">{ a + " &" }</span> <span class="screen-half">{ b }</span>
+	} else {
+		{ name }
 	}
 }

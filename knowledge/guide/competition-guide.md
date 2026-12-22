@@ -194,9 +194,12 @@ pair's one routine), checked as the Routine Builder checks them.
   or remove its entries and plan again; no seat problems are shown for them.
 - **Links for your helpers** (under **Links** on the Settings page): tap
   **Make a link**, name it (who it's for) and choose what it can do: **Checking cards** (for
-  difficulty judges: check cards, add notes, review videos), **Chairs of
-  judges** (see the entries and print the chair of judges, score and
-  marshal sheets), **Timetable and officials**, **Venue screen** (for a
+  difficulty judges: check cards, add notes, review videos), **Marshals**
+  (On the day and nothing else: check gymnasts and officials in, Started,
+  Finished, who's up; no entries, cards, fees or settings. The name is filled
+  in for you), **Chairs of judges** (run On the day, see the entries, print
+  the chair of judges, score and marshal sheets, send desk messages and flag
+  concerns), **Timetable and officials**, **Venue screen** (for a
   screen at the venue: what's on each area now and next, and nothing else; see
   [On the day](#on-the-day-venue-screen) below), or **Everything but links
   and deleting** (a co-organiser). Copy the link straight away: it's shown
@@ -268,8 +271,9 @@ pair's one routine), checked as the Routine Builder checks them.
   their own can **Tell the organiser** something from their pages for the
   competition ("my surname is spelled wrong on the timetable"), with their
   name and club, and the entries or events it's about if they choose
-  ([how](#tell-the-organiser)). Anyone with one of your links can **Flag a
-  concern**, about an entry or generally ("element 7 isn't on the card"). A
+  ([how](#tell-the-organiser)). Anyone with one of your links that sees the
+  entries can **Flag a concern**, about an entry or generally ("element 7
+  isn't on the card"). A
   tile at the top of the entries page says how many are open and goes to
   them, listed at the foot of the page, each with who sent it. Those about an
   entry also show at the top of its page, where you can answer them, and its
@@ -602,7 +606,9 @@ a **Change** button to open it.
    of the day** opens the delay page filled in. Gymnasts and officials see "Panel 2 is
    running about 15 min late" on their page once an area is 5 minutes or more
    out. Under each flight, **Check-in** lists its gymnasts: tap **Here** as
-   they arrive, or **Scratched** for a no-show (**Clear** takes it back).
+   they arrive, or **Scratched** for a no-show. The one you tapped fills in
+   with a tick and both buttons stay where they are, so tapping twice does no
+   harm; tap the other to change it, or **Undo** to take the mark back.
    Scratched gymnasts are struck through on the printed sheets, and if one
    also has a seat on a panel that day, or is still entered in other flights
    that day, the page says so under their name, with a link to "what if they
@@ -665,12 +671,16 @@ a **Change** button to open it.
    at the venue. On the **Settings** page make a **Venue screen** link, open
    it on the TV's browser and leave it: it keeps itself up to date, and that
    link can open nothing else. Each area has its own colour. Its card shows
-   the flight on now and the next one, each with its gymnasts and their
+   the flight on now and the next one (when nothing is on, only the next one,
+   with its names bigger), each with its gymnasts and their
    clubs, the warm-up time from the timetable, and how late the area is
    running. Each gymnast's running number (their place in the flight) is
    shown before their name, the same on every page and sheet, and it doesn't
    change when someone ahead of them is scratched. Once the marshal taps **Next gymnast**, the card shows who's on
    now, in large type, and the next two. Areas with nothing on soon shrink to a strip along the bottom.
+   Names are as big as fit, and a TV stood on its end shows fewer areas across
+   and more down. A long flight's list shows as many names as there's room
+   for, and counts the rest in "+N more".
    With two TVs, show some areas on each by adding them to the link, for
    example `…/screen?area=Panel 1&area=Panel 2`. If the TV loses its
    connection, it keeps showing the last update and says how old it is.
@@ -678,7 +688,7 @@ a **Change** button to open it.
    screen** on the Desk messages page.
 12. **Desk messages** (a button on the entries page, and a link at the top of
    On the day; chairs of judges' and timetable links get it too): send a
-   message at once to a club, a flight (its gymnasts, its officials or both), all officials, one
+   message at once to everyone, a club, a flight (its gymnasts, its officials or both), all officials, one
    panel's officials, or people you pick (search by name or club to find them;
    people you've ticked stay ticked), and tick **Ask them to come to the
    organisers' desk** to call someone over. It is pushed and emailed straight
@@ -689,6 +699,11 @@ a **Change** button to open it.
    a few hundred people takes a minute or so). The page lists what you sent
    and how many were told, are still to go, or failed: reload it to see how
    the sending is going.
+   **Everyone** is every club, coach, gymnast and official. It asks you first,
+   saying how many clubs and gymnasts on their own it goes to. Tick **Show it
+   on the venue screen too** to put the same words up on the venue screen for
+   15 minutes; if they're too long for the screen (160 characters) it says so
+   and nothing is sent.
 
 **What if there's a delay?** (under **Timetable**, once planned): choose the
 day, when the hold-up starts, how many minutes and which areas (none ticked

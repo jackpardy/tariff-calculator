@@ -867,6 +867,10 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .comp-flight-moves > details[open] { flex-basis: 100%; }
 .comp-flight-moves > .help { margin: 0; align-self: center; }
 .comp-flight-times .comp-setup-row > label { min-width: 4.75rem; }
+/* Its forms stay inside the card: an opened one may be narrower than its longest
+   choice, and Move a gymnast's two dropdowns take the card's width. */
+.comp-flight-moves > details, .comp-flight .comp-move-form .select, .comp-flight .comp-flight-actions, .comp-flight .comp-flight-actions .select { min-width: 0; }
+.comp-flight .comp-move-form .select, .comp-flight .comp-move-form .select select { width: 100%; }
 /* Setup's timings: an event's own row under its discipline's; Enter in a
    figure saves (comp-enter-saves, the form's first button, out of sight). */
 @media screen and (min-width: 769px) { .comp-timings .comp-timings-event > td:first-child { padding-left: 1.25rem; font-weight: 400; } }
@@ -915,12 +919,53 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 /* The day page's notice stays in view, as the page no longer jumps to the top to show it. */
 .comp-day-notice { position: sticky; top: 0; z-index: 20; }
 .comp-checkin-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; padding: 0.35rem 0; border-top: 1px solid #eee; }
-.comp-checkin-row .comp-checkin-name { flex: 1 1 7rem; }
-.comp-checkin-row form { display: flex; gap: 0.3rem; margin: 0; }
 .comp-checkin-row .comp-panel-name { flex: 1 1 8rem; }
-.comp-notify { flex: 1 1 100%; }
-.comp-checkin-row .comp-notify form { flex-wrap: wrap; align-items: center; margin-top: 0.3rem; }
+/* A check-in row: name and number, then club or role, chip, who marked it and Undo (or
+   Notify), with Here and Scratched (or Missing) beside both. The buttons are a fixed size
+   and at the row's top, so nothing moves them: a second tap lands where the first did. */
+.comp-mark-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name marks" "line marks"; grid-template-rows: auto 1fr; gap: 0 0.5rem; align-items: start; }
+.comp-mark-row > .comp-checkin-name, .comp-mark-row > .comp-panel-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; }
+.comp-mark-row > .comp-mark-line { grid-area: line; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
+.comp-mark-row > .comp-mark { grid-area: marks; display: flex; gap: 0.25rem; margin: 0; }
+.comp-mark-info { display: flex; align-items: center; gap: 0.3rem; min-width: 0; flex: 1 1 auto; height: 1.6rem; white-space: nowrap; }
+.comp-mark-what, .comp-mark-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.comp-mark-what { flex: 0 1 auto; }
+/* Who marked it gives way first, then the club. */
+.comp-mark-who { flex: 0 1000 auto; }
+.comp-mark-chip { flex: none; display: flex; }
+.comp-mark-chip > .chip { margin-left: 0; }
+/* Undo and Notify on the second line: links, with a 40px-tall place to tap. */
+.comp-mark-link { flex: none; display: inline-flex; align-items: center; height: 2.5rem; margin: -0.45rem 0; padding: 0 0.3rem; border: 0; background: none; font: inherit; font-size: 0.8125rem; color: #485fc7; cursor: pointer; }
+.comp-mark-undo { text-decoration: underline; text-underline-offset: 0.15em; }
+/* Notify's summary takes no more of the line than Undo does. */
+.comp-mark-row .comp-notify > summary { display: flex; justify-self: start; }
+.comp-mark-row .comp-notify > summary::before { content: none; }
+/* Each a fixed width, the longer words' wider, so "✓ Scratched" has room around it. */
+#day-areas .comp-mark .button { width: 4.25rem; min-height: 3rem; padding-left: 0; padding-right: 0; }
+#day-areas .comp-mark .button.is-state-stopped { width: 5.25rem; }
+/* The one that's marked is filled, with a tick; the other stays in its place, faded. */
+.button.is-state-done[aria-pressed="true"] { background-color: var(--state-done-ink); color: #fff; cursor: default; }
+.button.is-state-stopped[aria-pressed="true"] { background-color: var(--state-stopped-ink); color: #fff; cursor: default; }
+.comp-mark .button[aria-pressed="true"]::before { content: "✓"; margin-right: 0.25em; }
+.comp-mark[data-marked] .button.is-state-done[aria-pressed="false"] { color: #6b6b6b; background-color: color-mix(in srgb, var(--state-done-bg) 45%, #fff); }
+.comp-mark[data-marked] .button.is-state-stopped[aria-pressed="false"] { color: #6b6b6b; background-color: color-mix(in srgb, var(--state-stopped-bg) 45%, #fff); }
+/* Notify's form, open, takes the row's full width under the buttons. */
+.comp-mark-row:has(.comp-notify[open]) { grid-template-areas: "name marks" "line line"; }
+.comp-mark-row:has(.comp-notify[open]) .comp-mark-info { flex-wrap: wrap; white-space: normal; height: auto; }
+.comp-notify[open] { flex: 1 1 100%; }
+.comp-notify form { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; margin-top: 0.3rem; }
 .comp-notify .input { width: 14rem; max-width: 100%; }
+/* A phone: the second line takes the row's width under the buttons, so the club shows
+   whole beside the chip and Undo or Notify. */
+@media screen and (max-width: 599px) {
+  .comp-mark-row { grid-template-areas: "name marks" "line line"; grid-template-rows: auto auto; row-gap: 0.4rem; }
+  .comp-mark-row > .comp-checkin-name, .comp-mark-row > .comp-panel-name { align-self: center; }
+}
+/* The narrowest phones: the buttons below, side by side, so names have room. */
+@media screen and (max-width: 359px) {
+  .comp-mark-row, .comp-mark-row:has(.comp-notify[open]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "line" "marks"; grid-template-rows: auto; }
+  #day-areas .comp-mark .button { width: auto; flex: 1 1 0; }
+}
 /* Everything to tap on On the day is at least 40px tall: it's tapped on a phone, in a
    hurry, between rows of names. Notify is a box of its own, set apart from the row's
    Here and Scratched so it isn't tapped by mistake. */
@@ -932,7 +977,6 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .comp-correct-times .input { min-height: 2.5rem; width: 8rem; }
 /* A tap kept on the phone until the signal is back (static/js/taps.js). */
 .comp-tap-note { flex-basis: 100%; margin-top: 0; }
-.comp-notify > summary { min-height: 2.5rem; margin: 0.5rem 0 0.25rem; }
 .comp-notify .input { min-height: 2.5rem; }
 .comp-notify .checkbox { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.5rem; }
 /* The venue screen (views/screen.templ), for a TV across a hall: black on white, each
@@ -964,16 +1008,21 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .screen-label { font-size: 0.9em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin: 0 0 0.1rem; }
 .screen-flight { font-size: 1.6em; font-weight: 800; line-height: 1.15; margin: 0; }
 .screen-sub { font-size: 1em; color: #444; margin: 0.1rem 0 0; }
-.screen-names { list-style: none; margin: 0.4rem 0 0; padding: 0; column-gap: 1.2rem; font-size: 1.15em; line-height: 1.3; }
-/* A name never wraps or shortens; its club takes what room is left. */
+.screen-names { list-style: none; margin: 0.4rem 0 0; padding: 0; column-gap: 1.2rem; font-size: calc(1.15em * var(--grow, 1)); line-height: 1.3; }
+/* A name is never shortened: it wraps only if it's too long for its row, a synchro
+   pair's between the two. Its club takes what room is left. screen.js sizes the text
+   with names on one line first (.is-plain), so wrapping never makes it smaller. */
 .screen-names li { break-inside: avoid; display: flex; align-items: baseline; gap: 0.4em; white-space: nowrap; }
-.screen-name { flex: 0 0 auto; }
+.screen-name { flex: 0 1 auto; min-width: 0; white-space: normal; }
+.screen-half { display: inline-block; }
+.is-plain .screen-name, .is-plain .screen-up-next .screen-up-next-name { flex: 0 0 auto; white-space: nowrap; }
+.is-plain .screen-half { display: inline; }
 .screen-names li[hidden] { display: none; }
 .screen-no { flex: 0 0 auto; display: inline-block; min-width: 1.5em; text-align: right; font-weight: 800; color: #555; font-variant-numeric: tabular-nums; }
 .screen-names .comp-scratched { color: #777; }
-.screen-club { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; color: #555; }
+.screen-club { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; color: #555; }
 .screen-more { color: #555; }
-.screen-next .screen-names { font-size: 1em; }
+.screen-next .screen-names { font-size: calc(1em * var(--grow, 1)); }
 /* Fewer areas, bigger text: the cards' text scales together. */
 .screen-size-1 .screen-card { font-size: 1.5rem; }
 .screen-size-2 .screen-card { font-size: 1.2rem; }
@@ -982,9 +1031,21 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .screen-size-1 .screen-names { columns: 2; }
 /* In two rows the cards are wide and short: Now and Next sit side by side, each with
    the card's full height. */
-.screen-rows-2 .screen-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.screen-rows-2 .screen-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: auto minmax(0, 1fr); }
 .screen-rows-2 .screen-card > .screen-band { grid-column: 1 / -1; }
 .screen-rows-2 .screen-next { border-top: 0; border-left: 2px solid #ddd; }
+.screen-grid.is-stacked .screen-card { display: flex; flex-direction: column; }
+.screen-grid.is-stacked .screen-next { border-left: 0; border-top: 2px solid #ddd; }
+/* A screen stood on its end: fewer across and more down, so names have the width. */
+@media screen and (orientation: portrait) and (min-width: 601px) {
+    .screen-grid { grid-template-columns: repeat(var(--tall-columns), minmax(0, 1fr)); grid-template-rows: repeat(var(--tall-rows), minmax(0, 1fr)); }
+    .screen-card, .screen-rows-2 .screen-card { display: flex; flex-direction: column; }
+    .screen-rows-2 .screen-next { border-left: 0; border-top: 2px solid #ddd; }
+    .screen-size-1 .screen-names { columns: 1; }
+    .screen-tall-side .screen-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: auto minmax(0, 1fr); }
+    .screen-tall-side .screen-card > .screen-band { grid-column: 1 / -1; }
+    .screen-tall-side .screen-next { border-top: 0; border-left: 2px solid #ddd; }
+}
 /* On a phone the screen is a page to scroll: one card under another, Now above Next,
    an area's name on one line, and a club under its gymnast's name rather than cut off. */
 @media screen and (max-width: 600px) {
@@ -1016,12 +1077,12 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
    fitting scales them with everything else. */
 .screen-up { margin: 0.5rem 0 0; }
 .screen-up > .screen-label:first-child { margin-bottom: 0.15rem; }
-.screen-up-name { font-size: 1.9em; font-weight: 800; line-height: 1.1; margin: 0; padding: 0.15em 0.35em; border-left: 0.3em solid var(--screen-band); background: #f3f4f6; border-radius: 0.2em; }
+.screen-up-name { font-size: calc(1.9em * var(--grow, 1)); font-weight: 800; line-height: 1.1; margin: 0; padding: 0.15em 0.35em; border-left: 0.3em solid var(--screen-band); background: #f3f4f6; border-radius: 0.2em; }
 .screen-up-detail { font-size: 1em; color: #444; margin: 0.15rem 0 0.5rem; }
-.screen-up-next { font-size: 1.3em; line-height: 1.35; margin: 0; padding: 0; list-style: none; }
+.screen-up-next { font-size: calc(1.3em * var(--grow, 1)); line-height: 1.35; margin: 0; padding: 0; list-style: none; }
 .screen-up-next li { display: flex; align-items: baseline; gap: 0.5em; white-space: nowrap; }
-.screen-up-next .screen-up-next-name { flex: 0 0 auto; font-weight: 700; }
-.screen-up-next .screen-up-detail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; margin: 0; }
+.screen-up-next .screen-up-next-name { flex: 0 1 auto; min-width: 0; white-space: normal; font-weight: 700; }
+.screen-up-next .screen-up-detail { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; margin: 0; }
 /* The menu at the top of competition and club pages (views/menu.templ): the
    sections, then the current section's pages. Bulma's tabs scroll sideways
    on a narrow screen. */
@@ -1377,13 +1438,12 @@ details.comp-tt-day > summary::before { content: none; }
   .comp-tt-dayrow::after { content: ""; flex: 0 0 var(--tail, 0px); margin-left: -2rem; }
 }
 
-/* Nothing on now: "Now —" takes a line, and what's next the card's room. */
-.screen-card > .screen-part.is-empty { flex: 0 0 auto; }
-.screen-card:has(> .screen-part.is-empty) > .screen-next { flex: 1 1 auto; background: transparent; }
+/* Nothing on now: what's next has the whole card. */
+.screen-card > .screen-part.is-empty { display: none; }
+.screen-card > .screen-part.is-empty + .screen-next { flex: 1 1 auto; grid-column: 1 / -1; background: transparent; border: 0; }
+.screen-card > .screen-part.is-empty + .screen-next .screen-names { font-size: calc(1.15em * var(--grow, 1)); }
 
 /* Notify sits beside the row's buttons, a line of its own only when open. */
-.comp-notify:not([open]) { flex: 0 0 auto; }
-.comp-notify:not([open]) > summary { margin: 0; }
 
 /* Find a name on On the day: a card's people it found come first, under
    the area's name, above its flight. */
@@ -1396,10 +1456,13 @@ details.comp-tt-day > summary::before { content: none; }
 .comp-opens.comp-opens-action[open] > summary .comp-opens-close { display: none; }
 
 /* The desk's To: each choice's controls only while it's chosen. */
+form:has(input[name="to"][value="everyone"]:not(:checked)) .desk-to-everyone,
+form:has(input[name="to"][value="everyone"]:checked) .desk-not-everyone,
 form:has(input[name="to"][value="club"]:not(:checked)) .desk-to-club,
 form:has(input[name="to"][value="flight"]:not(:checked)) .desk-to-flight,
 form:has(input[name="to"][value="panel"]:not(:checked)) .desk-to-panel,
 form:has(input[name="to"][value="people"]:not(:checked)) .desk-to-people { display: none; }
+.comp-desk-send { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.5rem; }
 /* A stacked table's number boxes sit beside their labels. */
 @media screen and (max-width: 768px) {
   table.comp-stack > tbody > tr > td > .comp-num { display: inline-block; width: 5rem; margin-left: 0.4rem; }
@@ -1573,7 +1636,7 @@ a.comp-tile:hover { border-color: #4a4a4a; color: #363636; }
    Feedback. */
 @media print {
   .comp-menu, .role-tabs, .comp-offline, .comp-back, .comp-tick-bar, .comp-list-controls,
-  .comp-page .button, .comp-page .delete, .comp-page summary.button, .comp-tt-daypick { display: none !important; }
+  .comp-page .button, .comp-page .delete, .comp-page summary.button, .comp-mark-link, .comp-tt-daypick { display: none !important; }
   .comp-sticky-notice, .comp-day-notice { position: static; box-shadow: none; }
   .comp-page.section { padding: 0; }
 }

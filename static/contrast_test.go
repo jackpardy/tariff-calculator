@@ -1,6 +1,7 @@
 package static
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strconv"
@@ -132,5 +133,41 @@ func TestTextContrast(t *testing.T) {
 	// A chip is never smaller than 12px, even inside small text.
 	if !strings.Contains(string(css), ".chip { display: inline-flex; align-items: baseline; gap: 0.3em; max-width: 100%; font-size: max(0.8em, 0.75rem);") {
 		t.Error("a chip's text has a floor of 0.75rem")
+	}
+}
+
+// A check-in's buttons on On the day: the marked one, white on its state's
+// text colour, and the other, faded (grey on 45% of the state's background),
+// read at 4.5:1 or better.
+func TestMarkButtonContrast(t *testing.T) {
+	css, err := files.ReadFile("css/styles.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := func(name string) string {
+		m := regexp.MustCompile(`--` + regexp.QuoteMeta(name) + `: (#[0-9a-f]{6});`).FindStringSubmatch(string(css))
+		if m == nil {
+			t.Fatalf("no colour --%s", name)
+		}
+		return m[1]
+	}
+	for _, s := range []string{"done", "stopped"} {
+		if c := contrast("#ffffff", token("state-"+s+"-ink")); c < 4.5 {
+			t.Errorf("marked %s: white on its colour is %.2f:1", s, c)
+		}
+		faded := regexp.MustCompile(`is-state-` + s + `\[aria-pressed="false"\] \{ color: (#[0-9a-f]{6}); background-color: color-mix\(in srgb, var\(--state-` + s + `-bg\) (\d+)%, #fff\)`).FindStringSubmatch(string(css))
+		if faded == nil {
+			t.Fatalf("no faded rule for %s", s)
+		}
+		share, _ := strconv.ParseFloat(faded[2], 64)
+		bg := token("state-" + s + "-bg")
+		mixed := "#"
+		for i := range 3 {
+			v, _ := strconv.ParseUint(bg[1+2*i:3+2*i], 16, 8)
+			mixed += fmt.Sprintf("%02x", int(float64(v)*share/100+255*(1-share/100)))
+		}
+		if c := contrast(faded[1], mixed); c < 4.5 {
+			t.Errorf("faded %s: %s on %s is %.2f:1", s, faded[1], mixed, c)
+		}
 	}
 }

@@ -34,7 +34,9 @@ templ screenUp(u *ScreenUp) {
 					for _, g := range u.Next {
 						<li>
 							<span class="screen-no">{ strconv.Itoa(g.No) }</span>
-							<span class="screen-up-next-name">{ g.Name }</span>
+							<span class="screen-up-next-name">
+								@screenWho(g.Name)
+							</span>
 							<span class="screen-up-detail">
 								if g.Club != "" {
 									{ g.Club } ·

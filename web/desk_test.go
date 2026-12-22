@@ -166,6 +166,108 @@ func TestDeskMessageToAClub(t *testing.T) {
 	}
 }
 
+// A message to everyone asks first, saying how many, reaches each club, each
+// gymnast on their own and each official once, and can go up on the venue
+// screen too.
+func TestDeskMessageToEveryone(t *testing.T) {
+	h, _, mail := notifyServer(t)
+	admin := created(t, h, newCompetition())
+	desk := admin + "/desk"
+	everyone := regexp.MustCompile(`name="to" value="everyone"[^>]*>`)
+	club := regexp.MustCompile(`name="to" value="club"[^>]*>`)
+	if page := do(t, h, http.MethodGet, desk, nil).Body.String(); !strings.Contains(everyone.FindString(page), "disabled") {
+		t.Errorf("no one to send to yet: %s", everyone.FindString(page))
+	}
+	if to := redirected(t, h, desk, url.Values{"to": {"everyone"}, "text": {"Hello"}}); !strings.Contains(to, "Nothing+was+sent") {
+		t.Errorf("sending to no one: %s", to)
+	}
+	ucd := aClub(t, h, admin, "UCD", true, "Ann", "Bea")
+	trinity := aClub(t, h, admin, "Trinity", true, "Cal")
+	dee := anIndividual(t, h, admin, "Dee Ryan")
+	redirected(t, h, admin+"/officials/add", url.Values{"name": {"Grace"}, "judge-trampoline": {"1"}})
+	subscribeByEmail(t, h, mail, notifyPageOf(t, h, ucd.members["Ann"], ucd.members["Ann"]), "ann@example.com")
+	subscribeByEmail(t, h, mail, notifyPageOf(t, h, ucd.page, ucd.page), "ucd@example.com")
+	subscribeByEmail(t, h, mail, notifyPageOf(t, h, trinity.page, trinity.page), "trinity@example.com")
+	subscribeByEmail(t, h, mail, dee+"/notify", "dee@example.com")
+
+	// Offered first, but not the one chosen to start with, and says how many.
+	page := do(t, h, http.MethodGet, desk, nil).Body.String()
+	if a, b := strings.Index(page, "Everyone: every club, coach, gymnast and official"), strings.Index(page, "A club: its competition secretary"); a < 0 || b < a {
+		t.Errorf("Everyone comes first")
+	}
+	if strings.Contains(everyone.FindString(page), "checked") || !strings.Contains(club.FindString(page), "checked") {
+		t.Errorf("A club is chosen to start with: %s %s", everyone.FindString(page), club.FindString(page))
+	}
+	const howMany = "it goes to 2 clubs and 1 gymnast on their own."
+	if !strings.Contains(page, "You&#39;ll be asked first: "+howMany) && !strings.Contains(page, "You'll be asked first: "+howMany) {
+		t.Errorf("the button says how many: %s", page)
+	}
+
+	// Too long for the screen: said before anything is sent, keeping what was typed.
+	long := strings.Repeat("Lunch is later. ", 12)
+	for _, anyway := range []string{"", "1"} {
+		rec := do(t, h, http.MethodPost, desk, url.Values{"to": {"everyone"}, "text": {long}, "screen": {"1"}, "anyway": {anyway}})
+		body := unescape(rec.Body.String())
+		if rec.Code != http.StatusOK || !strings.Contains(body, "The venue screen takes up to 160 characters and this is 191") || !strings.Contains(body, "Nothing was sent.") || !strings.Contains(body, strings.TrimSpace(long)+"</textarea>") {
+			t.Fatalf("too long for the screen: %d %s", rec.Code, body)
+		}
+	}
+	// Without the screen it isn't too long: it asks, and sends nothing yet.
+	rec := do(t, h, http.MethodPost, desk, url.Values{"to": {"everyone"}, "text": {long}})
+	if body := unescape(rec.Body.String()); rec.Code != http.StatusOK || !strings.Contains(body, "Send to everyone?") || !strings.Contains(body, "It goes to 2 clubs and 1 gymnast on their own.") || strings.Contains(body, "venue screen for") {
+		t.Fatalf("asks first: %d %s", rec.Code, body)
+	}
+	form := url.Values{"to": {"everyone"}, "text": {"Lunch is extended by 15 minutes."}, "screen": {"1"}}
+	body := unescape(do(t, h, http.MethodPost, desk, form).Body.String())
+	if !strings.Contains(body, "It also shows on the venue screen for 15 minutes.") || !strings.Contains(body, `name="anyway" value="1"`) || !strings.Contains(body, `name="screen" value="1"`) {
+		t.Fatalf("asks first, with the screen: %s", body)
+	}
+	page = do(t, h, http.MethodGet, desk, nil).Body.String()
+	if len(mail.sent) != 0 || !strings.Contains(page, "Nothing sent yet") || strings.Contains(page, "Up since") {
+		t.Fatalf("nothing is sent or shown by asking: %+v", mail.sent)
+	}
+	if history := do(t, h, http.MethodGet, admin+"/history", nil).Body.String(); strings.Contains(history, "Everyone") {
+		t.Errorf("asking isn't recorded: %s", history)
+	}
+
+	form.Set("anyway", "1")
+	to := redirected(t, h, desk, form)
+	if !strings.Contains(to, "Sent+to+Everyone") || !strings.Contains(to, "venue+screen") {
+		t.Errorf("the notice: %s", to)
+	}
+	var told []string
+	for _, e := range mail.sent {
+		told = append(told, e.to)
+	}
+	slices.Sort(told)
+	if want := []string{"ann@example.com", "dee@example.com", "trinity@example.com", "ucd@example.com"}; !slices.Equal(told, want) {
+		t.Errorf("each once: %v", told)
+	}
+	for _, p := range []string{dee, ucd.members["Bea"], trinity.members["Cal"]} {
+		body := do(t, h, http.MethodGet, p, nil).Body.String()
+		if strings.HasPrefix(p, "/clubs/member/") {
+			body = memberCompetitionPage(t, h, p)
+		}
+		if !strings.Contains(body, "Lunch is extended by 15 minutes.") {
+			t.Errorf("%s shows it: %s", p, body)
+		}
+	}
+	page = do(t, h, http.MethodGet, desk, nil).Body.String()
+	if !strings.Contains(page, "to Everyone") || !strings.Contains(page, "Up since") || strings.Count(page, "Lunch is extended by 15 minutes.") != 2 {
+		t.Errorf("sent, and on the screen: %s", page)
+	}
+	if history := do(t, h, http.MethodGet, admin+"/history", nil).Body.String(); !strings.Contains(history, "Sent a message to Everyone, and put it up on the venue screen") {
+		t.Errorf("the history: %s", history)
+	}
+
+	// Only a message to everyone goes on the screen: others may be about one person.
+	clubID := regexp.MustCompile(`<option value="([^"]+)"[^>]*>UCD</option>`).FindStringSubmatch(page)
+	redirected(t, h, desk, url.Values{"to": {"club"}, "club": {clubID[1]}, "text": {"Ann, come here"}, "screen": {"1"}})
+	if page := do(t, h, http.MethodGet, desk, nil).Body.String(); strings.Count(page, "Ann, come here") != 1 {
+		t.Errorf("a club's message isn't on the screen: %s", page)
+	}
+}
+
 // Everyone in a flight is told by push, and sees it on their entry page.
 func TestDeskMessageToAFlight(t *testing.T) {
 	h, p, _ := notifyServer(t)

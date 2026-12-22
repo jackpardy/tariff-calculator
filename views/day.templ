@@ -124,9 +124,6 @@ type DaySeat struct {
 	Person, Name, Role string
 	State              string // "here", "missing" or "" for not marked
 	Who                string // who marked them
-	CanHere            bool
-	CanMissing         bool
-	CanClear           bool
 	WhatIf             string // the "what if they leave" page for a missing official; "" if this link can't use it
 	Notify             DayNotify
 }
@@ -138,9 +135,6 @@ type DayGymnast struct {
 	Person      string // their person key, for their page
 	State       string // "here", "scratched" or "" for not marked
 	Who         string // who marked them
-	CanHere     bool
-	CanScratch  bool
-	CanClear    bool
 	Notify      DayNotify
 	Routines    string // what their routines are called, one a round, e.g. "Set|Voluntary", for who's up without signal
 }
@@ -675,39 +669,96 @@ templ dayFields(p DayPage) {
 	}
 }
 
+// A check-in row keeps one height and its two buttons their places in every
+// state, so a second tap on the same spot can't change the mark: the number
+// and name on the first line; the club or role, chip, who marked it (cut
+// short) and Undo (or Notify) on the second; and the buttons beside them,
+// the one that's marked filled with a tick and doing nothing when tapped
+// (static/js/taps.js draws the same before the server does).
+
+// markID is the id of a row's check-in form, for its Undo on the second line.
+func markID(parts ...string) string {
+	out := "mark"
+	for _, p := range parts {
+		out += "-" + idWord(p)
+	}
+	return out
+}
+
+// idWord is text with what can't go in an id written as "_" and its code.
+func idWord(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			b.WriteRune(r)
+		} else {
+			b.WriteString("_" + strconv.Itoa(int(r)))
+		}
+	}
+	return b.String()
+}
+
+// markType makes the button of a row's own state do nothing: it isn't sent.
+func markType(state, value string) string {
+	if state == value {
+		return "button"
+	}
+	return "submit"
+}
+
+// pressed is a toggle button's aria-pressed.
+func pressed(on bool) string {
+	return strconv.FormatBool(on)
+}
+
+// markHere is a row's Here; markOut its Scratched or Missing.
+templ markHere(state string) {
+	<button class="button is-small is-state-done" type={ markType(state, "here") } name="status" value="here" aria-pressed={ pressed(state == "here") }>Here</button>
+}
+
+templ markOut(state, value, label string) {
+	<button class="button is-small is-state-stopped" type={ markType(state, value) } name="status" value={ value } aria-pressed={ pressed(state == value) }>{ label }</button>
+}
+
+// markInfo is a row's second line up to its Undo: what they are (club or
+// role), the chip, and who marked it.
+templ markInfo(what, state, who, form string) {
+	<span class="comp-mark-what has-text-grey is-size-7">{ what }</span>
+	<span class="comp-mark-chip">
+		@StateChip(checkinState(state))
+	</span>
+	<span class="comp-mark-who has-text-grey is-size-7">{ who }</span>
+	// Undo does what clearing the mark does; it's kept in the page, hidden,
+	// for a tap kept on the phone to show it.
+	<button class="comp-mark-undo comp-mark-link" type="submit" form={ form } name="status" value="" hidden?={ state == "" }>Undo</button>
+}
+
 // dayCheckinRows are a flight's gymnasts, to check in.
 templ dayCheckinRows(p DayPage, f DayFlight) {
 	for _, g := range f.Gymnasts {
-		<div class="comp-checkin-row" { ListRow{Name: g.Name}.Attrs()... } data-entry={ g.Entry } data-no={ strconv.Itoa(g.No) } data-club={ g.Club } data-routines={ g.Routines } data-state={ g.State }>
-			<span class="comp-checkin-name">
+		<div class="comp-checkin-row comp-mark-row" { ListRow{Name: g.Name}.Attrs()... } data-entry={ g.Entry } data-no={ strconv.Itoa(g.No) } data-club={ g.Club } data-routines={ g.Routines } data-state={ g.State }>
+			<div class="comp-checkin-name">
 				@runNo(g.No)
 				if g.Person != "" && p.People {
 					<a class={ templ.KV("comp-scratched", g.State == "scratched") } href={ templ.SafeURL(p.Base + "/people/" + url.PathEscape(g.Person)) }>{ g.Name }</a>
 				} else {
 					<span class={ templ.KV("comp-scratched", g.State == "scratched") }>{ g.Name }</span>
 				}
-				<span class="has-text-grey is-size-7">{ g.Club }</span>
-				@StateChip(checkinState(g.State))
-				if g.Who != "" {
-					<span class="has-text-grey is-size-7">{ g.Who }</span>
-				}
-			</span>
-			<form method="post" action={ templ.SafeURL(p.Base + "/day/checkin") } data-tap={ "checkin:" + g.Entry }>
+			</div>
+			<div class="comp-mark-line">
+				<div class="comp-mark-info">
+					@markInfo(g.Club, g.State, g.Who, markID(g.Entry))
+					if g.Notify.Person != "" {
+						@dayNotify(p, f.Key, g.Notify)
+					}
+				</div>
+			</div>
+			<form id={ markID(g.Entry) } class="comp-mark" method="post" action={ templ.SafeURL(p.Base + "/day/checkin") } data-tap={ "checkin:" + g.Entry } data-marked?={ g.State != "" }>
 				<input type="hidden" name="entry" value={ g.Entry }/>
 				@dayFields(p)
-				if g.CanHere {
-					<button class="button is-small is-state-done" type="submit" name="status" value="here">Here</button>
-				}
-				if g.CanScratch {
-					<button class="button is-small is-state-stopped" type="submit" name="status" value="scratched">Scratched</button>
-				}
-				if g.CanClear {
-					<button class="button is-small" type="submit" name="status" value="">Clear</button>
-				}
+				@markHere(g.State)
+				@markOut(g.State, "scratched", "Scratched")
 			</form>
-			if g.Notify.Person != "" {
-				@dayNotify(p, f.Key, g.Notify)
-			}
 		</div>
 	}
 }
@@ -724,35 +775,26 @@ templ daySeatRows(p DayPage, f DayFlight) {
 			</div>
 			continue
 		}
-		<div class="comp-checkin-row" { ListRow{Name: s.Name}.Attrs()... }>
-			<span class="comp-panel-name">
-				<span>{ s.Name }</span>
-				<span class="has-text-grey is-size-7">{ s.Role }</span>
-				@StateChip(checkinState(s.State))
-				if s.Who != "" {
-					<span class="has-text-grey is-size-7">{ s.Who }</span>
+		<div class="comp-checkin-row comp-mark-row" { ListRow{Name: s.Name}.Attrs()... }>
+			<div class="comp-panel-name"><span>{ s.Name }</span></div>
+			<div class="comp-mark-line">
+				<div class="comp-mark-info">
+					@markInfo(s.Role, s.State, s.Who, markID(f.Key, s.Person))
+					if s.Notify.Person != "" {
+						@dayNotify(p, f.Key, s.Notify)
+					}
+				</div>
+				if s.WhatIf != "" {
+					<a class="is-size-7 comp-tap-link" href={ templ.SafeURL(s.WhatIf) }>What if they leave</a>
 				}
-			</span>
-			<form method="post" action={ templ.SafeURL(p.Base + "/day/officials") } data-tap={ "official:" + f.Key + ":" + s.Person }>
+			</div>
+			<form id={ markID(f.Key, s.Person) } class="comp-mark" method="post" action={ templ.SafeURL(p.Base + "/day/officials") } data-tap={ "official:" + f.Key + ":" + s.Person } data-marked?={ s.State != "" }>
 				<input type="hidden" name="person" value={ s.Person }/>
 				<input type="hidden" name="flight" value={ f.Key }/>
 				@dayFields(p)
-				if s.CanHere {
-					<button class="button is-small is-state-done" type="submit" name="status" value="here">Here</button>
-				}
-				if s.CanMissing {
-					<button class="button is-small is-state-stopped" type="submit" name="status" value="missing">Missing</button>
-				}
-				if s.CanClear {
-					<button class="button is-small" type="submit" name="status" value="">Clear</button>
-				}
+				@markHere(s.State)
+				@markOut(s.State, "missing", "Missing")
 			</form>
-			if s.WhatIf != "" {
-				<a class="is-size-7 comp-tap-link" href={ templ.SafeURL(s.WhatIf) }>What if they leave</a>
-			}
-			if s.Notify.Person != "" {
-				@dayNotify(p, f.Key, s.Notify)
-			}
 		</div>
 	}
 }
@@ -870,7 +912,7 @@ templ dayUpForm(p DayPage, f DayFlight, next bool) {
 // should be: them, their club's comp sec and coaches, or both.
 templ dayNotify(p DayPage, flight string, n DayNotify) {
 	<details class="comp-notify" data-key={ "notify:" + n.As + ":" + flight + ":" + n.Person }>
-		<summary class="button is-small comp-opens-button">Notify</summary>
+		<summary class="comp-mark-link comp-opens-button">Notify</summary>
 		<form method="post" action={ templ.SafeURL(p.Base + "/day/notify") }>
 			<input type="hidden" name="person" value={ n.Person }/>
 			<input type="hidden" name="flight" value={ flight }/>

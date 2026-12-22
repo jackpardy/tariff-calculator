@@ -41,6 +41,7 @@ type Links struct {
 	Day         Competition `json:"day"`         // the competition on the day
 	CardChecker string      `json:"cardChecker"` // a helper checking cards, while entries are open
 	Chair       string      `json:"chair"`       // a chair of judges, on the day
+	Marshal     string      `json:"marshal"`     // the marshals, on the day
 	CompSec     Person      `json:"compSec"`     // the club admin: the first club's link
 	Coach       Person      `json:"coach"`
 	Member      Person      `json:"member"`
@@ -207,7 +208,7 @@ func Sandbox(h Clocked, size Size, now time.Time) (Copy, error) {
 	cp.Links = Links{
 		Open:        Competition{Name: open.name, ID: open.id, Organiser: open.admin, Enter: open.enter},
 		Day:         Competition{Name: day.name, ID: day.id, Organiser: day.admin, Enter: day.enter},
-		CardChecker: open.judges, Chair: day.chairs, Screen: day.screen,
+		CardChecker: open.judges, Chair: day.chairs, Marshal: day.marshals, Screen: day.screen,
 		CompSec:    Person{Name: "The club admin", Club: first.name, Link: first.admin},
 		Coach:      Person{Name: clubs[0].coaches[0], Club: first.name, Link: coach},
 		Member:     Person{Name: member.name, Club: first.name, Link: member.link},

@@ -61,7 +61,7 @@ Every button on these pages has one of these looks
 | Remove or delete | `button is-small is-text has-text-danger` | Remove, Delete, Withdraw, Delete from your page |
 | Delete a whole competition or club | `button is-small is-danger`, in a `comp-danger-zone` (red edge, red-outlined Delete), after typing "delete" (`typeToDelete`; the server checks the word too) | Delete the competition, Delete the club: set apart from every other remove, and never by accident (the owner, 2026-10-19) |
 | Quiet, a link that's a button | `button is-small is-text` | Untick all, Send all again, Make the change anyway |
-| Sets a state (On the day) | `button is-small is-state-done` / `is-state-stopped` | Here; Scratched, Missing |
+| Sets a state (On the day) | `button is-small is-state-done` / `is-state-stopped`, with `aria-pressed`: the marked one filled with a tick and sending nothing, the other faded, both where they always are | Here; Scratched, Missing |
 
 - Teal is the main action's colour, everywhere: not green, blue or yellow.
   A form has one main action; a second choice beside it is ordinary.
@@ -251,7 +251,7 @@ its weight calls for, and only once:
 | How | When | For example |
 | --- | --- | --- |
 | **On a page of its own**, "Before you change it" (`askBefore` and `views.AskFirst`; the timetable's `askFirst` and `askDayMarks`, `views.ChangeCheck`) | It does a lot at once: changes what many people see, or loses work done by hand | The timetable's Plan again, Assign officials again, Discard changes, Unpublish; publishing that drops what was marked on the day; turning on coach approval; lowering a limit; a change by hand that breaks a rule |
-| **On the page it was asked from**, a box at its top (`views.Ask`, `askBox`; `inPlace` in `web/changecheck.go`) | It changes one person or thing and can't be put back, or is made without what it usually needs | Removing a member, a coach, a helper's link, a payment, a club skill or level; deleting a kept routine; New link; Replace the admin link (the organiser's and the comp sec's); approving a coach with no qualifications |
+| **On the page it was asked from**, a box at its top (`views.Ask`, `askBox`; `inPlace` in `web/changecheck.go`) | It changes one person or thing and can't be put back, or is made without what it usually needs | Removing a member, a coach, a helper's link, a payment, a club skill or level; deleting a kept routine; New link; Replace the admin link (the organiser's and the comp sec's); approving a coach with no qualifications; a desk message to everyone |
 | **Done, with Undo** in its notice (`views.Undo`, `undoNotice`) | It's put back exactly with one tap | Withdrawing a coach's approval (Undo approves them again, with their sign-offs before) |
 | **Typed** "delete" (`typeToDelete`) | Deleting a whole competition or club | |
 

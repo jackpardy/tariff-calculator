@@ -238,7 +238,11 @@ func (p *competitionPages) day(w http.ResponseWriter, r *http.Request) {
 	}
 	s := c.Published
 	if s == nil {
-		message(w, r, http.StatusConflict, "Publish the timetable first", "The on-the-day page works from the published timetable. Publish it, then come back.")
+		title, text := "Publish the timetable first", "The on-the-day page works from the published timetable. Publish it, then come back."
+		if !can(r, "GET", "/timetable") { // a link that can't publish it
+			title, text = "Not published yet", "The organiser hasn't published the timetable yet. Come back once they have."
+		}
+		message(w, r, http.StatusConflict, title, text)
 		return
 	}
 	today, _ := todayIndex(c, s, p.now())

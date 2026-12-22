@@ -17,10 +17,10 @@ import (
 )
 
 // Messages from the organisers' desk (roadmap 2026-10-09): the organiser
-// sends a message, or asks people to come to the desk, to a club, a flight,
-// the officials or a group picked by hand. It is pushed and emailed in the
-// background to whoever has asked to hear, and shown on each recipient's
-// own page.
+// sends a message, or asks people to come to the desk, to everyone, a club, a
+// flight, the officials or a group picked by hand. It is pushed and emailed in
+// the background to whoever has asked to hear, and shown on each recipient's
+// own page. One to everyone asks first, and can go up on the venue screen.
 
 func (p *competitionPages) registerDesk(handle func(string, http.HandlerFunc)) {
 	handle("GET /competitions/admin/{token}/desk", p.desk)
@@ -97,6 +97,61 @@ func deskPeopleOf(f rotaFacts) []deskPerson {
 type deskDraft struct {
 	msg     store.DeskMessage
 	problem string
+	// For one to everyone: who that is, in words; whether it goes up on the
+	// venue screen too; and, for a problem with that, keeping what was typed.
+	everyone     string
+	screen, keep bool
+}
+
+// screenText is a message as the venue screen shows it: on one line.
+func screenText(m store.DeskMessage) string { return strings.Join(strings.Fields(m.Full()), " ") }
+
+// everyoneOf is everyone a message to each club, to all officials and to each
+// gymnast on their own would reach: the clubs, and the people reached by their
+// keys, each once. who is that in words ("25 clubs and 6 gymnasts on their
+// own"), "" for no one.
+func (p *competitionPages) everyoneOf(ctx context.Context, c store.Competition) (clubs, people []string, who string, err error) {
+	entered, err := p.st.CompetitionClubs(ctx, c.ID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	for _, cl := range entered {
+		clubs = append(clubs, cl.ID)
+	}
+	f, err := p.liveRota(ctx, c)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	seen, own := map[string]bool{}, map[string]bool{}
+	add := func(k string) {
+		if k != "" && !seen[k] {
+			seen[k] = true
+			people = append(people, k)
+		}
+	}
+	for _, e := range f.entries {
+		for _, k := range e.People() {
+			add(k)
+			// A pair's partner from a club is counted with the club.
+			if kind, _ := store.KeyKind(k); e.Individual && kind != store.KindMember {
+				own[k] = true
+			}
+		}
+	}
+	for _, o := range f.officials {
+		add(o.Key)
+	}
+	var parts []string
+	if len(clubs) > 0 {
+		parts = append(parts, views.Count(len(clubs), "club", "clubs"))
+	}
+	if len(own) > 0 {
+		parts = append(parts, views.Count(len(own), "gymnast on their own", "gymnasts on their own"))
+	}
+	if len(parts) == 0 && len(f.officials) > 0 {
+		parts = append(parts, views.Count(len(f.officials), "official", "officials"))
+	}
+	return clubs, people, strings.Join(parts, " and "), nil
 }
 
 // deskFormOf reads the desk form: who it is for, and what to say. A problem
@@ -116,6 +171,20 @@ func (p *competitionPages) deskFormOf(r *http.Request, c store.Competition) (d d
 	}
 	s := c.Published
 	switch to := r.Form.Get("to"); to {
+	case "everyone":
+		d.msg.Audience = "Everyone"
+		if d.msg.Clubs, d.msg.People, d.everyone, err = p.everyoneOf(ctx, c); err != nil {
+			return d, err
+		}
+		// Only here: a message to some people may be about one of them.
+		d.screen = r.Form.Get("screen") == "1"
+		switch n := len([]rune(screenText(d.msg))); {
+		case d.everyone == "":
+			d.problem = "No one has entered or offered to officiate yet."
+		case d.screen && n > maxNotice:
+			d.problem = fmt.Sprintf("The venue screen takes up to %d characters and this is %d: shorten it, or untick Show it on the venue screen too.", maxNotice, n)
+			d.keep = true
+		}
 	case "club":
 		clubs, err := p.st.CompetitionClubs(ctx, c.ID)
 		if err != nil {
@@ -251,10 +320,14 @@ func (p *competitionPages) describeDesk(r *http.Request, c store.Competition) st
 	if err != nil || d.problem != "" {
 		return ""
 	}
+	what := "Sent a message to " + d.msg.Audience
 	if d.msg.Come {
-		return "Called " + d.msg.Audience + " to the desk"
+		what = "Called " + d.msg.Audience + " to the desk"
 	}
-	return "Sent a message to " + d.msg.Audience
+	if d.screen {
+		what += ", and put it up on the venue screen"
+	}
+	return what
 }
 
 // desk is the organisers' desk: the form to send a message, and the
@@ -264,6 +337,12 @@ func (p *competitionPages) desk(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	p.renderDesk(w, r, c, views.DeskPage{Notice: r.URL.Query().Get("notice")})
+}
+
+// renderDesk draws the desk, on top of what page already says: a notice, a
+// question asked first, and what was typed.
+func (p *competitionPages) renderDesk(w http.ResponseWriter, r *http.Request, c store.Competition, page views.DeskPage) {
 	ctx := r.Context()
 	f, err := p.liveRota(ctx, c)
 	if err != nil {
@@ -286,8 +365,12 @@ func (p *competitionPages) desk(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	page := views.DeskPage{Base: adminPath(r.PathValue("token")), Notice: r.URL.Query().Get("notice"), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuDesk),
-		Screen: screenNotices(notices), ScreenFor: noticeFor, ScreenMax: maxNotice}
+	page.Base, page.Competition, page.Menu = adminPath(r.PathValue("token")), summary(c, p.now()), p.menuFor(r, c, menuDesk)
+	page.Screen, page.ScreenFor, page.ScreenMax = screenNotices(notices), noticeFor, maxNotice
+	if _, _, page.Everyone, err = p.everyoneOf(ctx, c); err != nil {
+		failed(w, r, err)
+		return
+	}
 	for _, cl := range clubs {
 		page.Clubs = append(page.Clubs, views.DeskOption{Value: cl.ID, Label: cl.Name})
 	}
@@ -347,9 +430,11 @@ func (p *competitionPages) desk(w http.ResponseWriter, r *http.Request) {
 	render(w, r, views.Desk(page))
 }
 
-// sendDesk sends a message (to: club, flight, officials, panel or people,
-// with club, flight, panel or person; text; come) and tells those who've
-// asked to hear.
+// sendDesk sends a message (to: everyone, club, flight, officials, panel or
+// people, with club, flight, panel or person; text; come) and tells those
+// who've asked to hear. One to everyone asks first, and with screen=1 also
+// goes up on the venue screen for as long as an announcement does to start
+// with.
 func (p *competitionPages) sendDesk(w http.ResponseWriter, r *http.Request) {
 	c, ok := p.admin(w, r)
 	if !ok {
@@ -361,9 +446,25 @@ func (p *competitionPages) sendDesk(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
+	draft := views.DeskDraft{Everyone: true, Text: d.msg.Text, Come: d.msg.Come, Screen: d.screen}
 	if d.problem != "" {
 		noteRefused(w)
+		if d.keep { // the page as it was, so a long message isn't lost
+			p.renderDesk(w, r, c, views.DeskPage{Notice: d.problem + " Nothing was sent.", Draft: draft})
+			return
+		}
 		seeOther(w, r, back, d.problem+" Nothing was sent.")
+		return
+	}
+	// How long it shows on the screen: the first offered for announcements.
+	onScreen := noticeFor[0]
+	if d.everyone != "" && !asked(r) {
+		text := "It goes to " + d.everyone + "."
+		if d.screen {
+			text += " It also shows on the venue screen " + onScreen.Label + "."
+		}
+		noteAsked(w)
+		p.renderDesk(w, r, c, views.DeskPage{Draft: draft, Ask: inPlace(r, views.Ask{Title: "Send to everyone?", Text: text, Button: "Send to everyone", Back: back})})
 		return
 	}
 	m, err := p.st.SendDeskMessage(r.Context(), c.ID, d.msg)
@@ -376,8 +477,17 @@ func (p *competitionPages) sendDesk(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
+	shown := ""
+	if d.screen {
+		minutes, _ := strconv.Atoi(onScreen.Value)
+		if err := p.st.ShowOnScreen(r.Context(), c.ID, screenText(m), p.now().Add(time.Duration(minutes)*time.Minute), linkOf(r).Name); err != nil {
+			failed(w, r, err)
+			return
+		}
+		shown = " It's on the venue screen within 30 seconds."
+	}
 	pushes, emails, err := p.notify.tellDesk(r.Context(), c, m)
-	seeOther(w, r, back, "Sent to "+m.Audience+". "+p.sendingNotice(pushes, emails, err)+" Everyone sees it on their own page.")
+	seeOther(w, r, back, "Sent to "+m.Audience+". "+p.sendingNotice(pushes, emails, err)+" Everyone sees it on their own page."+shown)
 }
 
 // deskNotes are the messages that reach someone, newest first, at most

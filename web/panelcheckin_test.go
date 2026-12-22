@@ -52,8 +52,8 @@ func TestPanelCheckinRun(t *testing.T) {
 	if panelsShowing(t, page, "0 of 1 here, 1 seat needs someone") != 1 || strings.Count(page, chip(t, views.Attention, "Needs someone")) != 1 {
 		t.Error("so does tumbling's, of one, with a seat no one fills")
 	}
-	if strings.Contains(page, `value="">Clear</button>`) {
-		t.Error("nothing to clear yet")
+	if undoable(page) != 0 {
+		t.Error("nothing to undo yet")
 	}
 	dara, flight1 := panelSeat(t, page, first, "Dara")
 	_, flight2 := panelSeat(t, page, second, "Dara")
@@ -73,8 +73,8 @@ func TestPanelCheckinRun(t *testing.T) {
 	if panelsShowing(t, page, "0 of 1 here, 1 seat needs someone") != 1 {
 		t.Error("tumbling's panel isn't touched")
 	}
-	if !strings.Contains(page, chip(t, views.Done, "Here")) || !strings.Contains(page, `value="">Clear</button>`) {
-		t.Errorf("her state, and Clear: %s", page)
+	if !strings.Contains(page, chip(t, views.Done, "Here")) || undoable(page) != 2 {
+		t.Errorf("her state, and Undo on both flights: %s", page)
 	}
 	if notifyForm(page, dara, flight1, "official") || notifyForm(page, dara, flight2, "official") {
 		t.Error("no Notify for an official who is here")
@@ -122,7 +122,7 @@ func TestPanelCheckinRun(t *testing.T) {
 	// Clear takes it back on the whole run.
 	mark(admin, dara, flight1, "")
 	page = get(day)
-	if n := panelsShowing(t, page, "0 of 3 here"); n != 2 || strings.Contains(page, "What if they leave") || strings.Contains(page, `value="">Clear</button>`) {
+	if n := panelsShowing(t, page, "0 of 3 here"); n != 2 || strings.Contains(page, "What if they leave") || undoable(page) != 0 {
 		t.Errorf("cleared on both flights: %s", page)
 	}
 	if to := mark(admin, dara, flight1, ""); !strings.Contains(to, "notice=") {

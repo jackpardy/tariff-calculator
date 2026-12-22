@@ -31,8 +31,13 @@ chairs to flag concerns.
    judges") and picks what it can do:
    - **Checking cards:** see every entry, print cards, the CSV; mark cards
      checked, with notes; review videos.
-   - **Chairs of judges:** see every entry, and print the timetable's sheets
-     (chair of judges, score sheets, marshal, panel timeline).
+   - **Chairs of judges:** run On the day (check-in, Started, Finished), see
+     every entry, print the timetable's sheets (chair of judges, score sheets,
+     marshal, panel timeline) and send desk messages.
+   - **Marshals** (added 2026-12-22): On the day and nothing else: gymnasts'
+     and officials' check-in, Started, Warm-up over and Finished, who's up,
+     and correcting a flight's times. No entries, people, sheets, desk
+     messages or settings, and no flagging a concern.
    - **Timetable and officials:** plan, change and publish the timetable
      and the officials (and Notify now), and see the entries.
    - **Everything but links and deleting:** a co-organiser; all but making
@@ -57,7 +62,7 @@ chairs to flag concerns.
    are kept, and all go with the competition. Anyone with an admin link can
    read it.
 
-4. **Anyone with an admin link can flag a concern.** About an entry ("element
+4. **Anyone with an admin link that sees the entries can flag a concern.** About an entry ("element
    7 isn't on the card") or the competition generally, for the organiser:
    the dashboard lists them, open ones first, with who and when. The
    organiser and co-organisers mark each resolved, with a note. Concerns

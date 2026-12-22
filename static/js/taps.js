@@ -194,11 +194,18 @@ const DayTaps = (function () {
 
     // markWaiting shows the taps waiting to send on the day page as done:
     // each form's buttons as they'll be once it's sent, who's up moved on,
-    // and a note with when it was tapped.
+    // and a note with when it was tapped. A check-in's row is drawn as the
+    // server will show it, in the same places and at the same size, with
+    // "Waiting to send" where who marked it goes.
     // The forms of taps given up (dropped) with none other waiting go back
     // to how they were before the tap.
     function markWaiting(taps, dropped = []) {
         document.querySelectorAll('[data-tap-note]').forEach((n) => n.remove());
+        document.querySelectorAll('[data-tap-waiting]').forEach((n) => {
+            n.textContent = '';
+            n.removeAttribute('title');
+            delete n.dataset.tapWaiting;
+        });
         for (const key of new Set(dropped.map((t) => t.form))) {
             if (taps.some((t) => t.form === key)) { continue; }
             const form = document.querySelector(`form[data-tap="${CSS.escape(key)}"]`);
@@ -233,8 +240,8 @@ const DayTaps = (function () {
                 showUp(up, g);
             }
         } else {
-            form.tapShown ||= form.cloneNode(true);
-            for (const b of form.querySelectorAll('button[type="submit"]')) { b.hidden = b.value === last.value; }
+            markRow(form, last);
+            return; // the row says it's waiting: no note to make it taller
         }
         const note = Object.assign(document.createElement('p'), {
             className: 'help comp-tap-note',
@@ -244,17 +251,58 @@ const DayTaps = (function () {
         form.after(note);
     }
 
+    // chips are a check-in's mark and its chip (checkinState in
+    // views/day.templ).
+    const chips = {
+        here: ['done', 'Here'], scratched: ['stopped', 'Scratched'], missing: ['stopped', 'Missing'], '': ['not-yet', 'Not yet'],
+    };
+
+    // markRow shows a check-in's row as the server will once its last tap is
+    // sent: the marked button filled (a tap on it does nothing), the other
+    // faded, the chip, Undo, and "Waiting to send" where who marked it goes.
+    function markRow(form, tap) {
+        const row = form.closest('.comp-mark-row');
+        if (!row) { return; }
+        // As the server showed it, for putBack.
+        row.tapShown ||= row.cloneNode(true);
+        const value = tap.value;
+        form.toggleAttribute('data-marked', value !== '');
+        for (const b of form.querySelectorAll('button[aria-pressed]')) {
+            const marked = b.value === value;
+            b.setAttribute('aria-pressed', String(marked));
+            b.type = marked ? 'button' : 'submit';
+        }
+        const undo = row.querySelector('.comp-mark-undo');
+        if (undo) { undo.hidden = value === ''; }
+        const [state, label] = chips[value] || chips[''];
+        const chip = row.querySelector('.comp-mark-chip .chip');
+        if (chip) {
+            chip.className = 'chip chip-state-' + state;
+            chip.textContent = label;
+        }
+        row.querySelectorAll('.comp-checkin-name a, .comp-checkin-name > span:not(.comp-run-no)').forEach((n) => n.classList.toggle('comp-scratched', value === 'scratched'));
+        const who = row.querySelector('.comp-mark-who');
+        if (who) {
+            who.textContent = 'Waiting to send';
+            who.title = `${tap.label} at ${clock(tap.tapped)}: waiting to send`;
+            who.dataset.tapWaiting = '';
+        }
+    }
+
     // putBack shows a form as the server last showed it, before taps were
-    // marked on it: a flight's buttons as it was, or the form (or who's up)
-    // as it was kept when first marked. A form the page has redrawn since
-    // has nothing to put back.
+    // marked on it: a flight's buttons as it was, or the check-in's row (or
+    // who's up) as it was kept when first marked. A form the page has redrawn
+    // since has nothing to put back.
     function putBack(key, form) {
         if (key.startsWith('flight:')) {
             if (form.dataset.shown) { markFlight(form, [], false); }
             return;
         }
-        const el = key.startsWith('up:') ? form.closest('.comp-up') : form;
-        if (el?.tapShown) { el.replaceWith(el.tapShown); }
+        const el = form.closest(key.startsWith('up:') ? '.comp-up' : '.comp-mark-row') || form;
+        if (el.tapShown) {
+            el.tapShown.hidden = el.hidden; // as Find a name has it now
+            el.replaceWith(el.tapShown);
+        }
     }
 
     // flightState is where a flight is once its waiting taps (list) are

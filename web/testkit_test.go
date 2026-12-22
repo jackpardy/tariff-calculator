@@ -317,7 +317,7 @@ func screenCards(t *testing.T, body string) map[string]screenCard {
 			c.NowTimes, c.Planned = times, planned
 		}
 		for _, li := range byTag(now, "li") {
-			if n := firstByClass(li, "screen-name"); n != nil {
+			if n := firstByClass(li, "screen-name"); n != nil && !hasAttr(li, "hidden") {
 				c.Gymnasts = append(c.Gymnasts, textOf(n))
 				if hasClass(li, "comp-scratched") {
 					c.Scratched = append(c.Scratched, textOf(n))
@@ -354,6 +354,18 @@ func renderNode(n *html.Node) string {
 }
 
 // On the day.
+
+// undoable counts the check-in rows offering Undo: it's in every row, hidden
+// until something is marked.
+func undoable(page string) int {
+	n := 0
+	for _, m := range regexp.MustCompile(`<button class="comp-mark-undo[^>]*>Undo</button>`).FindAllString(page, -1) {
+		if !strings.Contains(m, " hidden") {
+			n++
+		}
+	}
+	return n
+}
 
 // dayArea is an area on the organiser's On the day page.
 type dayArea struct {
@@ -592,7 +604,7 @@ func dayFlightOf(box *html.Node) dayFlight {
 				}
 			}
 			state := ""
-			if chip := firstByClass(name, "chip"); chip != nil && !hasClass(chip, "chip-state-not-yet") {
+			if chip := firstByClass(row, "chip"); chip != nil && !hasClass(chip, "chip-state-not-yet") {
 				state = strings.ToLower(textOf(chip))
 			}
 			f.Gymnasts[who] = state
