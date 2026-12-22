@@ -492,8 +492,10 @@ func (p *competitionPages) sendDesk(w http.ResponseWriter, r *http.Request) {
 
 // deskNotes are the messages that reach someone, newest first, at most
 // maxDeskShown: those sent to any of these people, to any of these clubs (all
-// their members), or to the comp sec and coaches of any of these staff clubs.
-func (p *competitionPages) deskNotes(ctx context.Context, competitionID string, people, clubs, staff []string) []views.DeskNote {
+// their members), or to the comp sec and coaches of any of these staff clubs. On a
+// page about other people (names, by key), one sent only to some of them says
+// to whom: "Please come to the desk" isn't for the whole club.
+func (p *competitionPages) deskNotes(ctx context.Context, competitionID string, people, clubs, staff []string, names map[string]string) []views.DeskNote {
 	sent, err := p.st.DeskMessages(ctx, competitionID)
 	if err != nil {
 		log.Printf("Desk: %s: %v", competitionID, err)
@@ -505,10 +507,31 @@ func (p *competitionPages) deskNotes(ctx context.Context, competitionID string, 
 			break
 		}
 		if m.Reaches(people, clubs, staff) {
-			out = append(out, views.DeskNote{Text: m.Full(), At: deskWhen(m.At, p.now())})
+			note := views.DeskNote{Text: m.Full(), At: deskWhen(m.At, p.now())}
+			if !m.Reaches(nil, clubs, staff) {
+				note.For = deskFor(m, people, names)
+			}
+			out = append(out, note)
 		}
 	}
 	return out
+}
+
+// deskFor names which of the people a page is about a message was sent to,
+// the first few; "" when the page is one of theirs, or is another's page
+// about them (someone in it with no name in names).
+func deskFor(m store.DeskMessage, people []string, names map[string]string) string {
+	var to []string
+	for _, k := range people {
+		if !slices.Contains(m.People, k) {
+			continue
+		}
+		if names[k] == "" {
+			return ""
+		}
+		to = append(to, names[k])
+	}
+	return someOf(to)
 }
 
 // deskWhen is when a message was sent, and for one sent in the last day how
@@ -539,6 +562,15 @@ func clubIDs(id string) []string {
 }
 
 // memberKeys are the person keys of some members.
+// memberNames are members' names, by person key.
+func memberNames(members []store.Member) map[string]string {
+	out := make(map[string]string, len(members))
+	for _, m := range members {
+		out[store.MemberKey(m.ID)] = m.Name
+	}
+	return out
+}
+
 func memberKeys(members []store.Member) []string {
 	out := make([]string, len(members))
 	for i, m := range members {

@@ -42,3 +42,13 @@ func TestListCountOfOne(t *testing.T) {
 		}
 	}
 }
+
+// A day's room is what's left after its last flight, or how far past the
+// day's end that runs, not a minus number.
+func TestFreeWord(t *testing.T) {
+	for minutes, want := range map[int]string{45: "45 min free after flights", 0: "0 min free after flights", 335: "5h 35m free after flights", -5: "5 min past the day's end", -65: "1h 05m past the day's end"} {
+		if got := freeWord(minutes); got != want {
+			t.Errorf("%d: %q, want %q", minutes, got, want)
+		}
+	}
+}

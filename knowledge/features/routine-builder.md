@@ -95,6 +95,13 @@ once it's scrolled out of sight. Once open, a form that runs off the screen
 is brought up, once and gently (not with reduced motion), only as far as
 fits with the card's head still in sight.
 
+**Add to routine** stays under the finger too (`keepAdd`, 2026-12-22): adding
+clears the search, but the picker keeps the room its results had for a second
+and a half after the last press, or until the picker is used again, so the
+same skill can be added again in the same place. On a phone the "Added …"
+message lies over the button; a press goes through it, but for its own Undo
+and ✕. A double tap (within 0.4 seconds) adds the skill once.
+
 **How it's judged**, on the "Add a skill" card and in each routine card's
 details, opens a pop-up with the execution deductions that can apply to that
 skill and what each means, worked out from the skill's attributes

@@ -568,6 +568,22 @@ func TestValidateRoutineAllowingRepeats(t *testing.T) {
 	}
 }
 
+// A twist jump has no direction: ticking Backward on one doesn't make it a
+// different skill from the same jump without.
+func TestTwistJumpRepeatsWhicheverDirection(t *testing.T) {
+	jump := func(rotation, twist int, backward bool) TrampolineSkill {
+		return TrampolineSkill{Rotation: rotation, TwistDistribution: []int{twist}, TakeoffPosition: Feet, Shape: Straight, Backward: backward}
+	}
+	for _, twist := range []int{1, 2} {
+		if rv := ValidateRoutine([]TrampolineSkill{jump(0, twist, false), jump(0, twist, true)}); !rv.HasDuplicates || rv.Skills[1].Counted {
+			t.Errorf("%d half twists, both ways: a repeat: %+v", twist, rv)
+		}
+	}
+	if rv := ValidateRoutine([]TrampolineSkill{jump(4, 2, false), jump(4, 2, true)}); rv.HasDuplicates {
+		t.Error("a somersault's direction still tells two apart")
+	}
+}
+
 func TestValidateRoutineScoringOnlySomeElements(t *testing.T) {
 	s := func(rotation int, twist int, backward bool) TrampolineSkill {
 		return TrampolineSkill{Rotation: rotation, TwistDistribution: []int{twist}, TakeoffPosition: Feet, Shape: Tuck, Backward: backward}

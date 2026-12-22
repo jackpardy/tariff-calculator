@@ -304,9 +304,11 @@ type ClubLinkPage struct {
 	Action      string
 	Problems    []string
 	// NewClub is where someone without a club makes one and is entered in
-	// this competition; Closed, that entries have closed, so a new club isn't.
+	// this competition; Closed, that entries have closed, so a new club isn't;
+	// Late, that members can still ask to enter late, so one that's made is.
 	NewClub string
 	Closed  bool
+	Late    bool
 }
 
 // NewClubPage is the form that creates a club: on its own, or from a
@@ -1389,6 +1391,11 @@ templ ClubLink(p ClubLinkPage) {
 		</div>
 		<form method="post" action={ templ.SafeURL(p.Action) } class="box comp-club-choice comp-club-link" data-have-club>
 			<h2 class="title is-5 mb-2">Already have a club?</h2>
+			if p.Closed && p.Late {
+				<p class="mb-3">Entries have closed. Once your club is entered, its members can ask the organiser to enter late.</p>
+			} else if p.Closed {
+				<p class="mb-3">Entries have closed, so another club can't be entered. If yours is entered already, this opens its page.</p>
+			}
 			// Clubs saved in this browser (static/js/competitions.js).
 			<div class="field" data-saved-clubs hidden>
 				<label class="label" for="saved-club">Your club</label>
@@ -1398,7 +1405,13 @@ templ ClubLink(p ClubLinkPage) {
 				<label class="label" for="club-admin">Your club's admin link</label>
 				<input class="input" id="club-admin" name="clubAdmin" required placeholder="https://.../clubs/admin/..."/>
 			</div>
-			<button class="button" type="submit" data-enter-club>Enter the club</button>
+			<button class="button" type="submit" data-enter-club>
+				if p.Closed && !p.Late {
+					Open its page
+				} else {
+					Enter the club
+				}
+			</button>
 		</form>
 	}
 }

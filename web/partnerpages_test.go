@@ -183,3 +183,28 @@ func TestTumblingFormHasNoRoutines(t *testing.T) {
 		t.Error("a DMT entry asks for a level only, no routines")
 	}
 }
+
+// Whoever entered the pair can't confirm it as the partner, with their other
+// entry or their own member link: the partner does.
+func TestPartnerIsSomeoneElse(t *testing.T) {
+	h := competitionServer(t)
+	admin := created(t, h, eventsCompetition())
+	club := aClub(t, h, admin, "UCD", false, "A", "B")
+	save := formAction(t, memberCompetitionPage(t, h, club.members["A"]), club.members["A"]+"/competitions/")
+	pair := bucsEntry("")
+	pair.Set("discipline", "synchro")
+	pair.Set("partnerName", "B")
+	redirected(t, h, save, pair)
+	partner := pathIn(t, memberCompetitionPage(t, h, club.members["A"]), "/competitions/partner/")
+	rec := do(t, h, http.MethodPost, partner, url.Values{"link": {"http://example.com" + club.members["A"]}})
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(unescape(rec.Body.String()), "That link is A's, who entered the pair. The partner confirms it, with their own link.") {
+		t.Errorf("A confirming their own pair: %d %s", rec.Code, rec.Body.String())
+	}
+	if page := memberCompetitionPage(t, h, club.members["A"]); !strings.Contains(page, "B hasn't confirmed the pair yet.") {
+		t.Error("still waiting for B")
+	}
+	redirected(t, h, partner, url.Values{"link": {"http://example.com" + club.members["B"]}})
+	if page := memberCompetitionPage(t, h, club.members["A"]); !strings.Contains(page, "B has confirmed the pair.") {
+		t.Error("B confirms it")
+	}
+}

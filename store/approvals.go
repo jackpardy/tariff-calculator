@@ -308,6 +308,7 @@ func (s *Store) CompetitionCertificate(ctx context.Context, competitionID, coach
 // competition that approves coaches (ADR 0007 Decision 8).
 type EntryCoach struct {
 	EntryID, CompetitionID string
+	Discipline             string // the entry's
 	Gymnast                string
 	Name, Qualification    string
 	CertType               string
@@ -354,7 +355,7 @@ func (s *Store) SetEntryCoach(ctx context.Context, token, name, qualification, c
 	})
 }
 
-const entryCoachColumns = `ec.entry_id, e.competition_id, e.gymnast, ec.name, ec.qualification, ec.cert_type, ec.sent_at, ec.status, ec.note, COALESCE(ec.decided_at, ''), ec.counts_from`
+const entryCoachColumns = `ec.entry_id, e.competition_id, e.discipline, e.gymnast, ec.name, ec.qualification, ec.cert_type, ec.sent_at, ec.status, ec.note, COALESCE(ec.decided_at, ''), ec.counts_from`
 
 // entryCoaches reads individuals' coaches.
 func (s *Store) entryCoaches(ctx context.Context, where string, args ...any) ([]EntryCoach, error) {
@@ -368,7 +369,7 @@ func (s *Store) entryCoaches(ctx context.Context, where string, args ...any) ([]
 	for rows.Next() {
 		var c EntryCoach
 		var sent, decided, from string
-		if err := rows.Scan(&c.EntryID, &c.CompetitionID, &c.Gymnast, &c.Name, &c.Qualification, &c.CertType, &sent, &c.Status, &c.Note, &decided, &from); err != nil {
+		if err := rows.Scan(&c.EntryID, &c.CompetitionID, &c.Discipline, &c.Gymnast, &c.Name, &c.Qualification, &c.CertType, &sent, &c.Status, &c.Note, &decided, &from); err != nil {
 			return nil, err
 		}
 		c.SentAt, c.DecidedAt, c.AllSignoffs = parseTime(sent), parseTime(decided), from == ""

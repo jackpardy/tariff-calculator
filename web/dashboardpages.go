@@ -2,7 +2,6 @@ package web
 
 import (
 	"cmp"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"maps"
@@ -746,7 +745,7 @@ func (p *competitionPages) csvExport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", fileName(c.Name)+".csv"))
-	out := csv.NewWriter(w)
+	out := newCSV(w)
 	// Each exercise is what it's checked against (a set routine's name, or
 	// the level's voluntary), with its difficulty; one a discipline doesn't
 	// do (synchro's first) says so. Problems is how many, the last column

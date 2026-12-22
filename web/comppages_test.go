@@ -307,7 +307,10 @@ func TestOrganiserTools(t *testing.T) {
 
 	// CSV, with formulas made harmless.
 	rec := do(t, h, http.MethodGet, admin+"/entries.csv", nil)
-	csv := rec.Body.String()
+	csv, marked := strings.CutPrefix(rec.Body.String(), "\ufeff")
+	if !marked {
+		t.Error("marked as UTF-8, so Excel reads accented names")
+	}
 	if rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" || !strings.Contains(rec.Header().Get("Content-Disposition"), `filename="Student-Open.csv"`) {
 		t.Errorf("a CSV download: %v", rec.Header())
 	}

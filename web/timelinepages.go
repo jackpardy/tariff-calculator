@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/csv"
 	"fmt"
 	"net/http"
 	"slices"
@@ -392,7 +391,7 @@ func (p *competitionPages) timelineCSV(w http.ResponseWriter, r *http.Request) {
 		file = fileName(c.Name) + " timeline (draft).csv"
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", file))
-	out := csv.NewWriter(w)
+	out := newCSV(w)
 	header := []string{"Day", "Area", "Starts", "Competing from", "Ends", "What", "Gymnasts"}
 	for _, role := range competitions.Roles {
 		header = append(header, competitions.RoleName(role))

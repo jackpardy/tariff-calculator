@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -104,7 +105,12 @@ func (p *competitionPages) confirmPartner(w http.ResponseWriter, r *http.Request
 		p.renderPartner(w, r, inv, c, []string{"That isn't a member page or entry link. Leave it blank if you have no other entry."})
 		return
 	}
-	if err := p.st.ConfirmPartner(r.Context(), r.PathValue("token"), memberID, entryID); err != nil {
+	err := p.st.ConfirmPartner(r.Context(), r.PathValue("token"), memberID, entryID)
+	if errors.Is(err, store.ErrOwnPair) {
+		p.renderPartner(w, r, inv, c, []string{"That link is " + inv.Entry.Gymnast + "'s, who entered the pair. The partner confirms it, with their own link."})
+		return
+	}
+	if err != nil {
 		failed(w, r, err)
 		return
 	}

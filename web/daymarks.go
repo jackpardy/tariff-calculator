@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"tariffCalculator/competitions"
@@ -174,14 +175,28 @@ func someOf(names []string) string {
 	return strings.Join(names[:few], ", ") + " and " + views.Count(len(names)-few, "more", "more")
 }
 
+// newTwoPlaces are the people a schedule would have in two places at once, in
+// words, but for those the published one (nil for none) has there already.
+func newTwoPlaces(f rotaFacts, published *competitions.Schedule, s competitions.Schedule) []string {
+	twice := func(s competitions.Schedule) []competitions.Break {
+		return slices.DeleteFunc(f.manualBreaks(s), func(b competitions.Break) bool { return b.Rank != competitions.TwoPlaces })
+	}
+	var before []competitions.Break
+	if published != nil {
+		before = twice(*published)
+	}
+	return competitions.BreakLines(competitions.NewBreaks(before, twice(s)))
+}
+
 // askDayMarks shows what a change to the timetable would do to what's been
-// marked on the day (marks), and the change anyway (button), and notes that
-// it only asked: nothing changed, nothing to record.
-func (p *competitionPages) askDayMarks(w http.ResponseWriter, r *http.Request, c store.Competition, what, title string, marks []string, button, help string) {
+// marked on the day (marks), who it would have in two places at once
+// (clashes), and the change anyway (button), and notes that it only asked:
+// nothing changed, nothing to record.
+func (p *competitionPages) askDayMarks(w http.ResponseWriter, r *http.Request, c store.Competition, what string, clashes []string, title string, marks []string, button, help string) {
 	noteAsked(w)
 	render(w, r, views.ChangeCheck(views.ChangeCheckPage{
 		Base: adminPath(r.PathValue("token")), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuTimetable),
-		What: what, DayTitle: title, DayMarks: marks, Anyway: button, Help: help,
+		What: what, TwoPlaces: clashes, DayTitle: title, DayMarks: marks, Anyway: button, Help: help,
 		Action: r.URL.Path, Fields: postedFields(r), Back: timetablePath(r),
 	}))
 }

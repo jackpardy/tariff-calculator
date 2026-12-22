@@ -445,6 +445,15 @@ func emptySeats(seats, panels int) string {
 	return out
 }
 
+// freeWord says how long a day has after its last flight, or how far past the
+// day's end that runs.
+func freeWord(minutes int) string {
+	if minutes < 0 {
+		return durationWord(-minutes) + " past the day's end"
+	}
+	return durationWord(minutes) + " free after flights"
+}
+
 // durationWord is minutes as "45 min" or "5h 35m".
 func durationWord(minutes int) string {
 	if minutes < 60 {

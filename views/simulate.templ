@@ -263,7 +263,7 @@ templ scenarioTable(p SimulationPage) {
 										}
 										finishes { d.Finish }
 										if d.DayFinish.FlightsEnd != "" {
-											<span class="is-size-7">({ durationWord(d.Free) } free after flights)</span>
+											<span class="is-size-7">({ freeWord(d.Free) })</span>
 										} else {
 											<span class="is-size-7">({ spareWord(d.Spare) })</span>
 										}

@@ -307,7 +307,10 @@ pair's one routine), checked as the Routine Builder checks them.
   gave still count; **Ask for these to be signed off again** on their row
   (asking first, naming the entries) sends those entries back to waiting for
   another coach's sign-off, telling the club and gymnasts why (late requests
-  they signed too). Only approved coaches can sign off, and only their
+  they signed too). Approving a coach covers the disciplines they've sent a
+  qualification in (trampoline's covers synchro), or every discipline if they
+  have none and you approve them anyway. They can't sign off their own
+  entries. Only approved coaches can sign off, and only their
   sign-offs count:
   an entry signed off by anyone else says so. **Withdraw approval** stops a
   coach's sign-offs counting, at once, with **Undo** in the note that says
@@ -580,8 +583,8 @@ a **Change** button to open it.
    seats by hand, or use the "what ifs". If publishing would
    drop anything (a flight that has run but is no longer in the plan, a
    panel check-in for a seat that's gone, or a checked-in gymnast moved to
-   another flight), **Publish changes** says what
-   first, and you choose **Publish anyway** or **Cancel**.
+   another flight), or has someone in two places at once, **Publish** says
+   what or who first, and you choose **Publish anyway** or **Cancel**.
 11. **On the day** (a button on the entries page once you've published; chairs
    of judges' and timetable links get it too): pick the day. Each area is a
    card saying how it's running, the flight it's on, who's up, how many are
@@ -694,7 +697,8 @@ a **Change** button to open it.
    organisers' desk** to call someone over. It is pushed and emailed straight
    away to those who asked to hear about changes, and shown in a "Messages
    from the organisers" box on each person's own page, so those who didn't
-   still see it when they look. The page answers at once and says how many
+   still see it when they look. Their comp sec and coach see it too, starting
+   with who it's for ("**For Ann Ryan:**") when it isn't for the whole club. The page answers at once and says how many
    it's sending to; the sending carries on in the background (a message to
    a few hundred people takes a minute or so). The page lists what you sent
    and how many were told, are still to go, or failed: reload it to see how
@@ -772,7 +776,8 @@ venue setup, **Run again**.
 4. To enter a competition, open the **club link** the organiser gave you,
    choose your club (or paste its club admin link, or your own if your
    role can enter entries) and tap **Enter the club**. Members can then add
-   their entries. No club yet? Tap **Create your club →** on that page: give
+   their entries. Do it before entries close: after that a new club can't be
+   entered, unless the organiser takes late entries. No club yet? Tap **Create your club →** on that page: give
    its name and the new club is entered straight away. Save the club admin
    link you're shown.
 
@@ -1139,7 +1144,7 @@ send it to your partner. They open it and
 confirm who they are with their own member page or entry link (or that they
 have no other entry; if they've used the app on that phone before, they choose
 themselves from a list), so the timetable never puts either of you in two places
-at once. If you name a different partner, they confirm again. Once they've
+at once. You can't confirm it for them with your own link. If you name a different partner, they confirm again. Once they've
 confirmed, the entry shows on their own page under **Synchro as a partner**,
 and to their coach and their club's comp sec, even if their club isn't
 entered: checked, with its sign-off and, once the timetable is published,

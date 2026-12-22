@@ -126,8 +126,10 @@ func (p *competitionPages) lateEntries(ctx context.Context, competitionID string
 }
 
 // coachLateRequests are the late requests a club's coach can sign off at a
-// competition: for members they see, still to be decided, not signed off.
-func (p *competitionPages) coachLateRequests(ctx context.Context, c store.Competition, sees map[string]bool) ([]store.LateRequest, error) {
+// competition: for members they see, still to be decided, not signed off,
+// and theirs to sign (signs; where none is, for their approval to come, all
+// of them, each saying why not).
+func (p *competitionPages) coachLateRequests(ctx context.Context, c store.Competition, sees map[string]bool, signs signsFor) ([]store.LateRequest, error) {
 	requests, err := p.st.LateRequests(ctx, c.ID)
 	if err != nil {
 		return nil, err
@@ -142,7 +144,7 @@ func (p *competitionPages) coachLateRequests(ctx context.Context, c store.Compet
 	}
 	var out []store.LateRequest
 	for _, r := range requests {
-		if r.Open() && !r.SignedOff() && sees[memberOf[r.EntryID]] {
+		if r.Open() && !r.SignedOff() && sees[memberOf[r.EntryID]] && (signs.none != "" || signs.cannot(memberOf[r.EntryID], r.Entry.Discipline) == "") {
 			out = append(out, r)
 		}
 	}
@@ -189,7 +191,12 @@ func (p *competitionPages) coachLate(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		requests, err := p.coachLateRequests(ctx, c, sees)
+		signs, err := p.signsFor(ctx, c, coach)
+		if err != nil {
+			failed(w, r, err)
+			return
+		}
+		requests, err := p.coachLateRequests(ctx, c, sees, signs)
 		if err != nil {
 			failed(w, r, err)
 			return
@@ -200,16 +207,11 @@ func (p *competitionPages) coachLate(w http.ResponseWriter, r *http.Request) {
 			}
 			var problems []string
 			if r.Method == http.MethodPost {
-				sentTo, err := p.st.CoachSentTo(ctx, coach.ID)
-				if err != nil {
-					failed(w, r, err)
-					return
-				}
-				switch why := notApproved(c, sentTo); {
+				switch {
 				case !coach.SignsOff:
 					problems = []string{"Your club hasn't set you to sign off routines."}
-				case why != "":
-					problems = []string{why}
+				case signs.none != "":
+					problems = []string{signs.none}
 				default:
 					if err := p.st.SignLateRequest(ctx, c.ID, req.ID, coach.Name, coach.ID, limitNote(strings.TrimSpace(r.FormValue("note")))); err != nil {
 						failed(w, r, err)

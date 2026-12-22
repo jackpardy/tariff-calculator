@@ -30,19 +30,25 @@ func memberSignoff(c competitions.Competition, e store.MemberEntry) views.Signof
 // whoSignsOff says, on a member's entry waiting for a coach's sign-off
 // (s), who can give it: the club's coaches who sign off routines and see
 // them (their own coach, or any while they have none or the club lets every
-// coach see every member). Where no one can, it says why, and what to do:
+// coach see every member), less those the competition doesn't take it from
+// (barred, nil for none). Where no one can, it says why, and what to do:
 // on the comp sec's Coaches (coachesPage), or else asking the comp sec.
-func whoSignsOff(s *views.SignoffView, m store.Member, coaches []store.Coach, seeAll bool, coachesPage string) {
+func whoSignsOff(s *views.SignoffView, m store.Member, coaches []store.Coach, seeAll bool, coachesPage string, barred func(store.Coach) bool) {
 	if !s.Required || s.Signed || s.By != "" {
 		return
 	}
 	var names []string
 	var theirs string
+	others := false // a coach would sign it off, but for the competition
 	for _, c := range coaches {
 		if c.ID == m.CoachID {
 			theirs = c.Name
 		}
 		if c.SignsOff && (seeAll || m.CoachID == "" || c.ID == m.CoachID) {
+			if barred != nil && barred(c) {
+				others = true
+				continue
+			}
 			names = append(names, c.Name)
 		}
 	}
@@ -62,10 +68,17 @@ func whoSignsOff(s *views.SignoffView, m store.Member, coaches []store.Coach, se
 		if theirs != "" && slices.ContainsFunc(coaches, func(c store.Coach) bool { return c.SignsOff }) {
 			why = whose + ", " + theirs + ", doesn't sign off routines, so no one can sign it off."
 		}
+		if others {
+			why = "It needs another coach to sign it off: one approved for its discipline, who isn't the gymnast."
+		}
 		if coachesPage != "" {
 			s.Waiting, s.Coaches = why+" It can still be sent: the organiser sees it isn't signed off.", coachesPage
 		} else {
-			s.Waiting = why + " Ask your comp sec to add a coach who does. It can still be sent: the organiser sees it isn't signed off."
+			ask := " Ask your comp sec to add a coach who does."
+			if others {
+				ask = " Ask your comp sec."
+			}
+			s.Waiting = why + ask + " It can still be sent: the organiser sees it isn't signed off."
 		}
 	}
 }
@@ -347,6 +360,11 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			coached = append(coached, m)
 		}
 	}
+	own, pairsIn, err := p.st.CoachOwn(ctx, coach)
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
 	path := coachPath(r.PathValue("token"))
 	page := views.CoachPage{Club: club, Coach: coach.Name, Link: origin(r) + path, Notice: r.URL.Query().Get("notice"), SeesAll: seesAll, SignsOff: coach.SignsOff,
 		Menu: coachMenu(r.PathValue("token"), coachEntriesTab)}
@@ -361,9 +379,10 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 	var competitionOptions []views.ListOption
 	tell := coachTeller(coach, club, coachSees(entries))
 	for _, c := range comps {
-		cc := views.CoachCompetition{Competition: summary(c, p.now()), Cannot: notApproved(c, sentTo),
+		signs := signsAt(c, sentTo, own, pairsIn)
+		cc := views.CoachCompetition{Competition: summary(c, p.now()), Cannot: signs.none,
 			MyLinks: p.competitionLinks(ctx, c, linksFor{base: path + "/competitions/" + c.ID,
-				people: memberKeys(coached), clubs: clubIDs(coach.ClubID), staff: clubIDs(coach.ClubID), tell: tell})}
+				people: memberKeys(coached), names: memberNames(coached), clubs: clubIDs(coach.ClubID), staff: clubIDs(coach.ClubID), tell: tell})}
 		seen := map[string]bool{}
 		for _, e := range entries {
 			if e.CompetitionID == c.ID {
@@ -371,7 +390,7 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if coach.SignsOff && c.Signoff {
-			lates, err := p.coachLateRequests(ctx, c, seen)
+			lates, err := p.coachLateRequests(ctx, c, seen, signs)
 			if err != nil {
 				failed(w, r, err)
 				return
@@ -398,7 +417,11 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 			if !e.SignedOff() {
 				cc.Waiting++
 			}
-			waits := awaitsCoach(c, coach, cc.Cannot, e, lost, p.now())
+			// Why not this one, where they can sign off others: said on its row.
+			if cc.Cannot == "" && coach.SignsOff && !e.SignedOff() {
+				row.Cannot = signs.cannot(e.MemberID, e.Discipline)
+			}
+			waits := awaitsCoach(c, coach, signs, e, lost, p.now())
 			if waits {
 				cc.ToSignOff++
 				if cc.SignOffFirst == "" {
@@ -439,11 +462,11 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 }
 
 // awaitsCoach says whether an entry waits for this coach's answer now: the
-// competition asks for sign-off and takes it, the coach may give it (cannot
-// is why not), and no coach has said yes or not yet. e is what the coach
+// competition asks for sign-off and takes it, the coach may give it (signs),
+// and no coach has said yes or not yet. e is what the coach
 // signs (heldAs); one never sent before entries closed isn't going anywhere.
-func awaitsCoach(c store.Competition, coach store.Coach, cannot string, e store.MemberEntry, lost unsent, now time.Time) bool {
-	return coach.SignsOff && c.Signoff && c.SignoffsOpen(now) && cannot == "" && !lost.Never && !e.SignedOff() && e.SignedBy == ""
+func awaitsCoach(c store.Competition, coach store.Coach, signs signsFor, e store.MemberEntry, lost unsent, now time.Time) bool {
+	return coach.SignsOff && c.Signoff && c.SignoffsOpen(now) && signs.cannot(e.MemberID, e.Discipline) == "" && !lost.Never && !e.SignedOff() && e.SignedBy == ""
 }
 
 // signoffWalk is what's left of a coach's run through the entries waiting at
@@ -456,7 +479,7 @@ type signoffWalk struct {
 	signed bool
 }
 
-func (p *competitionPages) walkFrom(ctx context.Context, coach store.Coach, c store.Competition, cannot string, at store.MemberEntry) (signoffWalk, error) {
+func (p *competitionPages) walkFrom(ctx context.Context, coach store.Coach, c store.Competition, signs signsFor, at store.MemberEntry) (signoffWalk, error) {
 	walk := signoffWalk{signed: true}
 	entries, err := p.st.CoachEntries(ctx, coach)
 	if err != nil {
@@ -479,7 +502,7 @@ func (p *competitionPages) walkFrom(ctx context.Context, coach store.Coach, c st
 		if !lost.Never && !held.SignedOff() {
 			walk.signed = false
 		}
-		if !awaitsCoach(c, coach, cannot, held, lost, p.now()) {
+		if !awaitsCoach(c, coach, signs, held, lost, p.now()) {
 			continue
 		}
 		walk.left++
@@ -561,16 +584,17 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 			page.LateAsk = "yes"
 		}
 	}
-	if !coach.SignsOff {
-		page.Cannot = "Your club hasn't set you to sign off routines, so you can see this entry but not sign it off."
-	} else if why, err := p.notApprovedFor(r, c, coach); err != nil {
+	signs, err := p.signsFor(r.Context(), c, coach)
+	if err != nil {
 		failed(w, r, err)
 		return
-	} else if why != "" {
-		page.Cannot = why
+	}
+	page.Cannot = signs.cannot(e.MemberID, e.Discipline)
+	if !coach.SignsOff {
+		page.Cannot = "Your club hasn't set you to sign off routines, so you can see this entry but not sign it off."
 	}
 	if r.URL.Query().Get("walk") == "1" && page.Cannot == "" && c.SignoffsOpen(p.now()) {
-		walk, err := p.walkFrom(r.Context(), coach, c, "", own)
+		walk, err := p.walkFrom(r.Context(), coach, c, signs, own)
 		if err != nil {
 			failed(w, r, err)
 			return
@@ -602,10 +626,12 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 		seeOther(w, r, coachPath(r.PathValue("token")), "Your club hasn't set you to sign off routines; nothing was changed.")
 		return
 	}
-	if why, err := p.notApprovedFor(r, c, coach); err != nil {
+	signs, err := p.signsFor(r.Context(), c, coach)
+	if err != nil {
 		failed(w, r, err)
 		return
-	} else if why != "" {
+	}
+	if why := signs.cannot(e.MemberID, e.Discipline); why != "" {
 		seeOther(w, r, coachPath(r.PathValue("token")), why+" Nothing was changed.")
 		return
 	}
@@ -629,7 +655,6 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, coachPath(r.PathValue("token")), "This entry changed since you opened this page; nothing was changed.")
 		return
 	}
-	var err error
 	if heldNow {
 		err = p.st.SignOffHeld(r.Context(), coach, e.MemberID, c.ID, e.Discipline, held.ID, signed, limitNote(r.FormValue("note")))
 	} else {
@@ -646,7 +671,7 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 	// Going through those waiting (Sign off the 6 waiting): on down the list,
 	// and back to it after the last, saying what's left.
 	if r.URL.Query().Get("walk") == "1" {
-		walk, err := p.walkFrom(r.Context(), coach, c, "", e)
+		walk, err := p.walkFrom(r.Context(), coach, c, signs, e)
 		if err != nil {
 			failed(w, r, err)
 			return
@@ -672,7 +697,8 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 	}
 	var waiting []store.MemberEntry
 	for _, o := range entries {
-		if o.CompetitionID == c.ID && !o.SignedOff() && o.SignedBy == "" && (o.MemberID != e.MemberID || o.Discipline != e.Discipline) {
+		if o.CompetitionID == c.ID && !o.SignedOff() && o.SignedBy == "" && (o.MemberID != e.MemberID || o.Discipline != e.Discipline) &&
+			signs.cannot(o.MemberID, o.Discipline) == "" {
 			waiting = append(waiting, o)
 		}
 	}
@@ -908,14 +934,77 @@ func notApproved(c store.Competition, sentTo map[string]store.SentCoach) string 
 	return ""
 }
 
-// notApprovedFor is notApproved, looking up where the coach has been sent.
-func (p *competitionPages) notApprovedFor(r *http.Request, c store.Competition, coach store.Coach) (string, error) {
+// signsFor is what a coach can sign off at a competition: anything, unless it
+// approves coaches (ADR 0007 Decision 7). Then, once approved, entries in the
+// disciplines their approval covers, and not their own.
+type signsFor struct {
+	none   string            // why they can't sign off anything there; "" if they can
+	covers []string          // the disciplines it covers (approvedIn); nil for all
+	own    []string          // the members who are them
+	pairs  []store.PairEntry // the pairs they're the partner in
+}
+
+// cannot says why the coach can't sign off a member's entry in a discipline;
+// "" if they can.
+func (s signsFor) cannot(memberID, discipline string) string {
+	switch {
+	case s.none != "":
+		return s.none
+	case slices.Contains(s.own, memberID),
+		discipline == competitions.Synchro && slices.ContainsFunc(s.pairs, func(pe store.PairEntry) bool { return pe.EntrantMemberID == memberID }):
+		return "This is your own entry, so another coach has to sign it off."
+	case s.covers != nil && !slices.Contains(s.covers, competitions.AreaDiscipline(discipline)):
+		var names []string
+		for _, d := range s.covers {
+			names = append(names, competitions.DisciplineName(d))
+		}
+		return "You're approved for " + competitions.JoinList(names) + " here, not " + competitions.DisciplineName(competitions.AreaDiscipline(discipline)) +
+			", so another coach has to sign this off, or your club can send a qualification of yours for it."
+	}
+	return ""
+}
+
+// signsAt is what a coach can sign off at a competition, given where they've
+// been sent and their own entries (store.CoachOwn).
+func signsAt(c store.Competition, sentTo map[string]store.SentCoach, own []string, pairs []store.PairEntry) signsFor {
 	if !c.Signoff || !c.ApproveCoaches {
-		return "", nil
+		return signsFor{}
 	}
-	sentTo, err := p.st.CoachSentTo(r.Context(), coach.ID)
+	s := signsFor{none: notApproved(c, sentTo), covers: approvedIn(c.Competition, sentTo[c.ID]), own: own}
+	for _, pe := range pairs {
+		if pe.CompetitionID == c.ID {
+			s.pairs = append(s.pairs, pe)
+		}
+	}
+	return s
+}
+
+// signsFor is signsAt, looking up what it needs.
+func (p *competitionPages) signsFor(ctx context.Context, c store.Competition, coach store.Coach) (signsFor, error) {
+	if !c.Signoff || !c.ApproveCoaches {
+		return signsFor{}, nil
+	}
+	sentTo, err := p.st.CoachSentTo(ctx, coach.ID)
 	if err != nil {
-		return "", err
+		return signsFor{}, err
 	}
-	return notApproved(c, sentTo), nil
+	own, pairs, err := p.st.CoachOwn(ctx, coach)
+	if err != nil {
+		return signsFor{}, err
+	}
+	return signsAt(c, sentTo, own, pairs), nil
+}
+
+// barredFrom says which of a club's coaches a competition that approves them
+// wouldn't take a member's sign-off in a discipline from, for whoSignsOff:
+// the member themselves, and those approved for other disciplines only. It's
+// nil for none.
+func barredFrom(c store.Competition, sent map[string]store.SentCoach, m store.Member, discipline string) func(store.Coach) bool {
+	if !c.Signoff || !c.ApproveCoaches {
+		return nil
+	}
+	return func(co store.Coach) bool {
+		covers := approvedIn(c.Competition, sent[co.ID])
+		return co.PersonID == m.PersonID || covers != nil && !slices.Contains(covers, competitions.AreaDiscipline(discipline))
+	}
 }

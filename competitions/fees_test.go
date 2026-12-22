@@ -10,7 +10,7 @@ func TestFees(t *testing.T) {
 	if got := (Fees{Currency: CurrencyGBP}).Money(1550); got != "£15.50" {
 		t.Errorf("pence: %s", got)
 	}
-	for in, want := range map[string]int{"12": 1200, "12.5": 1250, "€12.50": 1250, "12,50": 1250, "": 0} {
+	for in, want := range map[string]int{"12": 1200, "12.5": 1250, "€12.50": 1250, "12,50": 1250, "12.": 1200, ".5": 50, "": 0} {
 		if got, err := ParseMoney(in); err != nil || got != want {
 			t.Errorf("%q: %d %v", in, got, err)
 		}
@@ -18,10 +18,13 @@ func TestFees(t *testing.T) {
 	if got, err := ParsePayment("1500"); err != nil || got != 150000 {
 		t.Errorf("a payment over one fee's most: %d %v", got, err)
 	}
-	for _, bad := range []string{"-1", "abc", "5000", "1,000", "1.000"} {
+	for _, bad := range []string{"-1", "abc", "5000", "1,000", "1.000", "1,234.50", "1.234,50", "1e3", "0x10", "1_0", "+5", ".", "inf", "nan", "1.2.3"} {
 		if _, err := ParseMoney(bad); err == nil {
 			t.Errorf("%q should be refused", bad)
 		}
+	}
+	if got, err := ParsePayment("1e3"); err == nil {
+		t.Errorf("a payment is written out: %d", got)
 	}
 	entries := []Entry{
 		{Gymnast: "Ann", Level: "BUCS L3"},

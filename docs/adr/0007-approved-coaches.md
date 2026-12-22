@@ -108,6 +108,13 @@ approved.
      as theirs, so it counts once they're approved; otherwise it still
      doesn't.
 
+   *Added 2026-12-22:* an approval covers the disciplines the coach has sent
+   a qualification in (synchro goes by trampoline's), or every discipline
+   where they have none and the organiser approved them anyway; and never
+   their own entries. Before, a coach approved on a trampoline certificate
+   could sign off tumbling, and anyone who competes and coaches could sign
+   themselves off. Sign-offs already given stay.
+
 8. **Individuals name their coach.** An individual's entry page asks for
    their coach's name, qualification and certificate. The sign-off link
    works once the organiser approves that coach. The coach and certificate

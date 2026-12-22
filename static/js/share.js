@@ -168,6 +168,12 @@ const Share = (() => {
         document.body.append(root);
         return { root, close };
     }
+    // say tells them something on the page, with OK to close it.
+    function say(title, text) {
+        const ok = el('button', { class: 'button is-primary', type: 'button', onclick: () => box.close() }, 'OK');
+        const box = modal(title, el('p', { class: 'share-intro' }, text), el('div', { class: 'buttons share-buttons' }, ok));
+        ok.focus();
+    }
     // choices is a list of tick boxes, one per {id, label, detail}.
     function choices(items, chosen, onChange) {
         return el('div', { class: 'share-choices' }, ...items.map((item) => el('label', { class: 'checkbox share-choice' },
@@ -192,7 +198,10 @@ const Share = (() => {
             items = [...LevelStore.load().map((l) => ({ id: l.id, label: l.level.name, detail: 'level' })),
                 ...savedSets.map((s) => ({ id: s.id, label: s.set.name, detail: count(s.set.rules.length, 'rule', 'rules') }))];
         }
-        if (items.length === 0) { alert(entries ? 'Start a level first, then share it.' : routines ? 'There are no routines to share yet.' : 'Save some requirements first, then share them.'); return; }
+        if (items.length === 0) {
+            say('Nothing to share yet', entries ? 'Start a level first, then share it.' : routines ? 'There are no routines to share yet.' : 'Save some requirements first, then share them.');
+            return;
+        }
 
         const link = el('input', { class: 'input is-small share-link', readonly: '', 'aria-label': 'Share link' });
         const status = el('p', { class: 'share-status' });
@@ -252,7 +261,7 @@ const Share = (() => {
             share = await decode(location.hash.slice(prefix.length));
         } catch (e) {
             clearHash();
-            alert("That share link couldn't be read. It may have been cut short; ask for it again.");
+            say("That share link couldn't be read", 'It may have been cut short; ask for it again.');
             return;
         }
         // Routines and the levels being worked on are added on the calculator page.

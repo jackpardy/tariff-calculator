@@ -595,8 +595,9 @@ type clubCompetitionCtx struct {
 	ours                   map[string]bool
 	byID                   map[string]store.Member
 	seen                   *competitionsSeen
-	home                   bool // the counts alone (views.ClubAdmin): faster with many entries
-	enter, fees, organiser bool // link role permissions (ADR 0015)
+	sent                   map[string]store.SentCoach // coaches sent to it, where it approves them
+	home                   bool                       // the counts alone (views.ClubAdmin): faster with many entries
+	enter, fees, organiser bool                       // link role permissions (ADR 0015)
 }
 
 func (p *competitionPages) clubCompetitions(r *http.Request, club store.Club, base string, members []store.Member, coaches []store.Coach,
@@ -649,11 +650,16 @@ func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompet
 	if err != nil {
 		return views.ClubCompetition{}, err
 	}
+	if !ccCtx.home {
+		if ccCtx.sent, err = p.coachesSent(ctx, c, club.ID); err != nil {
+			return views.ClubCompetition{}, err
+		}
+	}
 	now := p.now()
 	cc := views.ClubCompetition{ID: c.ID, Competition: summary(c, now), ApproveCoaches: c.ApproveCoaches && c.Signoff,
 		EnterMember: base + "/competitions/" + c.ID + "/enter-member",
 		MyLinks: p.competitionLinks(ctx, c, linksFor{base: base + "/competitions/" + c.ID,
-			people: memberKeys(members), clubs: clubIDs(club.ID), staff: clubIDs(club.ID)})}
+			people: memberKeys(members), names: memberNames(members), clubs: clubIDs(club.ID), staff: clubIDs(club.ID)})}
 	if !ccCtx.organiser {
 		cc.Notify = ""
 	}
@@ -757,6 +763,15 @@ func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompet
 	return cc, nil
 }
 
+// coachesSent are a club's coaches sent to a competition that approves them,
+// by coach; none where it doesn't.
+func (p *competitionPages) coachesSent(ctx context.Context, c store.Competition, clubID string) (map[string]store.SentCoach, error) {
+	if !c.Signoff || !c.ApproveCoaches {
+		return nil, nil
+	}
+	return p.st.ClubSentCoaches(ctx, clubID, c.ID)
+}
+
 // clubEntryRow builds one member's entry row for a club competition table and
 // reports whether the entry still needs to be sent to the competition.
 func (p *competitionPages) clubEntryRow(ctx context.Context, ccCtx clubCompetitionCtx, c store.Competition, cc views.ClubCompetition, now time.Time,
@@ -769,7 +784,8 @@ func (p *competitionPages) clubEntryRow(ctx context.Context, ccCtx clubCompetiti
 	row := views.ClubEntryRow{Member: e.MemberName, Level: e.Entry.Event(), Status: "Sent", Note: e.Note, Signoff: memberSignoff(c.Competition, e)}
 	// Who signs it off, only where no one can: it's the same on every row otherwise.
 	if !cc.NoSigner {
-		whoSignsOff(&row.Signoff, ccCtx.byID[e.MemberID], ccCtx.coaches, ccCtx.club.CoachesSeeAll, ccCtx.base+"/coaches")
+		whoSignsOff(&row.Signoff, ccCtx.byID[e.MemberID], ccCtx.coaches, ccCtx.club.CoachesSeeAll, ccCtx.base+"/coaches",
+			barredFrom(c, ccCtx.sent, ccCtx.byID[e.MemberID], e.Discipline))
 		if row.Signoff.Coaches == "" {
 			row.Signoff.Waiting = ""
 		}
@@ -1076,7 +1092,12 @@ func (p *competitionPages) renderMemberEdit(w http.ResponseWriter, r *http.Reque
 				failed(w, r, err)
 				return
 			}
-			whoSignsOff(&signoff, m, coaches, club.CoachesSeeAll, clubCoachesPath(r.PathValue("token")))
+			sent, err := p.coachesSent(r.Context(), c, club.ID)
+			if err != nil {
+				failed(w, r, err)
+				return
+			}
+			whoSignsOff(&signoff, m, coaches, club.CoachesSeeAll, clubCoachesPath(r.PathValue("token")), barredFrom(c, sent, m, existing.Discipline))
 		}
 		shown.Signoff = signoff
 		page.Card = &shown
@@ -1425,12 +1446,14 @@ func (p *competitionPages) clubLink(w http.ResponseWriter, r *http.Request) {
 
 // clubLinkPage is the club link's page for c.
 func (p *competitionPages) clubLinkPage(r *http.Request, c store.Competition) views.ClubLinkPage {
-	return views.ClubLinkPage{Competition: summary(c, p.now()), Action: r.URL.Path, NewClub: r.URL.Path + "/new", Closed: !p.now().Before(c.Deadline)}
+	return views.ClubLinkPage{Competition: summary(c, p.now()), Action: r.URL.Path, NewClub: r.URL.Path + "/new", Closed: !p.now().Before(c.Deadline), Late: lateNewOpen(c, p.now())}
 }
 
 // enterClub enters the club whose link is posted (clubAdmin: the link, or
 // just its token) in the competition: the club admin's, or one whose role
-// can enter and change entries (ADR 0015).
+// can enter and change entries (ADR 0015). Once entries have closed a club
+// is entered only where its members can still ask to enter late; one entered
+// already goes to its page as before.
 func (p *competitionPages) enterClub(w http.ResponseWriter, r *http.Request) {
 	c, ok := p.clubLinkCompetition(w, r)
 	if !ok {
@@ -1449,9 +1472,22 @@ func (p *competitionPages) enterClub(w http.ResponseWriter, r *http.Request) {
 	case !link.Can(store.ClubEnter):
 		problem = "That link's role can't enter the club in competitions. Use the club admin link, or ask your club admin."
 	}
+	page := p.clubLinkPage(r, c)
+	if problem == "" && page.Closed {
+		entered, err := p.st.ClubEntered(r.Context(), club.ID, c.ID)
+		switch {
+		case err != nil:
+			failed(w, r, err)
+			return
+		case entered:
+			seeOther(w, r, clubCompetitionPath(token, c.ID), club.Name+" is entered in "+c.Name+" already.")
+			return
+		case !page.Late:
+			problem = "Entries for " + c.Name + " have closed, so " + club.Name + " can't be entered. Ask the organiser if you still want to."
+		}
+	}
 	if problem != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		page := p.clubLinkPage(r, c)
 		page.Problems = []string{problem}
 		render(w, r, views.ClubLink(page))
 		return
@@ -1460,7 +1496,16 @@ func (p *competitionPages) enterClub(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	seeOther(w, r, clubCompetitionPath(token, c.ID), club.Name+" is entered in "+c.Name+". Members can now add their entries.")
+	next := "Members can now add their entries."
+	switch {
+	case page.Closed:
+		next = "Entries have closed, so members can only ask the organiser to enter late."
+	case page.Competition.Opens != "":
+		next = "Members can add their entries once it opens, on " + page.Competition.Opens + "."
+	case !page.Competition.Live:
+		next = "Members can add their entries once the organiser opens it."
+	}
+	seeOther(w, r, clubCompetitionPath(token, c.ID), club.Name+" is entered in "+c.Name+". "+next)
 }
 
 // --- Members ---
@@ -1705,6 +1750,7 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 	var sent []store.Entry
 	var latestLate map[string]store.LateRequest
 	var coaches []store.Coach // who can sign off, read once an entry needs it
+	var coachesSent map[string]store.SentCoach
 	seeAll := false
 	disciplines := c.Disciplines()
 	entered := 0
@@ -1763,8 +1809,11 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 				if seeAll, err = p.st.CoachesSeeAll(ctx, m.ClubID); err != nil {
 					return mc, err
 				}
+				if coachesSent, err = p.coachesSent(ctx, c, m.ClubID); err != nil {
+					return mc, err
+				}
 			}
-			whoSignsOff(&signoff, m, coaches, seeAll, "")
+			whoSignsOff(&signoff, m, coaches, seeAll, "", barredFrom(c, coachesSent, m, d))
 			withSignoff(&shown, signoff)
 			if warn, err := seen.pairWarning(c.ID, copyID); err != nil {
 				return mc, err
