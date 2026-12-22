@@ -625,6 +625,7 @@ details > summary.button::before, .routine-menu > summary::before { content: non
 /* --- Competition pages (views/competitions.templ) --- */
 .comp-page [hidden] { display: none !important; }
 .comp-deadline { display: flex; gap: 0.5rem; }
+.comp-live .comp-deadline { flex-wrap: wrap; } /* the button goes under the time on a narrow phone */
 .comp-level-group { margin-bottom: 0.4rem; }
 .comp-level-group summary { font-weight: 600; padding: 0.2rem 0; }
 .comp-level-order { margin: 0 0 0.4rem 0.75rem; }
