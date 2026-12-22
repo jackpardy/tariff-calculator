@@ -309,9 +309,7 @@ templ screenNames(gymnasts []FlightGymnast, more int) {
 // long for its row, breaks between the two.
 templ screenWho(name string) {
 	if a, b, pair := strings.Cut(name, " & "); pair {
-		<span class="screen-half">{ a + " &" }</span>
-		{ " " }
-		<span class="screen-half">{ b }</span>
+		<span class="screen-half">{ a + " &" }</span> <span class="screen-half">{ b }</span>
 	} else {
 		{ name }
 	}

@@ -64,6 +64,8 @@ func upOn(page string) (name, routine string) {
 // "name · routine"; nil when it says nothing.
 func screenUpIn(body string) []string {
 	body = regexp.MustCompile(`<span class="screen-no">\d+</span>\s*`).ReplaceAllString(body, "")
+	// A synchro pair's name is in two parts, to break between them.
+	body = regexp.MustCompile(`<span class="screen-half">([^<]*)</span>`).ReplaceAllString(body, "$1")
 	var out []string
 	for _, m := range regexp.MustCompile(`class="screen-up-(?:next-)?name">([^<]+)</(?:p|span)>\s*<(?:p|span) class="screen-up-detail">([^<]+)<`).FindAllStringSubmatch(body, -1) {
 		detail := strings.Fields(unescape(m[2]))
