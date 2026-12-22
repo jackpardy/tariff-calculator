@@ -1,0 +1,22 @@
+name: Known vulnerabilities
+
+# The check deploy.yml makes before a deploy, every Monday morning: a problem
+# newly found in Go or a dependency shows here first, rather than stopping the
+# next deploy. GitHub emails a scheduled run that fails.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
