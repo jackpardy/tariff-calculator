@@ -274,6 +274,7 @@ Dates are when built, where known.
 - The Warm-up over tap and Real times today (2026-11-11).
 - [The venue screen](features/competition-entries.md#the-venue-screen) (2026-10-09), its changes and who's up (2026-10-14); a synchro pair does one routine (2026-11-11).
 - [Offline pages](features/competition-entries.md#offline) and add to calendar (2026-10-09).
+- Easier to run: check-in buttons that don't move, [the marshals' link](features/competition-entries.md#the-marshals-link), [a message to everyone](features/competition-entries.md#a-message-to-everyone), bigger names on [the venue screen](features/competition-entries.md#the-venue-screen) and the timetable's forms kept in their cards (2026-12-22).
 - [States and roles in one palette](features/competition-entries.md#states-and-roles-on-the-pages-one-palette-step-2) (2026-10-15).
 
 ## Notifications, feedback and messages
