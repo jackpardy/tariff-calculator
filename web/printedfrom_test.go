@@ -76,11 +76,11 @@ func TestPrintedFromPublished(t *testing.T) {
 	if draft := do(t, h, http.MethodGet, tt+"/timeline?officials=1&draft=1", nil).Body.String(); !strings.Contains(draft, "· DRAFT") || !strings.Contains(draft, "timeline.csv?draft=1") || !strings.Contains(draft, "/timeline?draft=1") {
 		t.Error("the draft timeline is marked and keeps to the draft in its links")
 	}
-	if csv := do(t, h, http.MethodGet, tt+"/timeline.csv", nil).Body.String(); strings.HasPrefix(csv, "DRAFT") || !strings.Contains(csv, first) || strings.Contains(csv, other) {
+	if csv := do(t, h, http.MethodGet, tt+"/timeline.csv", nil).Body.String(); strings.Contains(csv, "DRAFT") || !strings.Contains(csv, first) || strings.Contains(csv, other) {
 		t.Errorf("the CSV is of what's published:\n%s", csv)
 	}
 	rec := do(t, h, http.MethodGet, tt+"/timeline.csv?draft=1", nil)
-	if csv := rec.Body.String(); !strings.HasPrefix(csv, "DRAFT: changes not published") || !strings.Contains(rec.Header().Get("Content-Disposition"), "(draft)") {
+	if csv := rec.Body.String(); !strings.HasPrefix(csv, "\ufeffDRAFT: changes not published") || !strings.Contains(rec.Header().Get("Content-Disposition"), "(draft)") {
 		t.Errorf("the draft CSV says so first, and in its name:\n%s", csv)
 	}
 }

@@ -43,7 +43,7 @@ func TestMoveOptionsOnce(t *testing.T) {
 	// A flight's Move a gymnast fills from its running order, and Move or
 	// redraw from one list of days and areas, rather than repeating them.
 	if !strings.Contains(page, `data-fill="order"><option value="" disabled selected>Choose a gymnast</option></select>`) ||
-		!strings.Contains(page, `<template id="place-options"><option value="0:Panel 1">`) || !strings.Contains(page, `data-fill="place-options"></select>`) {
+		!strings.Contains(page, `<template id="place-options"><option value="0:Panel 1" data-group="">`) || !strings.Contains(page, `data-fill="place-options" data-group=""></select>`) {
 		t.Error("the gymnasts and places to move to are filled in when opened")
 	}
 

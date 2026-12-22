@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -137,6 +139,13 @@ func origin(r *http.Request) string {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host
+}
+
+// newCSV writes a CSV file, starting with the mark that tells Excel it's
+// UTF-8: without it, opening the file garbles accented names ("Seán").
+func newCSV(w io.Writer) *csv.Writer {
+	io.WriteString(w, "\ufeff")
+	return csv.NewWriter(w)
 }
 
 // csvSafe stops a spreadsheet reading a cell as a formula.

@@ -444,7 +444,13 @@ func (p *competitionPages) person(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Admin.Scratch = scratchOf(c, key, f)
 	people, clubs, staff := deskReach(dp)
-	page.Desk = p.deskNotes(r.Context(), c.ID, people, clubs, staff)
+	names := map[string]string{}
+	for _, k := range dp.coachees {
+		if g := dir.byKey[k]; g != nil {
+			names[k] = g.name
+		}
+	}
+	page.Desk = p.deskNotes(r.Context(), c.ID, people, clubs, staff, names)
 	render(w, r, views.MyCompetition(page))
 }
 

@@ -6,8 +6,8 @@
 // after its first choice ("Choose a flight", "Choose a person"). A seat's
 // people come in two groups: who can take it, and the rest.
 (function () {
-    // A move offers only flights of its gymnasts' discipline (data-group),
-    // and not the flight they're in (data-except).
+    // A move offers only what's of its discipline (data-group): a gymnast's
+    // flights, less the one they're in (data-except), or a flight's areas.
     const fill = (select) => {
         const options = document.getElementById(select.dataset.fill);
         if (!options || select.dataset.filled) { return; }

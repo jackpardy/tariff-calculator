@@ -72,8 +72,13 @@ func (f Fees) Money(cents int) string {
 	return fmt.Sprintf("%s%s%s.%02d", sign, symbol, whole, cents%100)
 }
 
-// thousands is an amount whose separator is followed by three digits.
-var thousands = regexp.MustCompile(`[.,]\d{3}$`)
+// thousands is an amount with a thousands separator: one followed by three
+// digits, at the end or before the cents ("1,234.50").
+var thousands = regexp.MustCompile(`[.,]\d{3}($|[.,])`)
+
+// digits is an amount written out in digits, with cents or not: not "1e3" or
+// "0x10", which read as numbers too.
+var digits = regexp.MustCompile(`^(\d+[.,]?\d*|[.,]\d+)$`)
 
 // MaxPayment is the most one payment can be, in cents: a club's whole bill,
 // not one fee.
@@ -96,7 +101,7 @@ func parseAmount(s string, most int) (int, error) {
 		return 0, errors.New("write an amount without a thousands separator, like 1000 or 12.50")
 	}
 	v, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", "."), 64)
-	if err != nil || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+	if err != nil || !digits.MatchString(s) {
 		return 0, errors.New("an amount should be a number, like 12 or 12.50")
 	}
 	if v > float64(most)/100 {

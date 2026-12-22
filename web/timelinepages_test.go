@@ -98,7 +98,11 @@ func TestPanelTimeline(t *testing.T) {
 	if rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" || !strings.Contains(rec.Header().Get("Content-Disposition"), "timeline.csv") {
 		t.Errorf("a CSV download: %v", rec.Header())
 	}
-	rows, err := csv.NewReader(rec.Body).ReadAll()
+	body, marked := strings.CutPrefix(rec.Body.String(), "\ufeff")
+	if !marked {
+		t.Error("marked as UTF-8, so Excel reads accented names")
+	}
+	rows, err := csv.NewReader(strings.NewReader(body)).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}

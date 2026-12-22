@@ -767,7 +767,8 @@ and balance (the Paid chip once settled), and totals; the organiser records
 each payment (**Record a payment**, opening the amount and note, with who
 recorded it) and can remove one made by mistake (asked first, at the top of
 Fees: it's typed again to put it back). An amount is whole and
-cents ("12.50" or "12,50"; "1,000" is refused rather than read as 1), a fee
+cents, in digits ("12.50" or "12,50"; "1,000" is refused rather than read as
+1, and so is "1e3"), a fee
 up to 1,000 and a payment up to 100,000 (a club's whole bill) (`ParseMoney`, `ParsePayment`),
 and a refund shows on the invoice as "Refunded … +€X". Each has an **invoice** to print: a line per entry and the club
 fee, payments, what's left and how to pay. A club's comp sec sees "Fees:
@@ -1199,7 +1200,9 @@ A competition offers **events**: a discipline at a level.
   the timetable can later check their clashes. Where links are saved in their
   browser, the page offers them, starting on "Choose who you are" and leaving
   out the synchro entry itself (saved under the pair's names, which the page
-  gives as `data-saved-self`). Naming a different partner
+  gives as `data-saved-self`). Whoever entered the pair can't confirm it as
+  the partner, with their own page or another of their entries
+  (`ErrOwnPair`): only the partner can. Naming a different partner
   needs a new confirmation. Once confirmed, the pair's entry shows under
   **Synchro as a partner** on the partner's page (member or individual),
   their coach's (unless they already see the entrant) and their club's comp
@@ -1515,7 +1518,8 @@ are then filled flight by flight.
   of its discipline, filled in by `static/js/fill.js` when it opens; the
   server refuses a flight of another discipline; left on "Choose a gymnast"
   or "Choose a flight", nothing changes), and **Move or redraw** opening **Redraw order**, **Earlier**, and a dropdown
-  labelled **Move to** ("Move the event to") with **Move** or **Move
+  labelled **Move to** ("Move the event to", the days' areas its discipline
+  runs on, filled in the same way) with **Move** or **Move
   event**. At the top of the timetable, a line of links to each day (or,
   for one day, its areas), with each day's own areas linked under its
   heading, since days can use different areas, and **Find a name**, which searches the
@@ -1592,7 +1596,8 @@ are then filled flight by flight.
 
   Flights moved manually onto each other are outlined in red. Both download
   as CSV (`timeline.csv`): a row per flight or block on each area, in time
-  order, with each role's officials and their clubs.
+  order, with each role's officials and their clubs. A CSV starts with the
+  mark that tells Excel it's UTF-8 (`newCSV`), so accented names read right.
 - **Publish** shows clubs (each member's row), members and gymnasts entering
   on their own their flight, area, day, warm-up time and when competing
   starts. The competition
@@ -1610,7 +1615,10 @@ are then filled flight by flight.
   there are more, and each kind folds on its own. **Publish changes** copies the draft over, **Discard changes** copies
   the published one back, **Unpublish** takes it down. Discarding and
   unpublishing ask first, on **Before you change it**, never in a browser
-  pop-up ([asking first](../architecture/ui.md#asking-first)). Timetables published
+  pop-up ([asking first](../architecture/ui.md#asking-first)). So does
+  publishing one that has someone in two places at once (competing or
+  officiating), naming them, unless it's published that way already
+  (`newTwoPlaces`). Timetables published
   before this became their own published copy (migration 14).
 - **Changes at once** (built 2026-10-15): every change to the draft (setup,
   plan, a move, a redraw, a seat, a rota rule, a kept "what if", an accepted
@@ -2566,6 +2574,13 @@ first length the announcement form offers). If they're more than an
 announcement takes (160 characters) the page says so before asking, keeping
 what was typed, and nothing is sent or shown.
 
+**Who it's for** (2026-12-22): a message to chosen people, or to a flight,
+reaches their comp sec and coach too. On a page about others (a club's
+competition page, a coach's page) it starts "**For Ann Ryan:**", or the first
+few of those it was sent to, and so do the comp sec's and coach's emails and
+pushes, so "Please come to the organisers' desk" isn't taken as for the whole
+club. A person's own page, and a message to the whole club, has no "For".
+
 **Who is told** (`notifier.tellDesk`, in `desk.go`): every confirmed
 subscription (push, and confirmed emails; any topic, since it is urgent) that
 covers someone it was sent to: a member's own; an individual's, if their key
@@ -2960,7 +2975,10 @@ select) and **Remove**, which asks first and stops it at once. Up to 30
 same; the store finds the club by either (`ClubByLink`, which says which
 link; `ClubByAdmin` is the club alone). Entering the club in a competition
 through its club link takes the club admin link or one whose role can enter
-entries.
+entries. The notice says what members can do then: add their entries, or from
+when. Once entries have closed (2026-12-22) a club that's in already goes to
+its page, and a new one is refused, unless the organiser takes late new
+entries: it's then entered, and told members can only ask to enter late.
 
 **Someone without a club** (2026-12-22) gets "New here?" first on the club
 link, with **Create your club →** (`/competitions/club/{token}/new`), and

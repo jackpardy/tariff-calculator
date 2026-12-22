@@ -196,6 +196,7 @@ type ItemView struct {
 	Gymnasts   []TimetableGymnast
 	Pairs      bool       // synchro: each entry a pair
 	Seats      []SeatView // its panel
+	Kind       string     // the discipline of the areas it can go on
 	InRun      bool       // one of its event's flights: moving it moves them all
 	Earlier    bool       // not its event's first flight, so it can go earlier
 	Times      FlightTimesForm
@@ -886,7 +887,7 @@ templ reportView(r ReportView) {
 					} else {
 						flights end { d.FlightsEnd },
 					}
-					finishes { d.Finish } of { d.End } · { durationWord(d.Free) } free after flights
+					finishes { d.Finish } of { d.End } · { freeWord(d.Free) }
 				</li>
 			}
 		</ul>
@@ -925,9 +926,14 @@ templ reportView(r ReportView) {
 // newBreaks is what a change would break that isn't broken now
 // (competitions.NewBreaks): open, not folded, as it's what to weigh.
 templ newBreaks(items []string) {
+	@breaksList("This would break "+Count(len(items), "thing that holds", "things that hold")+" now:", items)
+}
+
+// breaksList is what a change breaks under a heading, nothing for none.
+templ breaksList(title string, items []string) {
 	if len(items) > 0 {
 		<div class="notification is-warning is-light comp-new-breaks">
-			<p class="mb-1"><strong>This would break { Count(len(items), "thing that holds", "things that hold") } now:</strong></p>
+			<p class="mb-1"><strong>{ title }</strong></p>
 			<ul>
 				for _, it := range items[:min(len(items), 6)] {
 					<li>{ it }</li>
@@ -1034,7 +1040,7 @@ templ flightBox(p TimetablePage, f ItemView) {
 						}
 					</label>
 					<div class="select is-small">
-						<select name="to" id={ fmt.Sprintf("flight-%d-to", f.Index) } data-fill="place-options"></select>
+						<select name="to" id={ fmt.Sprintf("flight-%d-to", f.Index) } data-fill="place-options" data-group={ f.Kind }></select>
 					</div>
 					if f.InRun {
 						<button class="button is-small" type="submit" name="action" value="move">Move event</button>
@@ -1152,7 +1158,7 @@ templ seatsEditor(p TimetablePage, it ItemView, field string) {
 templ fillOptions(id string, options []FlightOption) {
 	<template id={ id }>
 		for _, o := range options {
-			if id == "move-options" {
+			if id == "move-options" || id == "place-options" {
 				<option value={ o.Value } data-group={ o.Group }>{ o.Label }</option>
 			} else if o.Can != "" || id == "seat-options" {
 				<option value={ o.Value } data-can={ o.Can }>{ o.Label }</option>
@@ -1352,6 +1358,7 @@ type ChangeCheckPage struct {
 	Fields      []FormValue // the change as posted, to make it anyway
 	Fixes       []ChangeFix
 	Back        string // the timetable, where it was asked from
+	TwoPlaces   []string // who it would have in two places at once, when publishing
 	// What's been marked on the day that the change would drop or upset,
 	// under a heading (DayTitle); the button for the change anyway, and a
 	// line under it, if not the usual ones.
@@ -1384,6 +1391,7 @@ templ ChangeCheck(p ChangeCheckPage) {
 		@pageMenu(p.Menu)
 		<p class="mb-3"><strong>{ p.What }</strong></p>
 		@newBreaks(p.Breaks)
+		@breaksList("This has people in two places at once:", p.TwoPlaces)
 		if len(p.DayMarks) > 0 {
 			<div class="notification is-warning is-light">
 				<p class="mb-1"><strong>{ p.DayTitle }</strong></p>

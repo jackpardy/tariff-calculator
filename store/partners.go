@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -70,13 +71,21 @@ func (s *Store) PartnerByLink(ctx context.Context, token string) (PartnerInvite,
 
 // ConfirmPartner records that the partner confirmed the pair, as a club's
 // member (memberID), an individual entered in the competition (entryID), or
-// neither (both ""), so the timetable can check the partner's clashes.
+// neither (both ""), so the timetable can check the partner's clashes. It's
+// ErrOwnPair if they're the gymnast who entered the pair.
 func (s *Store) ConfirmPartner(ctx context.Context, token, memberID, entryID string) error {
 	null := func(v string) any {
 		if v == "" {
 			return nil
 		}
 		return v
+	}
+	own, err := s.ownPair(ctx, token, memberID, entryID)
+	if err != nil {
+		return err
+	}
+	if own {
+		return ErrOwnPair
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE member_entries SET partner_confirmed = TRUE, partner_member = $1, partner_entry = $2
 		WHERE partner_hash = $3`, null(memberID), null(entryID), hash(token))
@@ -88,6 +97,24 @@ func (s *Store) ConfirmPartner(ctx context.Context, token, memberID, entryID str
 	}
 	return affected(s.db.ExecContext(ctx, `UPDATE entries SET partner_confirmed = TRUE, partner_member = $1, partner_entry = $2
 		WHERE partner_hash = $3`, null(memberID), null(entryID), hash(token)))
+}
+
+// ErrOwnPair is a synchro pair confirmed by the gymnast who entered it.
+var ErrOwnPair = errors.New("that link is the gymnast's who entered the pair")
+
+// ownPair says whether the person confirming a pair (a member, or an
+// individual by their entry; neither for someone with no page) is the one who
+// entered it, by any of their links (ADR 0010).
+func (s *Store) ownPair(ctx context.Context, token, memberID, entryID string) (bool, error) {
+	var own bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT COALESCE(m.person_id, m.id) FROM member_entries me JOIN members m ON m.id = me.member_id WHERE me.partner_hash = $1
+		UNION SELECT i.person_id FROM entries e JOIN individuals i ON i.id = e.individual_id WHERE e.partner_hash = $1
+		INTERSECT
+		SELECT who FROM (SELECT COALESCE(person_id, id) AS who FROM members WHERE id = $2
+			UNION SELECT i.person_id FROM entries e JOIN individuals i ON i.id = e.individual_id WHERE e.id = $3) WHERE who <> '')`,
+		hash(token), memberID, entryID).Scan(&own)
+	return own, err
 }
 
 // PairEntry is a synchro entry as its partner sees it, once they've

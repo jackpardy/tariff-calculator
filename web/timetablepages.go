@@ -171,7 +171,7 @@ func itemsOf(s competitions.Schedule, entries []store.Entry, people []competitio
 					continue
 				}
 				it := views.ItemView{Flight: true, Index: i, Discipline: f.Discipline, Name: f.Name(), Seats: seatsOf(f, s.Offers(f.Event), people, names),
-					Pairs: f.Discipline == competitions.Synchro, InRun: f.Of > 1, Earlier: f.Number > 1, Times: timesForm(s.Setup, f)}
+					Kind: competitions.AreaDiscipline(f.Discipline), Pairs: f.Discipline == competitions.Synchro, InRun: f.Of > 1, Earlier: f.Number > 1, Times: timesForm(s.Setup, f)}
 				it.Start, it.Competing, it.End = flightClocks(s.Setup, f)
 				for n, id := range f.Entries {
 					e, ok := byID[id]
@@ -298,7 +298,7 @@ func (p *competitionPages) timetable(w http.ResponseWriter, r *http.Request) {
 		for d, day := range s.Setup.Days {
 			for _, a := range s.Setup.Areas {
 				if day.Areas == nil || slices.Contains(day.Areas, a.Name) {
-					page.Places = append(page.Places, views.FlightOption{Value: fmt.Sprintf("%d:%s", d, a.Name), Label: day.Name + " · " + a.Name})
+					page.Places = append(page.Places, views.FlightOption{Value: fmt.Sprintf("%d:%s", d, a.Name), Label: day.Name + " · " + a.Name, Group: a.Discipline})
 				}
 			}
 		}
@@ -388,7 +388,7 @@ func (p *competitionPages) planTimetable(w http.ResponseWriter, r *http.Request)
 		p.askBefore(w, r, c, menuSetup, ask)
 		return
 	}
-	notice := fmt.Sprintf("Planned %s.", gymnastsWord(len(entries)))
+	notice := fmt.Sprintf("Planned %s.", plannedWord(entries, same))
 	err = p.changeDraft(r, c, func(s *competitions.Schedule) error {
 		dropped, err := p.replan(c, s, entries, people, same, marks)
 		if err != nil {
@@ -407,6 +407,21 @@ func (p *competitionPages) planTimetable(w http.ResponseWriter, r *http.Request)
 // competition has begun, and what to do instead.
 const dayBegunNote = "The competition has begun, so the timetable isn't planned again; nothing was changed. " +
 	"Change flights and seats by hand, or use What if there's a delay and What if an official leaves."
+
+// plannedWord counts what was planned: the gymnasts, or the entries and the
+// gymnasts they're from where someone is in more than one.
+func plannedWord(entries []store.Entry, same samePeople) string {
+	people := map[string]bool{}
+	for _, keys := range personKeys(entries) {
+		for _, k := range same.all(keys) {
+			people[k] = true
+		}
+	}
+	if len(people) == len(entries) {
+		return gymnastsWord(len(entries))
+	}
+	return views.Count(len(entries), "entry", "entries") + ", from " + gymnastsWord(len(people))
+}
 
 func gymnastsWord(n int) string {
 	if n == 1 {
@@ -640,8 +655,18 @@ func (p *competitionPages) publishTimetable(w http.ResponseWriter, r *http.Reque
 			back(w, r, string(staleTimetable))
 			return
 		}
-		// What's been marked on the day that this wouldn't show any more
-		// is said first.
+		// Someone in two places at once, that isn't published already, is
+		// said first; so is what's been marked on the day that this wouldn't
+		// show any more.
+		var clashes []string
+		if r.FormValue("anyway") != "1" {
+			f, err := p.liveRota(r.Context(), c)
+			if err != nil {
+				failed(w, r, err)
+				return
+			}
+			clashes = newTwoPlaces(f, c.Published, s)
+		}
 		if c.Published != nil && r.FormValue("anyway") != "1" {
 			marks, err := p.dayMarksOf(r.Context(), c.ID)
 			if err != nil {
@@ -659,10 +684,15 @@ func (p *competitionPages) publishTimetable(w http.ResponseWriter, r *http.Reque
 				return "someone no longer entered"
 			}
 			if lost := marks.lost(*c.Published, s, name); len(lost) > 0 {
-				p.askDayMarks(w, r, c, "Publish the changes", "Publishing drops what was marked on the day:", lost, "Publish anyway",
+				p.askDayMarks(w, r, c, "Publish the changes", clashes, "Publishing drops what was marked on the day:", lost, "Publish anyway",
 					"Everything else marked on the day stays as it is.")
 				return
 			}
+		}
+		if len(clashes) > 0 {
+			p.askDayMarks(w, r, c, "Publish the timetable", clashes, "", nil, "Publish anyway",
+				"Nothing's published until you choose. Move a flight or change a seat on Flights to put it right first.")
+			return
 		}
 		// Gymnasts moved by hand to another flight are checked in again there.
 		var moved []string

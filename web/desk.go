@@ -87,6 +87,53 @@ func (n *notifier) tellDesk(ctx context.Context, c store.Competition, m store.De
 		return false
 	}
 
+	// whose are the people a comp sec or coach hears the message for, when it
+	// isn't for their whole club or its staff; own says it's for the
+	// subscriber or everyone they cover, and needs no names.
+	whose := func(sub store.Subscription) (names []string, own bool) {
+		var theirs []store.Member
+		switch {
+		case sub.Kind == store.NotifyClub && !slices.Contains(m.Clubs, sub.OwnerID) && !slices.Contains(m.Staff, sub.OwnerID):
+			theirs = n.members(ctx, sub.OwnerID, members)
+		case sub.Kind == store.NotifyCoach && !clubCoach[sub.OwnerID]:
+			for _, clubMembers := range members {
+				for _, mem := range clubMembers {
+					if mem.CoachID == sub.OwnerID {
+						theirs = append(theirs, mem)
+					}
+				}
+			}
+		default:
+			return nil, true
+		}
+		for _, mem := range theirs {
+			if reached[store.MemberKey(mem.ID)] {
+				names = append(names, mem.Name)
+			}
+		}
+		return names, false
+	}
+	// said is the message as one address gets it: with who it's for first,
+	// where that isn't them.
+	said := func(subs []store.Subscription) string {
+		var names []string
+		for _, sub := range subs {
+			theirs, own := whose(sub)
+			if own {
+				return m.Full()
+			}
+			for _, name := range theirs {
+				if !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+			}
+		}
+		if len(names) == 0 {
+			return m.Full()
+		}
+		return "For " + someOf(names) + ": " + m.Full()
+	}
+
 	// One delivery per address.
 	byAddress := map[string][]store.Subscription{}
 	var addresses []string
@@ -108,12 +155,12 @@ func (n *notifier) tellDesk(ctx context.Context, c store.Competition, m store.De
 			if n.mail == nil {
 				continue
 			}
-			subject, body, headers := n.deskEmail(c, m, told)
+			subject, body, headers := n.deskEmail(c, m, said(told), told)
 			ds = append(ds, delivery{competition: c.ID, about: "Desk: emailing about " + c.ID, who: n.who(ctx, told[0]), email: &email{told[0].Address, subject, body, headers}})
 			emails++
 		case store.ByPush:
 			ds = append(ds, delivery{competition: c.ID, about: "Desk: pushing about " + c.ID, who: n.who(ctx, told[0]), sub: told[0], drop: told,
-				push: pushMessage{Title: c.Name, Body: m.Full(), URL: n.savedLinks()}})
+				push: pushMessage{Title: c.Name, Body: said(told), URL: n.savedLinks()}})
 			pushes++
 		}
 	}
@@ -124,14 +171,15 @@ func (n *notifier) tellDesk(ctx context.Context, c store.Competition, m store.De
 	return pushes, emails, nil
 }
 
-// deskEmail is the email telling one address a message from the desk.
-func (n *notifier) deskEmail(c store.Competition, m store.DeskMessage, subs []store.Subscription) (subject, body string, headers map[string]string) {
+// deskEmail is the email telling one address a message from the desk, as
+// it's said to them.
+func (n *notifier) deskEmail(c store.Competition, m store.DeskMessage, said string, subs []store.Subscription) (subject, body string, headers map[string]string) {
 	subject = "Message from the organisers of " + c.Name
 	if m.Come {
 		subject = "Please come to the organisers' desk · " + c.Name
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n\n%s", m.Full(), n.seeYourPage("To see it"))
+	fmt.Fprintf(&b, "%s\n\n%s", said, n.seeYourPage("To see it"))
 	// Any one off link stops every email to the address for the competition.
 	fmt.Fprintf(&b, "\nTo stop these emails:\n%s\n", n.offLink(subs[0].Token))
 	return subject, b.String(), map[string]string{

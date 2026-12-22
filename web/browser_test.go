@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -570,6 +571,65 @@ func TestLandingSearchFollowsInABrowser(t *testing.T) {
 	)
 	if strings.TrimSpace(name) != "Back To Feet" || strings.TrimSpace(note) != "From back, after Back Drop" {
 		t.Errorf("searching to feet after a back drop: %q (%q), want Back To Feet (From back, after Back Drop)", name, note)
+	}
+}
+
+// Add to routine stays where it is once pressed, though adding clears the
+// search and its results close above it, and the message saying what was
+// added, which lies over it on a phone, lets a press through: pressing the
+// same place again adds the same skill again. A double tap adds it once. The
+// room its results had goes a moment later, or as soon as the picker's used.
+func TestAddStaysUnderTheFingerInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, routes())
+	defer srv.Close()
+
+	const addTop = `document.getElementById('add-btn').getBoundingClientRect().top`
+	const pickerRoom = `document.querySelector('#main-form .picker').style.minHeight`
+	// press presses what's at the middle of where Add was, as a finger would.
+	const press = `(() => { const at = document.elementFromPoint(window.addAt.x, window.addAt.y); at?.click(); return at?.id || at?.className || ''; })()`
+	var before, after float64
+	var pressed, room string
+	var twice, anchored bool
+	step(t, ctx, "finding a skill with the search on a phone",
+		openBuilder(srv.URL, 390, 844, true, cardRoutines(1, false)),
+		chromedp.SendKeys(`#skill-search`, "rudi", chromedp.ByQuery),
+		poll(`document.querySelectorAll('#search-results .picker-skill').length > 4`),
+		poll(`(() => { if (document.querySelector('#skill-editor .skill-card-name')?.textContent.includes('Rudi')) { return true; } document.querySelector('#search-results .picker-skill').click(); return false; })()`),
+		chromedp.Evaluate(`document.getElementById('add-btn').scrollIntoView({block: 'end'}); document.activeElement.blur(); 0`, nil),
+		chromedp.Sleep(200*time.Millisecond),
+		chromedp.Evaluate(`(() => { const r = document.getElementById('add-btn').getBoundingClientRect(); window.addAt = {x: r.left + r.width / 2, y: r.top + r.height / 2}; return r.top; })()`, &before),
+	)
+	step(t, ctx, "adding it with a double tap, then again",
+		chromedp.Evaluate(press+`; `+press, nil),
+		poll(savedSkills(0, "rotation")+`.split(',').length === 2`),
+		poll(`document.getElementById('skill-search').value === '' && document.querySelector('.tool-toast').getClientRects().length > 0`),
+		chromedp.Sleep(450*time.Millisecond), // no longer a double tap
+		chromedp.Evaluate(addTop, &after),
+		chromedp.Evaluate(savedSkills(0, "rotation")+`.split(',').length === 2`, &twice),
+		chromedp.Evaluate(press, &pressed),
+		poll(savedSkills(0, "rotation")+`.split(',').length === 3`),
+	)
+	step(t, ctx, "the room going",
+		poll(pickerRoom+` === ''`),
+		chromedp.Evaluate(`document.documentElement.style.overflowAnchor === ''`, &anchored),
+		chromedp.Sleep(450*time.Millisecond),
+		chromedp.Evaluate(`document.getElementById('add-btn').click()`, nil),
+		poll(pickerRoom+` !== ''`),
+		chromedp.SendKeys(`#skill-search`, "b", chromedp.ByQuery),
+		chromedp.Evaluate(pickerRoom, &room),
+	)
+	if math.Abs(after-before) >= 1 {
+		t.Errorf("Add moved from %v to %v once pressed", before, after)
+	}
+	if !twice {
+		t.Error("a double tap adds it once")
+	}
+	if pressed != "add-btn" {
+		t.Errorf("pressing the same place again presses %q, not Add", pressed)
+	}
+	if !anchored || room != "" {
+		t.Errorf("Add is let go (%v), and searching again takes the room at once (%q)", anchored, room)
 	}
 }
 

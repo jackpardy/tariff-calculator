@@ -109,12 +109,18 @@ func TestNoticesAreShared(t *testing.T) {
 
 // No browser pop-ups: a change asks on its own page, in a box on the page
 // it's asked from (askBox), or is made with Undo (ui.md, "Asking first").
-// Every competition and club page's script is checked too.
+// Every script of ours is checked too, the builder's among them.
 func TestNoBrowserPopups(t *testing.T) {
 	popup := regexp.MustCompile(`\b(confirm|alert|prompt)\(`)
 	files := competitionPages(t)
-	for _, js := range []string{"competitions.js", "tables.js", "menus.js", "taps.js", "fill.js", "judging.js", "feedback.js", "screen.js", "selectsearch.js", "push.js"} {
-		files = append(files, filepath.Join("..", "static", "js", js))
+	scripts, err := filepath.Glob(filepath.Join("..", "static", "js", "*.js"))
+	if err != nil || len(scripts) == 0 {
+		t.Fatal("no scripts", err)
+	}
+	for _, js := range scripts {
+		if !strings.HasSuffix(js, ".min.js") { // others' libraries
+			files = append(files, js)
+		}
 	}
 	for _, name := range files {
 		src, err := os.ReadFile(name)

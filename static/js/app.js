@@ -966,8 +966,11 @@ function tariffCalculatorStore() {
         },
         // addFromForm adds the skill shown on the card to the end of the routine
         // chosen under "Add to" (the one on screen unless another is chosen).
+        // A double tap adds it once: Add stays under the finger (keepAdd), so
+        // the second press would land on it again.
         async addFromForm() {
-            if (this.busy) { return; }
+            if (this.busy || performance.now() - (this._addedAt ?? -Infinity) < 400) { return; }
+            this._addedAt = performance.now();
             this.busy = true;
             try {
                 const skill = await this.calculateFormSkill();
@@ -989,6 +992,7 @@ function tariffCalculatorStore() {
                 // One message: past ten, the note goes with what was added.
                 const over = skills.length > 10 ? ` Note: an exercise has 10 skills, and this has ${skills.length}.` : '';
                 this.showToast(`Added ${skill.custom_name || skill.name} (${skill.tariff.toFixed(1)})${where}.${over}`, over ? 'warning' : 'info');
+                this.keepAdd();
                 this.clearLabel(); // a label belongs to one skill
                 this.query = '';   // back to the picker for the next skill
             } catch (error) {
@@ -1014,6 +1018,7 @@ function tariffCalculatorStore() {
         editSkill(index, side = 'a') {
             if (this.editingIndex === index && this.editingSide === side) { this.cancelEdit(true); return; }
             this.holdPlace(() => this.cardAt(index, side)?.querySelector('.card-head'));
+            this.dropAddRoom();
             this.editingIndex = index;
             this.editingSide = side;
             this.draft = null; // the card shows its skill until its form is in
@@ -1225,9 +1230,10 @@ function tariffCalculatorStore() {
         // anchoring is off meanwhile, so the two don't both make up for it.
         // holdPlace holds what at gives (a function, as the routine may be
         // redrawn meanwhile) where it is now.
-        holdPlace(at) {
+        // With room false, it's held only as far as the page can scroll.
+        holdPlace(at, room = true) {
             const el = at();
-            this._hold = el ? { at, top: el.getBoundingClientRect().top, y: window.scrollY } : null;
+            this._hold = el ? { at, room, top: el.getBoundingClientRect().top, y: window.scrollY } : null;
             document.documentElement.style.overflowAnchor = this._hold ? 'none' : '';
         },
         releaseHold() {
@@ -1242,7 +1248,7 @@ function tariffCalculatorStore() {
             if (Math.abs(drift) < 1) { return; }
             window.scrollBy({ top: drift, behavior: 'instant' });
             const left = el.getBoundingClientRect().top - hold.top;
-            if (left < -1) {
+            if (left < -1 && hold.room) {
                 const box = document.querySelector('.builder-add');
                 box.style.minHeight = `${box.offsetHeight - left}px`;
             } else if (left > 1) {
@@ -1254,6 +1260,32 @@ function tariffCalculatorStore() {
             }
             hold.y = window.scrollY;
         },
+        // keepAdd holds Add to routine where it is once it's pressed. Adding
+        // clears the search, and its results closing above took the button up
+        // the screen, so adding the same skill again missed it. The picker keeps
+        // their room for a moment after the last press, then gives it up, the
+        // page scrolling to make up for it where it can; or at once, when they
+        // go back to the picker for another skill.
+        keepAdd() {
+            const picker = document.querySelector('.builder-add .picker');
+            if (!picker) { return; }
+            clearTimeout(this._addRoom);
+            picker.style.minHeight = `${picker.offsetHeight}px`;
+            this.holdPlace(() => document.getElementById('add-btn'), false);
+            this._addRoom = setTimeout(() => this.dropAddRoom(), 1500);
+        },
+        // dropAddRoom takes that room away. With settle false (they're in the
+        // picker) the page isn't scrolled to make up for it: only what's under
+        // the picker moves then, not what they're pressing or typing in.
+        dropAddRoom(settle = true) {
+            clearTimeout(this._addRoom);
+            const picker = document.querySelector('#main-form .picker');
+            if (!picker?.style.minHeight) { return; }
+            const adds = this._hold && !this._hold.room;
+            if (adds && !settle) { this.releaseHold(); }
+            picker.style.minHeight = '';
+            if (adds && settle) { this.keepHeld(); this.releaseHold(); }
+        },
         // holdOnResize keeps the hold as the box changes height (Alpine and
         // htmx change it in their own time), and follows the page as it's
         // scrolled by hand meanwhile, so it never pulls the page back. Room
@@ -1262,6 +1294,9 @@ function tariffCalculatorStore() {
         holdOnResize() {
             const box = document.querySelector('.builder-add');
             if (box && window.ResizeObserver) { new ResizeObserver(() => this.keepHeld()).observe(box); }
+            for (const e of ['pointerdown', 'focusin', 'input']) {
+                document.addEventListener(e, (event) => { if (event.target.closest?.('.picker')) { this.dropAddRoom(false); } }, { passive: true, capture: true });
+            }
             // Only a scroll by hand is followed: the browser pulls the page back
             // by itself when it gets shorter (the box shrinking a moment before
             // the form lands in the card), and following that held the card in

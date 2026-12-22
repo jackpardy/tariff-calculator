@@ -38,6 +38,9 @@ Because the data is in the URL fragment, **nothing is sent to or stored on the
 server**, and there are no accounts. The only server call is `POST /qr`,
 described below.
 
+With nothing to share yet, or opening a link that can't be read (cut short, say),
+a box on the page says so.
+
 # Receiving
 
 Opening a link shows "Shared with you" with everything ticked. The user chooses

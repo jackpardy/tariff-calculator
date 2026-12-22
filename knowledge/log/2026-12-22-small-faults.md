@@ -1,0 +1,5 @@
+* **Update**: [Publishing](features/competition-entries.md#timetable-adr-0005-step-4) a timetable that has someone in two places at once says who first.
+* **Update**: Once entries have closed, a [club link](features/competition-entries.md#club-roles-and-links-adr-0015) enters no new club, unless late entries are taken; and its notice says what members can do.
+* **Update**: A [desk message](features/competition-entries.md#messages-from-the-organisers-desk) to chosen people says who it's for, on their club's and coach's pages and in their emails.
+* **Update**: [Add to routine](features/routine-builder.md#changing-a-skill-in-its-card) stays under the finger once pressed, and a double tap adds a skill once.
+* **Update**: Smaller fixes: nobody confirms their own synchro pair; an event is offered only the areas it can go on; "1e3" isn't an amount; CSV files open in Excel with accents; the plan counts people, and a day that runs over says by how much; a twist jump repeats whichever way it's ticked; sharing asks on the page.

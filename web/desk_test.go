@@ -446,14 +446,24 @@ func TestDeskToACoach(t *testing.T) {
 	if len(mail.sent) != 1 || mail.sent[0].to != "bob@example.com" || strings.Contains(mail.sent[0].body, bob) {
 		t.Errorf("Ann is Bob's: %+v", mail.sent)
 	}
-	if body := do(t, h, http.MethodGet, bob, nil).Body.String(); !strings.Contains(body, deskBox) || !strings.Contains(body, "For Ann") {
+	if body := do(t, h, http.MethodGet, bob, nil).Body.String(); !strings.Contains(body, deskBox) || !strings.Contains(body, "<strong>For Ann:</strong>") {
 		t.Errorf("Bob is shown what is for Ann: %s", body)
+	}
+	if !strings.HasPrefix(mail.sent[0].body, "For Ann: For Ann\n") {
+		t.Errorf("Bob's email says who it's for: %q", mail.sent[0].body)
+	}
+	// On the club's page, and not on Ann's own.
+	if body := clubCompetitionTab(t, h, club, ""); !strings.Contains(body, "<strong>For Bea:</strong>") || !strings.Contains(body, "<strong>For Ann:</strong>") {
+		t.Errorf("the club sees who each is for: %s", body)
+	}
+	if body := memberCompetitionPage(t, h, members["Ann"]); !strings.Contains(body, "For Ann") || strings.Contains(body, "<strong>For Ann:</strong>") {
+		t.Errorf("Ann isn't told it's for her: %s", body)
 	}
 	mail.sent = nil
 	clubID := regexp.MustCompile(`<option value="([^"]+)"[^>]*>UCD</option>`).FindStringSubmatch(page)[1]
 	redirected(t, h, desk, url.Values{"to": {"club"}, "club": {clubID}, "text": {"For the club"}})
-	if len(mail.sent) != 1 || mail.sent[0].to != "bob@example.com" {
-		t.Errorf("a club's coaches hear what is sent to it: %+v", mail.sent)
+	if len(mail.sent) != 1 || mail.sent[0].to != "bob@example.com" || !strings.HasPrefix(mail.sent[0].body, "For the club\n") {
+		t.Errorf("a club's coaches hear what is sent to it, for all of it: %+v", mail.sent)
 	}
 }
 

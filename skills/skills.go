@@ -277,8 +277,11 @@ func BodyPositionFromString(s string) BodyPosition {
 	}
 }
 
+// Equal says whether two skills are the same one, for repeats. A jump with no
+// somersault goes neither forward nor backward, so Backward doesn't tell two
+// of them apart.
 func (skill *TrampolineSkill) Equal(b *TrampolineSkill) bool {
-	if skill.TotalTwist() == b.TotalTwist() && skill.Rotation == b.Rotation && skill.Backward == b.Backward && skill.SeatLanding == b.SeatLanding && skill.TakeoffPosition == b.TakeoffPosition {
+	if skill.TotalTwist() == b.TotalTwist() && skill.Rotation == b.Rotation && (skill.Backward == b.Backward || skill.Rotation == 0) && skill.SeatLanding == b.SeatLanding && skill.TakeoffPosition == b.TakeoffPosition {
 
 		if skill.IsBasicJump() {
 			return skill.Shape == b.Shape

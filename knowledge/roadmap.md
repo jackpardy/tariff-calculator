@@ -159,9 +159,6 @@ See [open questions](open-questions.md) for the detail.
 - **The stop timeout** set to 40 seconds, so the emails and pushes being
   sent are written down and the database closes cleanly on a deploy (the app
   itself waits at most 35 seconds: 15 for requests, 20 for the sending).
-- **The access log keeps secret links for 90 days**: a log filter, needing
-  the owner's go-ahead.
-- **A load-test run on the server** ([load test](operations/deploy.md#load-test)).
 - **The backup restore drill.**
 - **An uptime check.**
 - **Before sending anything out**: reset the sandbox and rebuild the guide
@@ -299,5 +296,7 @@ Dates are when built, where known.
 - [A lost organiser or club admin link](operations/deploy.md#a-lost-organiser-or-club-admin-link): the maintainer's `find` and `new-admin-link` commands (2026-11-13).
 - [Tests started from a migrated copy](architecture/testing.md#the-test-kit): the race job went from about 13 minutes to about 4 on a laptop (2026-12-06).
 - [Every page usable on a phone](architecture/ui.md#fields-and-taps-on-an-iphone), the organiser's too, with what only Safari on an iPhone does (2026-12-22).
+- Small faults found by the November and December reviews: [publishing](features/competition-entries.md#timetable-adr-0005-step-4) that asks about someone in two places, club links after closing, and nine smaller (2026-12-22).
+- The server's access log no longer keeps secret links, and the load test passes there with 800 people (2026-12-06).
 
 [^tramponline]: TrampOnline (online entries and scoring)

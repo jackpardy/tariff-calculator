@@ -67,6 +67,7 @@ type DeskSent struct {
 // DeskNote is a message on a recipient's own page.
 type DeskNote struct {
 	Text, At string
+	For      string // who it was for, on their club's or coach's page; "" for everyone it shows to
 }
 
 // Desk is the organisers' desk.
@@ -233,6 +234,9 @@ templ deskMessages(notes []DeskNote) {
 			for _, n := range notes {
 				<div class="mb-2">
 					<p>
+						if n.For != "" {
+							<strong>For { n.For }:</strong>
+						}
 						{ n.Text }
 					</p>
 					<p class="is-size-7 has-text-grey">{ n.At }</p>

@@ -91,8 +91,12 @@ type linksFor struct {
 	// Whose desk messages reach them (deskNotes): people, clubs (all their
 	// members) and staff (the comp sec and coaches of these clubs).
 	people, clubs, staff []string
-	tell                 *teller // who a message to the organiser is from; nil for no form
-	back                 string  // the page a message comes back to, as tellBack knows it; "" for base
+	// names are those people's, on a page that isn't theirs (their club's or
+	// coach's), which says who a message to some of them was for; nil on their
+	// own.
+	names map[string]string
+	tell  *teller // who a message to the organiser is from; nil for no form
+	back  string  // the page a message comes back to, as tellBack knows it; "" for base
 }
 
 // competitionLinks are the links on a person's or club's page for a
@@ -101,7 +105,7 @@ type linksFor struct {
 // organiser.
 func (p *competitionPages) competitionLinks(ctx context.Context, c store.Competition, f linksFor) views.MyLinks {
 	l := views.MyLinks{Notify: p.notifyLink(f.base + "/notify"), Duties: dutiesOf(c, f.key),
-		Desk: p.deskNotes(ctx, c.ID, f.people, f.clubs, f.staff), Tell: p.tellForm(ctx, c, f.base, f.tell)}
+		Desk: p.deskNotes(ctx, c.ID, f.people, f.clubs, f.staff, f.names), Tell: p.tellForm(ctx, c, f.base, f.tell)}
 	if l.Tell != nil {
 		l.Tell.Back = f.back
 	}
