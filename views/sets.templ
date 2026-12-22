@@ -204,7 +204,7 @@ templ RequirementsPage(groups []requirements.BuiltinGroup) {
 										<p class="set-name"><span x-text="s.set.name"></span><span class="ml-1" x-show="s.kept" title="Kept on your page: on any phone, and safe if this browser forgets it">@StateChip(Done, "On your page")</span></p>
 										<p class="set-meta" x-show="s.set.source" x-text="s.set.source"></p>
 										<details class="set-rules">
-											<summary x-text="`${elementsOf(s.set).length} elements`"></summary>
+											<summary x-text="`${elementsOf(s.set).length} ${elementsOf(s.set).length === 1 ? 'element' : 'elements'}`"></summary>
 											<ol>
 												<template x-for="(text, i) in elementsOf(s.set)" x-bind:key="i">
 													<li x-text="text"></li>
@@ -1140,7 +1140,7 @@ templ builtinGroup(name string, sets []requirements.Builtin) {
 						}
 						if routine, ok := requirements.SetRoutine(b.Set); ok {
 							<details class="set-rules">
-								<summary>{ strconv.Itoa(len(routine)) } elements</summary>
+								<summary>{ Count(len(routine), "element", "elements") }</summary>
 								<ol>
 									for _, m := range setRoutineSteps(b.Set) {
 										<li>{ m }</li>

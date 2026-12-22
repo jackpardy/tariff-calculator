@@ -13,7 +13,7 @@ func TestGoingLive(t *testing.T) {
 	form.Del("opens") // private: the default
 	admin := created(t, h, form)
 	page := do(t, h, http.MethodGet, admin, nil).Body.String()
-	if !strings.Contains(page, "<strong>Private.</strong>") || !strings.Contains(page, "Go live now") || !strings.Contains(page, "Entries aren't open at the moment.") {
+	if !strings.Contains(page, "<strong>Private: nobody can enter yet.</strong>") || !strings.Contains(page, "Go live now") || !strings.Contains(page, "Entries aren't open at the moment.") {
 		t.Error("a new competition starts private, with a way to go live")
 	}
 	enter := pathIn(t, do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(), "/competitions/enter/")

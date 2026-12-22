@@ -109,8 +109,10 @@ first). A co-organiser's link
 opens it without the links box, replacing the admin link or deleting. Each
 form posts to its own route, which comes back to the Settings page with a
 notice (moving a level comes back to `#level-order`, which opens its row); the history records them as
-before. The entries page keeps the **Go live now** box while the competition
-is private.
+before. While the competition is private the entries page puts the **Go live
+now** box first (under the admin link just after it's made), saying **Private:
+nobody can enter yet**, when it goes live if a time is set, or, with entries
+already made, **Paused: nobody can send or change entries**.
 
 ## All people (roadmap 2026-10-14)
 
@@ -209,13 +211,18 @@ club's history, under club links, is kept the same way.
 or generally (**Flag a concern**, a button opening the form). They share a
 list with [messages to the organiser](#messages-to-the-organiser): the
 dashboard lists the open ones under a **Messages and concerns** heading with
-a count chip (and a "3 messages and concerns open" chip above the entries,
-linking down to them), with who and when, and those resolved closed beneath
+a count chip (and a tile above the entries, linking down to them), with who
+and when, and those resolved closed beneath
 (with none open, one line opening to them); the organiser and co-organisers
 mark each resolved, with a note of their own (messages also take replies,
 below). Up to 2,000 a competition. The demo has helpers' links (printed by
 `demo`), three cards checked, two concerns and a member's message, with the
 organiser's reply and the member's answer.
+The open ones naming an entry also show at the top of **that entry's page**,
+under its sign-off, with who, when, the words and the replies, to every link
+that sees them on the list, with **Reply** and **Resolve** for those that may,
+coming back to the entry; its row on the list is tagged **Concern**. Resolved
+ones are one line there.
 
 ## Messages to the organiser
 
@@ -833,7 +840,8 @@ the page's address so a view can be kept or shared:
   ignoring case, accents and punctuation (`competitions.NameMatches`);
 - **filters**: club, coach (who signed off, else the member's coach; or
   none), checked, signed off, video (missing, to review, need more, OK),
-  men or women, problems only;
+  men or women, problems only (signed off or not has **Waiting for a
+  coach** too);
 - **sort**: by club (as stored), gymnast, latest sent or coach;
 - **print and CSV what's shown**: a **Print** menu (Cards, Cards not
   checked, and for a link with the sheets but no timetable page the
@@ -850,8 +858,20 @@ the page's address so a view can be kept or shared:
 | B. Kelly | DCU | Set 2 | 5.9 | 4/5 ✗ | Repeat (element 7) | missing | 4 Mar (changed since) | – |
 | C. Ryan | On their own | 2.1 | 6.2 | 9/10 ✗ | Element 10 must land on feet. | provided | 5 Mar | – |
 
-- Counts at the top: entries per level and club, how many have problems, how
-  many aren't checked yet, and any late ones.
+- **What needs doing**, as tiles above the list (`web/dashboardtiles.go`):
+  messages and concerns open, cards with problems, entries waiting for a
+  coach, not checked, on waiting lists, and the days until entries close.
+  Each opens what it counts; one with nothing to do isn't shown, nor is one
+  the link can't act on, and with nothing to do there's no row. The counts at
+  the foot are only those no tile says (withdrawn, removed by the club,
+  clubs).
+- **A problem is a wrong card** (2026-12-22): a missing coach's sign-off is
+  shown in the Coach column as **Waiting**, and isn't counted or listed as a
+  problem on the organiser's pages or a coach's and club's lists. A member's
+  or individual's own pages still say their entry needs signing off. The
+  Problems column says what's wrong in a few words ("9 elements, needs 10 ·
+  element 9 repeats", or the first and "+3 more"); the long words are on the
+  entry's page and the chip's title.
 - Each club's rows show when the club last sent its entries.
 - Every column comes from the same checks as the
   [routine builder](routine-builder.md): [routine validation](../domain/routine-validation.md),
@@ -2633,7 +2653,7 @@ Where a competition requires it, each entry needs a coach's **sign-off**
 - The coach's page lists each competition's entries they see, with problems
   and sign-off, and how many are waiting. The coach and the comp sec count
   an entry's problems as the organiser does (`competitions.EntryProblems`):
-  a synchro pair's levels, the card, and a missing sign-off, from the
+  a synchro pair's levels and the card, not a missing sign-off, from the
   competition's copy while it's what the member has, else from the member's
   own. Opening one shows it checked, with
   **Sign off** and **Not yet**, and a note the member and comp sec see.
@@ -2642,7 +2662,7 @@ Where a competition requires it, each entry needs a coach's **sign-off**
   sign-off, not "Needs changes". The sign-off goes to the
   competition with the entry when the club sends it.
 - Unsigned entries can still be sent: the organiser's dashboard has a Coach
-  column, counts "Not signed off by a coach" as a problem, and the CSV says
+  column (**Waiting**, with a filter and a tile for those) and the CSV says
   who signed off.
 - An individual's entry page gives a **sign-off link** to send their coach,
   who signs off under their name, without a coach page. Where the

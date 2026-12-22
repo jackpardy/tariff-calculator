@@ -140,6 +140,10 @@ func (p *competitionPages) printTimetable(w http.ResponseWriter, r *http.Request
 				}
 				notes = append(notes, note)
 			}
+			// Not a problem with the card, but the chair should know.
+			if s := storedSignoff(c.Competition, j.Entry); !j.Withdrawn && s.Problem() != "" {
+				notes = append(notes, s.Problem())
+			}
 			if j.Checked() {
 				notes = append(notes, "card checked")
 			}

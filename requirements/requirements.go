@@ -340,7 +340,12 @@ type Result struct {
 	Description string // the rule's label, or a generated description
 	Passed      bool
 	Detail      string // what was found, e.g. "found 0"
-	Elements    []int  // 1-based: the matching elements (count), or the offending ones
+	// Short is a rule not met in a few words, for where there's no room for
+	// Description and Detail ("9 elements, needs 10"), worked out from what
+	// was counted, so it's true whatever the author's wording; "" where
+	// only the author's or the generated words say it.
+	Short    string
+	Elements []int // 1-based: the matching elements (count), or the offending ones
 	// Assigned is, for a separate rule, the element (1-based) meeting each
 	// requirement, 0 where none can; these are the starred elements on a card.
 	Assigned []int
@@ -398,6 +403,9 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 		case Elements:
 			res.Passed = within(rule.Min, rule.Max, float64(len(routine)))
 			res.Detail = fmt.Sprintf("has %d", len(routine))
+			if !res.Passed {
+				res.Short = fmt.Sprintf("%d %s, %s", len(routine), plural(len(routine), "element", "elements"), needs(rule.Min, rule.Max, float64(len(routine)), wholeNumber))
+			}
 		case Difficulty:
 			total := rv.TotalTariff
 			if rule.Cap != nil {
@@ -405,6 +413,9 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 			}
 			res.Passed = within(rule.Min, rule.Max, total)
 			res.Detail = fmt.Sprintf("is %.1f", total)
+			if !res.Passed {
+				res.Short = fmt.Sprintf("difficulty %.1f, %s", total, needs(rule.Min, rule.Max, total, tenths))
+			}
 			if rule.Cap != nil && total < rv.TotalTariff-1e-9 {
 				res.Detail += fmt.Sprintf(" with the cap (%.1f without)", rv.TotalTariff)
 			}
@@ -434,6 +445,7 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 					}
 				}
 				res.Detail = "differs at " + strings.Join(parts, ", ")
+				res.Short = "set routine differs at " + plural(len(res.Elements), "element", "elements") + " " + elementList(res.Elements)
 			}
 		case Separate:
 			res.Assigned = assign(rule.Each, routine)
@@ -478,6 +490,7 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 			res.Passed = len(res.Elements) == 0
 			if !res.Passed {
 				res.Detail = strings.Join(repeats, ", ")
+				res.Short = plural(len(res.Elements), "element", "elements") + " " + elementList(res.Elements) + " " + plural(len(res.Elements), "repeats", "repeat")
 			}
 		}
 		results[i] = res
@@ -797,4 +810,18 @@ func SetRoutineFrom(name string, routine []skills.TrampolineSkill) Set {
 		NoDifficulty:   true,
 		RepeatsAllowed: true,
 	}
+}
+
+// needs says what a count or total outside its bounds wants: "needs 10",
+// "needs at least 1.0", "at most 3.0 allowed".
+func needs(min, max *float64, got float64, format func(float64) string) string {
+	switch {
+	case min != nil && max != nil && *min == *max:
+		return "needs " + format(*min)
+	case min != nil && got < *min:
+		return "needs at least " + format(*min)
+	case max != nil:
+		return "at most " + format(*max) + " allowed"
+	}
+	return "needs at least " + format(*min)
 }

@@ -272,7 +272,7 @@ func (p *competitionPages) timetable(w http.ResponseWriter, r *http.Request) {
 			page.Report.LookAlike = append(page.Report.LookAlike, fmt.Sprintf("%s and %s", pair[0], pair[1]))
 		}
 		for _, sr := range report.ShortRest {
-			page.Report.ShortRest = append(page.Report.ShortRest, fmt.Sprintf("%s: %d minutes between %s and %s", names[sr.Person], sr.Minutes, sr.First, sr.Second))
+			page.Report.ShortRest = append(page.Report.ShortRest, fmt.Sprintf("%s: %s between %s and %s", names[sr.Person], views.Count(sr.Minutes, "minute", "minutes"), sr.First, sr.Second))
 		}
 		if len(report.Unplaced)+len(report.UnplacedBlocks) > 0 {
 			for _, f := range p.fixesOf(c.ID, schedEntries(entries, same), c.EventNames(), s.Setup) {

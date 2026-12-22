@@ -105,7 +105,7 @@ func TestWithdrawnOfSeveralStaysListed(t *testing.T) {
 		if strings.Count(dash, "data-list-uncounted") != 1 || strings.Count(all, `"A. Murphy"`) != 1 {
 			t.Errorf("%s: the withdrawn entry is listed but not counted", path)
 		}
-		if strings.Contains(path, "club=") && (!strings.Contains(dash, `<span data-list-count aria-live="polite">1 entries</span>`) || strings.Contains(dash, "2 of 1")) {
+		if strings.Contains(path, "club=") && (!strings.Contains(dash, `<span data-list-count aria-live="polite">1 entry</span>`) || strings.Contains(dash, "2 of 1")) {
 			t.Errorf("%s: filtered, the live one counted alone (not \"2 of 1\")", path)
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"tariffCalculator/views"
 )
 
 // A message to the organiser shares the concerns table with helpers'
@@ -64,7 +66,7 @@ func TestMessagesPrivate(t *testing.T) {
 			t.Errorf("%s still sees the flagged concern", name)
 		}
 		// Only the one flag is counted.
-		if !strings.Contains(page, "1 message or concern open") || strings.Contains(page, "Waiting for you") {
+		if !strings.Contains(page, chip(t, views.Attention, "1 open")) || strings.Contains(page, "Waiting for you") {
 			t.Errorf("%s sees a message in the count", name)
 		}
 		for _, p := range []string{"/concerns/" + id + "/reply", "/concerns/" + id + "/received", "/concerns/" + id + "/resolve"} {

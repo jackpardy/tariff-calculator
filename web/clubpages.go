@@ -603,7 +603,7 @@ func (p *competitionPages) clubCompetitionView(r *http.Request, ccCtx clubCompet
 	if err != nil {
 		return views.ClubCompetition{}, err
 	}
-	all := enteredAll(c.Competition, sent)
+	all := enteredAll(sent)
 	var late map[string]store.LateRequest // each entry's latest late change
 	if !ccCtx.home {
 		if late, err = p.st.LatestLateRequests(ctx, c.ID); err != nil {
@@ -983,7 +983,7 @@ func (p *competitionPages) renderMemberEdit(w http.ResponseWriter, r *http.Reque
 			}
 			whoSignsOff(&signoff, m, coaches, club.CoachesSeeAll, clubCoachesPath(r.PathValue("token")))
 		}
-		withSignoff(&shown, signoff)
+		shown.Signoff = signoff
 		page.Card = &shown
 		if c.ChangesOpen(p.now()) {
 			page.Withdraw = r.URL.Path + "/withdraw"

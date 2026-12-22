@@ -422,8 +422,11 @@ func (c Competition) Check(e Entry) (Card, error) {
 // Problems lists what a judge would query on the card, exercise by exercise:
 // requirements that can't be used or aren't met, and what the validation
 // flags on each element (bad transitions, interruptions, repeats).
-func (c Card) Problems() []string {
-	var out []string
+func (c Card) Problems() []string { return long(c.ProblemList()) }
+
+// ProblemList is Problems, each also in a few words.
+func (c Card) ProblemList() []Problem {
+	var out []Problem
 	for i, ex := range []requirements.Checked{c.First, c.Second} {
 		prefix := [...]string{"First exercise: ", "Second exercise: "}[i]
 		switch {
@@ -433,15 +436,15 @@ func (c Card) Problems() []string {
 			prefix = "Routine: "
 		}
 		if ex.SetErr != nil {
-			out = append(out, prefix+ex.SetErr.Error())
+			out = append(out, Problem{Long: prefix + ex.SetErr.Error(), Short: "requirements can't be used"})
 		}
 		for _, r := range ex.Results {
 			if !r.Passed {
-				out = append(out, prefix+r.Description+foundWords(r.Detail))
+				out = append(out, Problem{Long: prefix + r.Description + foundWords(r.Detail), Short: r.Short})
 			}
 		}
-		for _, note := range skills.RoutineNotes(ex.Validation.Messages) {
-			out = append(out, prefix+note)
+		for _, note := range skills.RoutineNoteList(ex.Validation.Messages) {
+			out = append(out, Problem{Long: prefix + note.Long, Short: note.Short, Alone: note.Alone})
 		}
 	}
 	return out
