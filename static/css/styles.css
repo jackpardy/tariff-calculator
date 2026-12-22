@@ -1654,6 +1654,8 @@ table.table tr.comp-group-row > th { border: 0; padding: 0.75rem 0 0.35rem; font
 .comp-hub-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; padding: 0.15rem 0; }
 .comp-hub-row > a { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
 .comp-hub-row.is-asking > [data-remove-link] { visibility: hidden; }
+/* On a phone it wraps under the name: in line with it. */
+@media screen and (max-width: 768px) { .comp-hub-row > [data-remove-link] { padding-left: 0; } }
 .comp-hub-row > .comp-ask { flex: 1 0 100%; margin: 0.35rem 0 0.75rem; }
 
 /* Tick all a group's levels (static/js/competitions.js). */
