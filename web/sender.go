@@ -23,7 +23,8 @@ import (
 // neither holds up the organiser's page nor times out part way. A failure
 // that may pass is tried again, waiting longer each time, for about an
 // hour; one that won't is kept as failed at once. What's kept is sent after
-// a restart: only what's being sent when the app stops may go twice.
+// a restart: only what's being sent when the app stops, or can't then be
+// marked as sent, may go twice.
 
 // sendWorkers is how many deliveries go at once.
 const sendWorkers = 4
@@ -39,6 +40,11 @@ var retryWaits = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 
 
 // idleWait is the longest a worker waits before looking for deliveries due.
 const idleWait = 30 * time.Second
+
+// errorWait is how long a worker waits after one error keeping track of the
+// deliveries (a full disk, a locked database); twice as long after each one
+// that follows, up to idleWait.
+const errorWait = time.Second
 
 // errMailOff is an email when email isn't set up.
 var errMailOff = errors.New("email is off")
@@ -82,7 +88,9 @@ type sender struct {
 	n         *notifier
 	perSecond float64         // emails a second, at most
 	waits     []time.Duration // before each try after the first
+	errorWait time.Duration   // errorWait
 	start     sync.Once
+	quit      chan struct{} // closed when the sender stops
 
 	mu       sync.Mutex
 	wake     chan struct{} // closed when deliveries are kept or the sender stops
@@ -93,7 +101,8 @@ type sender struct {
 }
 
 func newSender(n *notifier) *sender {
-	s := &sender{n: n, perSecond: mailPerSecond(), waits: retryWaits, wake: make(chan struct{})}
+	s := &sender{n: n, perSecond: mailPerSecond(), waits: retryWaits, errorWait: errorWait,
+		wake: make(chan struct{}), quit: make(chan struct{})}
 	s.idle = sync.NewCond(&s.mu)
 	return s
 }
@@ -187,6 +196,7 @@ func (n *notifier) notRehearsals(ds []delivery) []delivery {
 // work sends what's due, one at a time, until the sender stops.
 func (s *sender) work() {
 	ctx := context.Background()
+	var after time.Duration // the wait after the last error, 0 after none
 	for {
 		s.mu.Lock()
 		if s.stopped {
@@ -197,7 +207,7 @@ func (s *sender) work() {
 		s.busy++
 		s.mu.Unlock()
 
-		ok := s.runOne(ctx)
+		ok, failed := s.runOne(ctx)
 
 		s.mu.Lock()
 		s.busy--
@@ -207,6 +217,20 @@ func (s *sender) work() {
 		if stopped {
 			return
 		}
+		if failed {
+			// Not at once: what's due stays due, so would be tried again
+			// without end. Only stopping cuts this short, as what's kept
+			// meanwhile would fail the same way.
+			after = min(max(after*2, s.errorWait), idleWait)
+			timer := time.NewTimer(after)
+			select {
+			case <-s.quit:
+			case <-timer.C:
+			}
+			timer.Stop()
+			continue
+		}
+		after = 0
 		if ok {
 			continue
 		}
@@ -224,24 +248,28 @@ func (s *sender) work() {
 }
 
 // runOne takes and delivers one queued item, recovering from panics so a
-// single bad delivery never kills the worker or crashes the server.
-func (s *sender) runOne(ctx context.Context) bool {
+// single bad delivery never kills the worker or crashes the server. took
+// says there was one; failed, that it panicked, or what happened couldn't
+// be read or kept.
+func (s *sender) runOne(ctx context.Context) (took, failed bool) {
+	failed = true // unless it gets to the end
 	defer recoverJob(s.n.problems, "the sender")
 	d, ok, err := s.n.st.TakeDelivery(ctx)
+	if err == nil && ok {
+		err = s.deliver(ctx, d)
+	}
 	if err != nil {
 		log.Printf("Sending: %v", err)
 		s.n.problems.job("the sender", err)
 	}
-	if ok {
-		s.deliver(ctx, d)
-	}
-	return ok
+	return ok, err != nil
 }
 
 // deliver sends one email or push, deleting it once sent; one that fails is
 // tried again later or kept as failed. A push to a subscription that's gone
-// drops it.
-func (s *sender) deliver(ctx context.Context, d store.Delivery) {
+// drops it. The error is from keeping how it went, not from sending it: the
+// delivery then stays marked as being sent until the app next starts.
+func (s *sender) deliver(ctx context.Context, d store.Delivery) error {
 	var err error
 	if d.Kind == store.DeliverEmail {
 		err = s.mail(d)
@@ -252,11 +280,7 @@ func (s *sender) deliver(ctx context.Context, d store.Delivery) {
 		}
 	}
 	if err == nil {
-		if err := s.n.st.Delivered(ctx, d); err != nil {
-			log.Printf("Sending: %v", err)
-			s.n.problems.job("the sender", err)
-		}
-		return
+		return s.n.st.Delivered(ctx, d)
 	}
 	if errors.Is(err, errGone) {
 		for _, id := range d.Drop {
@@ -274,10 +298,7 @@ func (s *sender) deliver(ctx context.Context, d store.Delivery) {
 	if d.Kind == store.DeliverEmail {
 		s.n.problems.mailFailed()
 	}
-	if err := s.n.st.DeliveryFailed(ctx, d, why, retry); err != nil {
-		log.Printf("Sending: %v", err)
-		s.n.problems.job("the sender", err)
-	}
+	return s.n.st.DeliveryFailed(ctx, d, why, retry)
 }
 
 // failure says whether a failed delivery is worth trying again, and why it
@@ -364,6 +385,7 @@ func (s *sender) stop(wait time.Duration) int {
 	if !s.stopped {
 		s.stopped = true
 		close(s.wake)
+		close(s.quit)
 	}
 	timedOut := wait <= 0
 	var timer *time.Timer

@@ -874,7 +874,11 @@ func (p *competitionPages) lateAdmin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	approved := p.approvedCoaches(ctx, c)
-	threads, _ := p.st.LateConcerns(ctx, c.ID)
+	threads, err := p.st.LateConcerns(ctx, c.ID)
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
 	for _, req := range requests {
 		if !req.Sent() {
 			continue // a member's, for their club to send

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -131,7 +132,7 @@ func (p *competitionPages) officialAction(r *http.Request, c store.Competition, 
 		switch {
 		case !holdsSeat(g, person) || was.Status == status:
 		case at.Before(was.At):
-			ch.why = "A tap from " + at.In(local).Format("15:04") + " for " + ch.name + " wasn't recorded: they were marked again later, at " + was.At.In(local).Format("15:04") + "."
+			ch.why = markedLater(ch.name, at, was.At)
 		default:
 			ch.flights = append(ch.flights, k)
 		}
@@ -165,7 +166,15 @@ func (p *competitionPages) markOfficial(w http.ResponseWriter, r *http.Request) 
 		noteRefused(w)
 		http.Redirect(w, r, backToDay(r, ch.why, anchor), http.StatusSeeOther)
 	default:
-		if err := p.st.SetOfficialCheckinAt(r.Context(), c.ID, person, ch.flights, status, linkOf(r).Name, at); err != nil {
+		err := p.st.SetOfficialCheckinAt(r.Context(), c.ID, person, ch.flights, status, linkOf(r).Name, at)
+		var later *store.LaterMarkError
+		if errors.As(err, &later) {
+			// Another phone's mark got in since it was read.
+			noteRefused(w)
+			http.Redirect(w, r, backToDay(r, markedLater(ch.name, at, later.At), anchor), http.StatusSeeOther)
+			return
+		}
+		if err != nil {
 			failed(w, r, err)
 			return
 		}
