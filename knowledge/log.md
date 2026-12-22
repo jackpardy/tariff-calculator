@@ -3,6 +3,9 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-22
+* **Update**: Every page is [usable on a phone](architecture/ui.md#fields-and-taps-on-an-iphone), the organiser's too: fields, dropdowns and folds are tall enough for a finger, choices no longer run together, and nothing goes past the edge.
+* **Update**: On an iPhone, names and skills are left as typed, not corrected; the current tab is always in view; and a page fresh from the server never says "You're offline".
+* **Update**: [Find a name](features/competition-entries.md#on-the-day-flights-started-and-finished) on the day, on a phone, shows who it found right under the search.
 * **Update**: On an iPhone, Safari no longer zooms the page in when a [small field](architecture/ui.md#fields-and-taps-on-an-iphone) or a button is tapped.
 * **Update**: On the day, [a double tap](features/competition-entries.md#double-taps) on Started, Next gymnast and a flight's other buttons counts once.
 * **Update**: On the day, [check-in buttons stay where they are](features/competition-entries.md#on-the-day-flights-started-and-finished): a second tap on Here leaves the gymnast here, and Undo is on the row's second line.
