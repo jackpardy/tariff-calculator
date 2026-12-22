@@ -213,7 +213,7 @@ func TestIndividualEntry(t *testing.T) {
 	}
 	own := strings.TrimSuffix(rec.Header().Get("Location"), "?saved=1")
 	page := do(t, h, http.MethodGet, own+"?saved=1", nil).Body.String()
-	for _, want := range []string{"Entry saved.", "C. Ryan", `<span class="has-text-grey is-size-7">· BUCS L3</span>`, "set routine as written", "Tuck Back", "Change the entry", "Keep the routine entered (2 skills)"} {
+	for _, want := range []string{"Entry saved.", "C. Ryan", `<span class="has-text-grey is-size-7">· BUCS L3</span>`, "set routine as written", "Tuck Back", "Change the entry", "Keep the routine entered · 2 skills"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the entry page should say %q", want)
 		}

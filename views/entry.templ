@@ -1,8 +1,13 @@
 package views
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
+
+	"tariffCalculator/requirements"
+	"tariffCalculator/skills"
 )
 
 // Entering: the entry form, the individual's entry link's page, and their
@@ -45,6 +50,10 @@ type EntryForm struct {
 	Club     string
 	// Builder opens the Routine Builder, with a way back to this form.
 	Builder string
+	// What the builder's note says it's for: the competition, and whose entry
+	// it is, "Ann Ryan's" for a comp sec's (your own when "").
+	Competition string
+	Whose       string
 }
 
 // KeptRoutine is a routine kept on a member's page, to choose for an entry.
@@ -81,10 +90,80 @@ type EntryExercise struct {
 	Title   string // its heading, if not "First exercise" or "Second exercise"
 }
 
-// EntryOption is one of an exercise's options.
+// EntryOption is one of an exercise's options: the requirements it names, or
+// a set routine, shown with its skills.
 type EntryOption struct {
 	Ref, Label string
+	Set        requirements.Set
 	SetRoutine bool
+}
+
+// payload is the option's requirements as the Routine Builder and the check
+// of a chosen routine post them: a built-in reference, or the competition's
+// own as JSON; "" if there's nothing in them to check.
+func (o EntryOption) payload() string {
+	switch {
+	case len(o.Set.Rules) == 0:
+		return ""
+	case strings.HasPrefix(o.Ref, requirements.BuiltinPrefix):
+		return o.Ref
+	}
+	data, err := json.Marshal(o.Set)
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+// onlySets says whether every option of the exercise is a set routine.
+func (ex EntryExercise) onlySets() bool {
+	for _, o := range ex.Options {
+		if !o.SetRoutine {
+			return false
+		}
+	}
+	return len(ex.Options) > 0
+}
+
+// EntryRoutine is a routine chosen on an entry form, checked against its
+// level: its skills and difficulty, and what isn't right yet.
+type EntryRoutine struct {
+	Level      string
+	Checked    bool // there were requirements to check it against
+	Unmet      int  // requirements not met
+	Problems   int  // anything else a judge would query
+	Count      int
+	Tariff     float64
+	Difficulty bool // it's scored
+}
+
+func (r EntryRoutine) total() string {
+	out := Count(r.Count, "skill", "skills")
+	if r.Difficulty {
+		out += fmt.Sprintf(" · %.1f", r.Tariff)
+	}
+	return out
+}
+
+// EntryRoutineCheck says beside a routine chosen on an entry form whether it
+// meets the level. The form reads its total for the routine's name in the list
+// (static/js/competitions.js).
+templ EntryRoutineCheck(r EntryRoutine) {
+	<span data-routine-total={ r.total() }>
+		if r.Unmet > 0 {
+			@StateChip(Attention, Count(r.Unmet, "requirement not met", "requirements not met"))
+		} else if r.Problems > 0 {
+			@StateChip(Attention, Count(r.Problems, "problem", "problems"))
+		} else if r.Checked {
+			@StateChip(Done, "Meets "+r.Level)
+		}
+	</span>
+}
+
+// RoutineProblems counts what a judge would query on a routine besides its
+// requirements, as its card lists them.
+func RoutineProblems(rv skills.RoutineValidation) int {
+	return len(skills.RoutineNotes(rv.Messages))
 }
 
 // EntryPage is an individual's own entry, through their personal link.
@@ -204,7 +283,7 @@ templ privacyNote(c CompetitionSummary) {
 // entryForm chooses a level, each exercise's option and each voluntary's routine.
 templ entryForm(f EntryForm) {
 	@problemList(f.Problems)
-	<form method="post" action={ templ.SafeURL(f.Action) } class="comp-entry-form">
+	<form method="post" action={ templ.SafeURL(f.Action) } class="comp-entry-form" data-competition={ f.Competition } data-whose={ f.Whose }>
 		<input type="hidden" name="discipline" value={ f.Discipline }/>
 		if f.As != nil {
 			// The pages saved in this browser (static/js/competitions.js).
@@ -295,7 +374,7 @@ templ entryForm(f EntryForm) {
 templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 	{{ prefix := fmt.Sprintf("ex%d", n) }}
 	{{ video := f.Video }}
-	<div class="box comp-entry-exercise" data-exercise={ prefix }>
+	<div class="box comp-entry-exercise" data-exercise={ prefix } data-exercise-name={ exerciseInWords(n, ex) }>
 		<h2 class="title is-6">
 			if ex.Title != "" {
 				{ ex.Title }
@@ -306,15 +385,18 @@ templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 		if len(ex.Options) > 1 {
 			for _, o := range ex.Options {
 				<label class="radio comp-option">
-					<input type="radio" name={ prefix + "Option" } value={ o.Ref } data-set-routine={ strconv.FormatBool(o.SetRoutine) } checked?={ ex.Chosen == o.Ref } required/>
+					<input type="radio" name={ prefix + "Option" } value={ o.Ref } data-set-routine={ strconv.FormatBool(o.SetRoutine) } data-requirements={ o.payload() } data-label={ o.Label } checked?={ ex.Chosen == o.Ref } required/>
 					{ o.Label }
 				</label>
+				@setSkills(o)
 			}
 		} else if len(ex.Options) == 1 {
-			<input type="hidden" name={ prefix + "Option" } value={ ex.Options[0].Ref } data-set-routine={ strconv.FormatBool(ex.Options[0].SetRoutine) }/>
+			<input type="hidden" name={ prefix + "Option" } value={ ex.Options[0].Ref } data-set-routine={ strconv.FormatBool(ex.Options[0].SetRoutine) } data-requirements={ ex.Options[0].payload() } data-label={ ex.Options[0].Label }/>
 			<p class="is-size-7 has-text-grey">{ ex.Options[0].Label }</p>
+			@setSkills(ex.Options[0])
 		}
-		<p class="comp-set-note is-size-7" hidden>The set routine, as written: nothing to choose.</p>
+		// Sets only: the note is always there, so nothing moves as one is chosen.
+		<p class="comp-set-note is-size-7" hidden?={ !ex.onlySets() } data-always?={ ex.onlySets() }>The set routine, as written: nothing to choose.</p>
 		<div class="field comp-routine mt-2">
 			<label class="label is-small">Routine</label>
 			<div class="select is-fullwidth">
@@ -322,18 +404,19 @@ templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 				// this browser, added by static/js/competitions.js.
 				<select data-routine-for={ prefix } aria-label={ "Routine for the " + exerciseName(n) + " exercise" }>
 					if ex.Skills != "" {
-						<option value="current" selected>{ "Keep the routine entered (" + Count(ex.Count, "skill", "skills") + ")" }</option>
+						<option value="current" selected>{ fmt.Sprintf("Keep the routine entered · %s", Count(ex.Count, "skill", "skills")) }</option>
 					}
 					if len(f.Kept) > 0 {
 						<optgroup label={ "Kept on " + f.KeptOn } data-kept>
 							for i, k := range f.Kept {
-								<option value={ fmt.Sprintf("kept:%d", i) } data-skills={ k.Skills }>{ k.Name + " (" + Count(k.Count, "skill", "skills") + ")" }</option>
+								<option value={ fmt.Sprintf("kept:%d", i) } data-skills={ k.Skills }>{ fmt.Sprintf("%s · %s", k.Name, Count(k.Count, "skill", "skills")) }</option>
 							}
 						</optgroup>
 					}
 				</select>
 			</div>
 			<p class="help">
+				<span data-no-routine>
 				if len(f.Kept) > 0 {
 					{ "One kept on " + f.KeptOn + ", or saved in this browser. For a new one, build it in the Routine Builder, which links back here to choose it:" }
 				} else if f.KeptOn != "" {
@@ -341,6 +424,9 @@ templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 				} else {
 					One of the routines saved in this browser. None yet? Build one in the Routine Builder, which links back here to choose it:
 				}
+				</span>
+				// Filled in for the routine chosen (EntryRoutineCheck).
+				<span data-routine-check aria-live="polite" hidden></span>
 				<a href={ templ.SafeURL(f.Builder) } data-builder>Open the Routine Builder →</a>
 			</p>
 		</div>
@@ -354,6 +440,64 @@ templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 			</div>
 		}
 	</div>
+}
+
+// exerciseInWords names an exercise in the Routine Builder's note: a pair
+// does only one.
+func exerciseInWords(n int, ex EntryExercise) string {
+	if ex.Title != "" {
+		return "synchro"
+	}
+	return exerciseName(n) + " exercise"
+}
+
+// setNames are a set routine's skills as the Routine Builder names them, with
+// their FIG notation ("Tuck Back (4 - o)"): a set's own words can leave out
+// where a skill starts ("To Feet"). A jump's name says its shape already. A
+// skill with no name is in the requirements' words.
+func setNames(set requirements.Set) []setSkill {
+	var out []setSkill
+	for _, step := range setRoutineSteps(set) {
+		out = append(out, setSkill{Name: step})
+	}
+	routine, ok := requirements.SetRoutine(set)
+	if !ok {
+		return out
+	}
+	for i, s := range routine {
+		name := skills.NameOf(s)
+		if name == skills.UnnamedSkill {
+			continue
+		}
+		out[i] = setSkill{Name: name}
+		if !s.IsBasicJump() {
+			out[i].FIG = s.FIGNotation()
+		}
+	}
+	return out
+}
+
+// setSkill is one of a set routine's skills: its name, and its notation
+// where that adds something.
+type setSkill struct {
+	Name, FIG string
+}
+
+// setSkills lists a set routine's skills under its choice; nothing for a
+// voluntary.
+templ setSkills(o EntryOption) {
+	if o.SetRoutine {
+		<ol class="comp-set-skills">
+			for _, s := range setNames(o.Set) {
+				<li>
+					{ s.Name }
+					if s.FIG != "" {
+						<span class="comp-nowrap">{ s.FIG }</span>
+					}
+				</li>
+			}
+		</ol>
+	}
 }
 
 // CompetitionEntryPage is an individual's own entry, through their personal link.

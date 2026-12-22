@@ -49,6 +49,10 @@ function tariffCalculatorStore() {
         // ask is a question on the page, in place of the browser's prompt and
         // confirm: {title, text, value (a name to type, or null), buttons}.
         ask: { open: false, title: '', text: '', value: null, buttons: [] },
+        entryTrip: null, // the entry form this was opened from, as it was left (EntryTrip in routines.js)
+        tripId: '',
+        tripOwn: [],     // on the trip, the routines whose requirements were chosen here instead of the level's
+        tripChecks: {},  // on the trip, the checks turned on or off, by routine
         writing: null, // requirements being written beside the routine: {id (the saved set, or null), title, draft (the last valid set's JSON)}
 
         init() {
@@ -66,6 +70,7 @@ function tariffCalculatorStore() {
             this.routines = state.routines;
             this.currentId = state.current;
             this.beside = state.beside && state.beside !== state.current && state.routines.some((r) => r.id === state.beside) ? state.beside : null;
+            this.openTrip();
             this.routine = this.currentRoutine().skills;
             this.persist(); // settles a routine carried over from an older version
             this.customSets = SetStore.load();
@@ -75,7 +80,8 @@ function tariffCalculatorStore() {
                 if (changed) { this.customSets = SetStore.load(); this.customLevels = LevelStore.load(); }
             });
             this.levelState = LevelEntries.load();
-            try { this.mode = localStorage.getItem('builderMode') === 'levels' ? 'levels' : 'routines'; } catch (e) { /* routines */ }
+            // On the way from an entry form, the routine on its own.
+            try { this.mode = !this.entryTrip && localStorage.getItem('builderMode') === 'levels' ? 'levels' : 'routines'; } catch (e) { /* routines */ }
             try { this.shadeDiffs = localStorage.getItem('builderShadeDiffs') !== 'off'; } catch (e) { /* shaded */ }
             this.$watch('shadeDiffs', (on) => { try { localStorage.setItem('builderShadeDiffs', on ? 'on' : 'off'); } catch (e) { /* this visit only */ } });
             // Sets and levels edited in another tab (the requirements page) are picked up here.
@@ -138,7 +144,7 @@ function tariffCalculatorStore() {
                 if (this.writing && event.detail.requestConfig?.path === '/requirements/editor') { this.draftChanged(); }
             });
 
-            if (this.mode === 'levels') { this.syncColumns(); } else if (this.beside) { this.compareWith(this.beside); } else { this.renderRoutines(); }
+            if (this.mode === 'levels') { this.syncColumns(); } else if (this.beside && !this.entryTrip) { this.compareWith(this.beside); } else { this.renderRoutines(); }
             this.loadForm();
             this.openFromLink();
         },
@@ -172,6 +178,65 @@ function tariffCalculatorStore() {
             this.showToast(editing ? `Editing ${name}: change it, then More → Save as a set routine.` : `Started ${routine.name}: change it, then More → Save as a set routine.`, 'info');
         },
 
+        // --- For an entry (EntryTrip in routines.js, views.builderFor) ---
+        // openTrip reads the draft of the entry form the builder was opened
+        // from, and opens the routine chosen there: the one saved here, or a
+        // copy of one that isn't (kept on a page, or entered already). With
+        // none chosen it's the routine last open, unless that's the entry's
+        // other exercise's: then an empty one.
+        openTrip() {
+            if (!document.getElementById('builder-back') || typeof EntryTrip === 'undefined') { return; }
+            this.tripId = new URLSearchParams(location.search).get('trip') || '';
+            this.entryTrip = EntryTrip.get(this.tripId);
+            if (!this.entryTrip) { return; }
+            const chosen = this.entryTrip.routine;
+            let open = this.currentRoutine();
+            if (chosen) {
+                // The same skills, whatever the server has added to them since.
+                const same = (r) => JSON.stringify(RoutineStore.keepable(r).skills, (k, v) => (v === false || v === '' ? undefined : v));
+                open = this.routines.find((r) => r.id === chosen.id) || this.routines.find((r) => same(r) === same(chosen));
+                if (!open) {
+                    open = { id: RoutineStore.newId(), name: chosen.name, skills: chosen.skills };
+                    this.routines.push(open);
+                }
+            } else if (this.entryTrip.others.includes(open.id)) {
+                open = this.routines.find((r) => r.skills.length === 0);
+                if (!open) {
+                    open = { id: RoutineStore.newId(), name: RoutineStore.nextName(this.routines), skills: [] };
+                    this.routines.push(open);
+                }
+            }
+            this.currentId = open.id;
+            if (this.beside === open.id) { this.beside = null; }
+        },
+        // onTrip reports whether a column's routine is checked against the
+        // entry's level: the first's, unless other requirements were chosen
+        // for it here. The routine's own choice isn't changed.
+        onTrip(side) {
+            return side === 'a' && this.mode === 'routines' && !!this.entryTrip?.requirements && !this.tripOwn.includes(this.currentId);
+        },
+        // tripRoutine is the routine Use this routine takes: the one on
+        // screen (the first, side by side).
+        tripRoutine() { return this.mode === 'levels' ? this.columnRoutine('a') : this.currentRoutine(); },
+        useLabel() {
+            const routine = this.tripRoutine();
+            return routine && this.twoColumns() ? `Use ${routine.name} →` : 'Use this routine →';
+        },
+        tripBack() { return document.getElementById('builder-back').dataset.back + EntryTrip.hash(this.tripId); },
+        // useRoutine goes back to the entry form with this routine chosen.
+        useRoutine() {
+            const routine = this.tripRoutine();
+            if (!routine) { this.showToast('Choose a routine first.', 'error'); return; }
+            if (routine.skills.length === 0) { this.showToast(`${routine.name} is empty: add its skills first.`, 'error'); return; }
+            if (this.editingIndex !== null) { this.showToast("Update or cancel the skill you're changing first.", 'error'); return; }
+            this.persist();
+            if (!EntryTrip.put(this.tripId, { ...(EntryTrip.get(this.tripId) || this.entryTrip), used: routine.id })) {
+                this.showToast("This browser can't keep it. Go back and choose the routine there.", 'error');
+                return;
+            }
+            location.href = this.tripBack();
+        },
+
         // --- Server-rendered views ---
         // renderRoutine shows a column's routine; while comparing, the other column's
         // routine goes with it so the view can mark where they differ.
@@ -195,6 +260,10 @@ function tariffCalculatorStore() {
                     : { side, ...Exercises.values(routine), ...entryValues };
             } else {
                 values = { side, ...Exercises.values(this.routineFor(side)) };
+                if (this.onTrip(side)) {
+                    values.requirementSet = this.entryTrip.requirements;
+                    values.checks = JSON.stringify(this.tripChecks[this.currentId] || {});
+                }
                 // Requirements being written beside it: checked against the draft.
                 if (side === 'a' && this.writing?.draft) { values.requirementSet = this.writing.draft; }
             }
@@ -290,6 +359,7 @@ function tariffCalculatorStore() {
         // setRequirements chooses the requirements a column's routine is checked against.
         setRequirements(ref, side = 'a') {
             const routine = this.routineFor(side);
+            if (this.onTrip(side)) { this.tripOwn.push(routine.id); }
             routine.requirements = ref || undefined;
             delete routine.checks; // the new requirements' checks apply
             this.persist();
@@ -404,8 +474,14 @@ function tariffCalculatorStore() {
             this.chooser.q; // re-evaluate as it changes
             return [...el.querySelectorAll('[data-search]')].some((o) => this.chooserShows(o));
         },
-        chosenRequirements(side) { return this.routineFor(side)?.requirements || ''; },
+        // On the way from an entry form, its level's: "entry" for a
+        // competition's own, which isn't one to choose here.
+        chosenRequirements(side) {
+            if (this.onTrip(side)) { return this.entryTrip.requirements.startsWith('builtin:') ? this.entryTrip.requirements : 'entry'; }
+            return this.routineFor(side)?.requirements || '';
+        },
         checkLabel(side) {
+            if (this.onTrip(side)) { return this.entryTrip.against; }
             const ref = this.chosenRequirements(side);
             if (!ref) { return 'No requirements'; }
             return this.customSets.find((s) => s.id === ref)?.set.name || Exercises.requirementName(ref);
@@ -448,6 +524,11 @@ function tariffCalculatorStore() {
         // off for its routine, overriding its requirement set's choice.
         setCheck(side, check, on) {
             const routine = this.routineFor(side);
+            if (this.onTrip(side)) {
+                this.tripChecks[routine.id] = { ...this.tripChecks[routine.id], [check]: on };
+                this.renderRoutines();
+                return;
+            }
             routine.checks = { ...routine.checks, [check]: on };
             this.persist();
             this.renderRoutines();

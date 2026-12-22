@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -249,7 +250,25 @@ type MemberCompetition struct {
 	Events       []MemberEvent // one per discipline the competition offers
 	Offer        *OfferForm    // what they offer to judge and help with
 	MyLinks
-	Day          string        // their My competition page
+	Day          string        // their My competition page; "" while there's nothing of theirs on it
+	ChangeUntil  string        // when entries can be changed until, for someone yet to enter
+}
+
+// entered says whether they've an entry for any of its disciplines.
+func (c MemberCompetition) entered() bool {
+	return slices.ContainsFunc(c.Events, func(ev MemberEvent) bool { return ev.Card != nil })
+}
+
+// enterLine says, to someone yet to enter, what entering is.
+func (c MemberCompetition) enterLine() string {
+	line := "Choose your level and routines."
+	if !slices.ContainsFunc(c.Events, func(ev MemberEvent) bool { return !ev.Form.Unchecked }) {
+		line = "Choose your level."
+	}
+	if c.ChangeUntil != "" {
+		line += " You can change it until " + c.ChangeUntil + "."
+	}
+	return line
 }
 
 // MemberEvent is a member's entry for one of a competition's disciplines.
@@ -1098,7 +1117,7 @@ templ ClubEntryEditPage(e ClubEntryEdit) {
 			}
 		} else {
 			<p class="subtitle is-6">{ e.Competition.Name } · { competitions.DisciplineName(e.Form.Discipline) }</p>
-			<h2 class="title is-5 mt-5">Enter them in { strings.ToLower(competitions.DisciplineName(e.Form.Discipline)) }</h2>
+			<h2 class="title is-5 mt-5">Enter them in { disciplineInWords(competitions.DisciplineName(e.Form.Discipline)) }</h2>
 			@entryForm(e.Form)
 		}
 	}
@@ -1202,18 +1221,48 @@ templ MemberCompetitionPage(p MemberPage) {
 templ memberCompetitionBody(c MemberCompetition) {
 	<h2 class="title is-5">{ c.Competition.Name }</h2>
 	@competitionFacts(c.Competition)
+	{{ toEnter := c.Competition.Open && !c.entered() }}
+	if toEnter {
+		@enterCard(c)
+	}
 	@dayLink(c.Day)
 	@deskMessages(c.Desk)
 	// The timetables and calendars are on My competition; hearing about changes is here too.
 	@timelineLinks("", "", c.Notify, "", "")
-	for _, ev := range c.Events {
-		@memberEvent(c.Competition, ev)
+	if !toEnter {
+		for _, ev := range c.Events {
+			@memberEvent(c.Competition, ev)
+		}
 	}
 	@dutiesBox(c.Duties, c.ScoreSheets)
 	if c.Offer != nil && c.Competition.ChangesOpen {
 		@offerBox(*c.Offer)
 	}
 	@tellOrganiser(c.Tell)
+}
+
+// enterCard is the first thing on the page for someone who hasn't entered:
+// a button for each discipline, opening its form in place.
+templ enterCard(c MemberCompetition) {
+	<div class="box comp-enter">
+		<h3 class="title is-6 mb-1">You haven't entered yet</h3>
+		<p class="is-size-7 has-text-grey mb-3">{ c.enterLine() }</p>
+		for _, ev := range c.Events {
+			<details open?={ ev.Open }>
+				<summary class="button is-primary">Enter { disciplineInWords(ev.Name) }</summary>
+				@entryForm(ev.Form)
+			</details>
+		}
+	</div>
+}
+
+// disciplineInWords is a discipline's name inside a sentence: DMT stays as
+// it is.
+func disciplineInWords(name string) string {
+	if name == strings.ToUpper(name) {
+		return name
+	}
+	return strings.ToLower(name)
 }
 
 // MemberDetails is a member's details: their personal link and their coach.

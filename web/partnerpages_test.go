@@ -116,13 +116,13 @@ func TestMemberDisciplines(t *testing.T) {
 	b := withoutQuery(redirected(t, h, join, url.Values{"name": {"B"}}))
 
 	page := memberCompetitionPage(t, h, a)
-	for _, want := range []string{"Trampoline", "Synchro", "Tumbling", "DMT"} {
-		if !strings.Contains(page, `<h3 class="comp-event-name">`+want+"</h3>") {
+	for _, want := range []string{"trampoline", "synchro", "tumbling", "DMT"} {
+		if !strings.Contains(page, `>Enter `+want+"</summary>") {
 			t.Errorf("the member page offers %q", want)
 		}
 	}
-	if strings.Count(page, ">Not entered</span>") != 4 {
-		t.Error("each discipline is a row saying it's not entered")
+	if strings.Count(page, "You haven't entered yet") != 1 {
+		t.Error("one card has them all")
 	}
 	save := formAction(t, page, a+"/competitions/")
 	redirected(t, h, save, url.Values{"discipline": {""}, "level": {"BUCS L3"}, "ex1Option": {"builtin:bucs-l3-option-1"}, "ex2Option": {"builtin:bucs-l3-second"}, "ex2Skills": {voluntary}})

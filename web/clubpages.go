@@ -947,7 +947,7 @@ func (p *competitionPages) renderMemberEdit(w http.ResponseWriter, r *http.Reque
 		Back: clubCompetitionPath(r.PathValue("token"), c.ID), Club: club.Name, Member: m.Name, Competition: summary(c, p.now()),
 		Menu: clubCompetitionMenu(r, c, clubCompEntries), Form: entryForm(c.Competition, form, r.URL.Path, "Save"),
 	}
-	page.Form.Member, page.Form.Problems = true, problems
+	page.Form.Member, page.Form.Problems, page.Form.Whose = true, problems, m.Name+"'s"
 	page.Notice = r.URL.Query().Get("notice")
 	if page.Form.Synchro {
 		members, err := p.st.Members(r.Context(), club.ID)
@@ -1725,7 +1725,41 @@ func (p *competitionPages) memberCompetitionView(r *http.Request, m store.Member
 		return mc, err
 	}
 	mc.Offer = &form
+	// Those they've entered first, then the others they could.
+	yet := func(ev views.MemberEvent) int {
+		if ev.Card == nil {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(mc.Events, func(a, b views.MemberEvent) int { return yet(a) - yet(b) })
+	if entered > 0 {
+		return mc, nil
+	}
+	mc.ChangeUntil = changeUntil(c.ChangesClose())
+	// My competition is for someone in it: entered, a pair's partner, on a
+	// panel, or offering to judge or help.
+	pairs, err := p.st.MemberPairEntries(ctx, m.ID)
+	if err != nil {
+		return mc, err
+	}
+	if form.Summary == "" && len(mc.Duties) == 0 && !slices.ContainsFunc(pairs, func(e store.PairEntry) bool { return e.CompetitionID == c.ID }) {
+		mc.Day = ""
+	}
 	return mc, nil
+}
+
+// changeUntil is when entries can be changed until, as the card for someone
+// yet to enter says it: the day, and the time if it isn't the end of it.
+func changeUntil(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	t = t.In(local)
+	if t.Hour() == 23 && t.Minute() == 59 {
+		return t.Format("2 January")
+	}
+	return t.Format("2 January, 15:04")
 }
 
 // memberClub is the name of a member's club.

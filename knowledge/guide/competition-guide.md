@@ -51,9 +51,11 @@ for now.
 
 Routines come from the Routine Builder: build each voluntary there first, on
 the same phone, then choose it when entering. With none yet, the entry form's
-**Open the Routine Builder →** opens it with **← go back to your entry** at the
-top, to choose the routine once it's built. A set routine needs nothing: it's
-performed as written.
+**Open the Routine Builder →** opens it, checking against the level you're
+entering. Build the routine, then tap **Use this routine →** at the top: you're
+back at your entry with the routine chosen, and everything else as you left it.
+**Change it in the Routine Builder →** opens it again. A set routine needs
+nothing: its skills are listed under it, and it's performed as written.
 
 # 1. Run a competition (organisers)
 
@@ -939,19 +941,21 @@ and it opens the club as their role there.
    **Your details** has your personal link,
    to keep, **Your coach** to choose if your club has coaches (**Change**), and **Your other
    links** (see [One link for all your roles](#6-one-link-for-all-your-roles)).
-3. A competition's page has a row for each discipline it offers, closed until
-   you tap it: the discipline, your level and its status (for example **Not
-   entered**, **Checked**, **2 problems**, or **Waiting list, 3rd**). Open
-   **Trampoline** (or Synchro, Tumbling, DMT), choose your **Level**, and Men
+3. Until you've entered, a competition's page starts with **You haven't entered
+   yet** and a button for each discipline it offers. Tap **Enter trampoline**
+   (or synchro, tumbling, DMT), choose your **Level**, and Men
    or Women if asked. For trampoline, choose which set
    routine you're doing where there's a choice, and the routine for each
    voluntary from the routines kept on your page or saved in this browser
-   (none yet? **Open the Routine Builder →** under it, build it, then **← go
-   back to your entry**); for synchro, just the
+   (none yet? **Open the Routine Builder →** under it, build it, then **Use
+   this routine →**); for synchro, just the
    pair's one routine, the level's voluntary. Add a **video link**
    if the competition asks (a YouTube video must be **unlisted, not private**;
    a Google Drive file shared with **anyone with the link**). Tap **Save**.
-   Tumbling and DMT need only the level.
+   Tumbling and DMT need only the level. After that the page has a row for each
+   discipline, those you've entered first, closed until you tap it: the
+   discipline, your level and its status (for example **Checked**, **2
+   problems**, **Waiting list, 3rd**, or **Not entered**: open it to enter).
 4. Your entry shows checked, with any problems; a row with problems to fix opens
    by itself when you save. Your comp sec sends it to the competition: the
    status says whether it's been sent, or changed since. If entries close
@@ -980,7 +984,8 @@ timetable, your flight, area, warm-up time and when competing starts, and
 under **Your duties**
 when and where you judge or help.
 
-**My competition** (the one link on the competition's page) is the page for
+**My competition** (a link on the competition's page once you've entered, or
+offered to judge or help) is the page for
 the day: each of your events and its card's status, and once the timetable is
 published, your events in the order you warm up, each with your flight, where
 you are in the running order and about when each routine is, what you

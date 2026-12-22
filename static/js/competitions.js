@@ -293,6 +293,7 @@
     function entryForms() {
         for (const form of document.querySelectorAll('.comp-entry-form')) {
             const levelSelect = form.querySelector('select[name="level"]');
+            const checks = [];
             const routines = typeof RoutineStore === 'undefined' ? [] : RoutineStore.load().routines.filter((r) => r.skills.length > 0);
 
             const category = form.querySelector('.comp-entry-category');
@@ -323,12 +324,14 @@
                 if (routines.length > 0) {
                     const group = kept ? Object.assign(document.createElement('optgroup'), { label: 'Saved in this browser' }) : select;
                     for (const r of routines) {
-                        group.append(new Option(`${r.name} (${r.skills.length} ${r.skills.length === 1 ? 'skill' : 'skills'})`, r.id));
+                        group.append(new Option(RoutineStore.label(r), r.id));
                     }
                     if (kept) { select.append(group); }
                 }
+                // The routine entered already comes back with its choice.
+                const current = select.querySelector('option[value="current"]');
+                if (current) { current.dataset.skills = skills.value; }
                 select.addEventListener('change', () => {
-                    if (select.value === 'current') { return; }
                     const option = select.selectedOptions[0];
                     if (option?.dataset.skills) { skills.value = option.dataset.skills; return; }
                     const routine = routines.find((r) => r.id === select.value);
@@ -339,14 +342,224 @@
                     const option = box.querySelector('input[type="radio"]:checked, input[type="hidden"][data-set-routine]');
                     const setRoutine = option?.dataset.setRoutine === 'true';
                     box.querySelector('.comp-routine').hidden = setRoutine || !option;
-                    box.querySelector('.comp-set-note').hidden = !setRoutine;
+                    const note = box.querySelector('.comp-set-note');
+                    note.hidden = !setRoutine && !('always' in note.dataset);
                 };
                 box.querySelectorAll('input[type="radio"]').forEach((radio) => radio.addEventListener('change', showRoutine));
                 showRoutine();
+                checks.push(() => checkChosen(form, box));
             }
             levelSelect.addEventListener('change', showLevel);
             showLevel();
+            // The second exercise is checked knowing the first, so a change to
+            // either checks both.
+            form.addEventListener('change', () => checks.forEach((check) => check()));
+            builderTrips(form);
+            checks.forEach((check) => check());
         }
+    }
+
+    // chosenOption is the option chosen for an exercise: the one ticked, or
+    // its only one.
+    const chosenOption = (box) => box.querySelector('input[type="radio"]:checked, input[type="hidden"][data-set-routine]');
+
+    // checkChosen says under an exercise's routine whether it meets the
+    // level, as the server checks it, with a link to change it; with none
+    // chosen, how to build one. Asked again only when what's chosen changes.
+    async function checkChosen(form, box) {
+        const select = box.querySelector('select[data-routine-for]');
+        const status = box.querySelector('[data-routine-check]');
+        const skills = box.querySelector(`input[name="${box.dataset.exercise}Skills"]`).value;
+        const option = chosenOption(box);
+        const chosen = skills !== '' && select.value !== '';
+        box.querySelector('[data-no-routine]').hidden = chosen;
+        box.querySelector('a[data-builder]').textContent = chosen ? 'Change it in the Routine Builder →' : 'Open the Routine Builder →';
+        const fieldset = box.closest('.comp-entry-level');
+        if (!chosen || !option || option.dataset.setRoutine === 'true' || fieldset.disabled) {
+            status.hidden = true;
+            status.dataset.asked = '';
+            return;
+        }
+        const body = new URLSearchParams({
+            routineData: skills, requirementSet: option.dataset.requirements, level: fieldset.dataset.level, exercise: box.dataset.exercise.slice(2),
+        });
+        const other = [...fieldset.querySelectorAll('.comp-entry-exercise')].find((b) => b !== box);
+        const otherOption = other && chosenOption(other);
+        if (otherOption) {
+            const set = otherOption.dataset.setRoutine === 'true';
+            const data = set ? '' : other.querySelector(`input[name="${other.dataset.exercise}Skills"]`).value;
+            if (set || data) {
+                body.set('pairSet', otherOption.dataset.requirements);
+                body.set('pairData', data);
+            }
+        }
+        const asked = body.toString();
+        if (status.dataset.asked === asked) { return; }
+        status.dataset.asked = asked;
+        status.hidden = true;
+        try {
+            const response = await fetch('/entry-routine', { method: 'POST', body });
+            if (!response.ok || status.dataset.asked !== asked) { return; }
+            status.innerHTML = await response.text();
+            if (status.dataset.asked !== asked) { return; }
+            status.hidden = false;
+            // Its difficulty joins its name in the list.
+            const total = status.querySelector('[data-routine-total]').dataset.routineTotal;
+            const shown = select.selectedOptions[0];
+            shown.text = shown.text.replace(/ · \d+ skills?( · [\d.]+)?$/, '') + ' · ' + total;
+        } catch (e) {
+            status.dataset.asked = ''; // no signal: asked again on the next change
+        }
+    }
+
+    // --- To the Routine Builder and back (EntryTrip in routines.js) ---
+
+    // controlsOf are a form's fields to keep, each with a key that finds it
+    // again: its level, its name (or id), and for a choice, its value.
+    function controlsOf(form) {
+        const out = [];
+        for (const el of form.elements) {
+            if (!el.matches('input:not([type="hidden"]):not([type="file"]), select, textarea')) { continue; }
+            const level = el.closest('.comp-entry-level')?.dataset.level ?? '';
+            const tick = el.type === 'radio' || el.type === 'checkbox';
+            out.push({ el, tick, key: [level, el.dataset.routineFor || el.name || el.id, tick ? el.value : ''].join('\n') });
+        }
+        return out;
+    }
+
+    // formOf says which form it is: where it posts, and its discipline.
+    const formOf = (form) => [new URL(form.getAttribute('action'), location.href).pathname, form.elements.discipline.value].join('\n');
+
+    // skillsOf is where an exercise's chosen routine is posted.
+    const skillsOf = (box) => box.querySelector(`input[name="${box.dataset.exercise}Skills"]`);
+
+    // tripFrom is the draft of a form as it is now, leaving for the builder
+    // from an exercise.
+    function tripFrom(form, box) {
+        const option = chosenOption(box);
+        const select = box.querySelector('select[data-routine-for]');
+        const fieldset = box.closest('.comp-entry-level');
+        const chosen = select.value === '' ? null : select.selectedOptions[0];
+        const named = (o) => o.text.replace(/ · \d+ skills?( · [\d.]+)?$/, '');
+        let routine = null;
+        if (chosen && skillsOf(box).value) {
+            const name = select.value === 'current' ? `${form.dataset.competition} routine` : named(chosen);
+            routine = { id: select.value, name: name.slice(0, 60), skills: JSON.parse(skillsOf(box).value) };
+        }
+        return {
+            form: formOf(form),
+            fields: controlsOf(form).map(({ el, key, tick }) => {
+                if (tick) { return { key, on: el.checked }; }
+                const field = { key, value: el.value };
+                if (el.dataset.routineFor && el.value !== '') {
+                    Object.assign(field, { label: el.selectedOptions[0].text, skills: skillsOf(el.closest('.comp-entry-exercise')).value });
+                }
+                return field;
+            }),
+            box: { level: fieldset.dataset.level, exercise: box.dataset.exercise },
+            competition: form.dataset.competition,
+            whose: form.dataset.whose,
+            level: fieldset.dataset.level,
+            exercise: box.dataset.exerciseName,
+            requirements: option?.dataset.requirements || '',
+            against: option?.dataset.label || '',
+            routine,
+            // Another exercise's routine isn't the one to build this one in.
+            others: [...fieldset.querySelectorAll('select[data-routine-for]')].filter((s) => s !== select && s.value).map((s) => s.value),
+        };
+    }
+
+    // restoreTrip puts a form back as its draft has it, with the routine the
+    // builder came back with (used) chosen, and shows the exercise it's for.
+    function restoreTrip(form, trip) {
+        const kept = new Map(trip.fields.map((f) => [f.key, f]));
+        for (const { el, key, tick } of controlsOf(form)) {
+            const field = kept.get(key);
+            if (!field) { continue; }
+            if (tick) {
+                el.checked = field.on;
+            } else if (el.dataset.routineFor) {
+                chooseRoutine(el, field);
+            } else {
+                el.value = field.value;
+            }
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        const level = [...form.querySelectorAll('.comp-entry-level')].find((f) => f.dataset.level === trip.box.level);
+        const box = level?.querySelector(`.comp-entry-exercise[data-exercise="${trip.box.exercise}"]`);
+        if (!box) { return; }
+        const select = box.querySelector('select[data-routine-for]');
+        if (trip.used && [...select.options].some((o) => o.value === trip.used)) {
+            select.value = trip.used;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        for (let d = box.closest('details'); d; d = d.parentElement.closest('details')) { d.open = true; }
+        box.scrollIntoView({ block: 'center' });
+    }
+
+    // chooseRoutine chooses a draft's routine again: the one saved in this
+    // browser, as it is now; the one kept on the page with the same skills;
+    // or the one entered, whose skills the draft has.
+    function chooseRoutine(select, field) {
+        const options = [...select.options];
+        let option = options.find((o) => o.value === field.value && !field.value.startsWith('kept:'));
+        if (field.value.startsWith('kept:')) { option = options.find((o) => o.value.startsWith('kept:') && o.dataset.skills === field.skills); }
+        if (field.value === 'current') {
+            if (!option) {
+                option = new Option('', 'current');
+                select.prepend(option);
+            }
+            option.text = field.label;
+            option.dataset.skills = field.skills;
+        }
+        if (option) { select.value = option.value; }
+    }
+
+    // builderTrips keeps a form's draft as someone goes to the builder from
+    // it, and puts it back as they return, by the builder's way back
+    // (#trip=) or the browser's (its place in the tab's history).
+    function builderTrips(form) {
+        if (typeof EntryTrip === 'undefined') { return; }
+        let id = '', from = null, sent = false;
+        for (const box of form.querySelectorAll('.comp-entry-exercise')) {
+            const link = box.querySelector('a[data-builder]');
+            const back = new URL(link.href).searchParams.get('back');
+            const leave = (e) => {
+                // A key, or a middle or long press, may open it in a new tab.
+                if (e.type === 'auxclick' && e.button !== 1) { return; }
+                id = id || EntryTrip.newId();
+                from = box;
+                sent = false;
+                if (!EntryTrip.put(id, tripFrom(form, box))) { return; }
+                link.href = `/?${new URLSearchParams({ back, trip: id })}`;
+                // A form sent back with problems is at the address it was sent
+                // to: coming back to it opens the form instead.
+                const posted = formOf(form).split('\n')[0] === location.pathname;
+                history.replaceState({ ...history.state, entryTrip: id }, '', posted ? back + EntryTrip.hash(id) : '');
+            };
+            for (const type of ['click', 'auxclick', 'contextmenu']) { link.addEventListener(type, leave); }
+        }
+        form.addEventListener('submit', () => {
+            sent = true;
+            if (id) { EntryTrip.drop(id); }
+        });
+        // Back at the form and then away again (to the builder, by the
+        // browser's Back): the trip is still on, with the form as it is now.
+        window.addEventListener('pagehide', () => {
+            if (id && from && !sent) { EntryTrip.put(id, tripFrom(form, from)); }
+        });
+        // Shown again as it was left: loaded afresh, it has the routines as
+        // they are now, and what was sent.
+        window.addEventListener('pageshow', (e) => { if (e.persisted && id) { location.reload(); } });
+
+        const arrived = location.hash.startsWith('#trip=') ? location.hash.slice('#trip='.length) : history.state?.entryTrip;
+        const trip = EntryTrip.get(arrived);
+        if (!trip || trip.form !== formOf(form)) { return; }
+        id = arrived;
+        EntryTrip.drop(id);
+        history.replaceState({ ...history.state, entryTrip: id }, '', location.pathname + location.search);
+        restoreTrip(form, trip);
+        from = [...form.querySelectorAll('.comp-entry-exercise')].find((b) => b.closest('.comp-entry-level').dataset.level === trip.box.level && b.dataset.exercise === trip.box.exercise) || null;
     }
 
     // savedPeople offers the people's pages saved in this browser in a field's

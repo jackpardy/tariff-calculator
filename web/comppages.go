@@ -356,7 +356,7 @@ func entryForm(c competitions.Competition, e competitions.Entry, action, submit 
 	d := e.Discipline
 	f := views.EntryForm{
 		Action: action, Submit: submit, Gymnast: e.Gymnast, Level: e.DoesLevel(), Category: e.Category, Video: c.Video.Describe(),
-		Discipline: d, Synchro: d == competitions.Synchro, Unchecked: !competitions.Checked(d), Builder: routineBuilder(action, d),
+		Discipline: d, Synchro: d == competitions.Synchro, Unchecked: !competitions.Checked(d), Builder: routineBuilder(action, d), Competition: c.Name,
 	}
 	if e.Partner != nil {
 		f.PartnerName, f.PartnerClub = e.Partner.Name, e.Partner.Club
@@ -392,7 +392,7 @@ func entryForm(c competitions.Competition, e competitions.Entry, action, submit 
 			for _, ref := range level.Exercise(n + 1).Options {
 				o := views.EntryOption{Ref: ref, Label: ref}
 				if set, err := l.Set(ref); err == nil {
-					o.Label = set.Name
+					o.Label, o.Set = set.Name, set
 					_, o.SetRoutine = requirements.SetRoutine(set)
 				}
 				ex.Options = append(ex.Options, o)
