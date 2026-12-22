@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"net/url"
@@ -202,11 +203,17 @@ func (p *competitionPages) checkinAction(ctx context.Context, c store.Competitio
 	case was.Status == status:
 		why = "Someone has already done that for " + e.Entry.Gymnasts() + "."
 	case at.Before(was.At):
-		why = "A tap from " + at.In(local).Format("15:04") + " for " + e.Entry.Gymnasts() + " wasn't recorded: they were marked again later, at " + was.At.In(local).Format("15:04") + "."
+		why = markedLater(e.Entry.Gymnasts(), at, was.At)
 	default:
 		applies = true
 	}
 	return e, c.Published.Flights[i], applies, true, why, nil
+}
+
+// markedLater says why a tap at at wasn't recorded for someone marked after
+// it, at later.
+func markedLater(name string, at, later time.Time) string {
+	return "A tap from " + at.In(local).Format("15:04") + " for " + name + " wasn't recorded: they were marked again later, at " + later.In(local).Format("15:04") + "."
 }
 
 // markCheckin sets a gymnast's check-in (entry: its id; status: here,
@@ -219,7 +226,7 @@ func (p *competitionPages) markCheckin(w http.ResponseWriter, r *http.Request) {
 	}
 	entryID, status := r.FormValue("entry"), r.FormValue("status")
 	at, late := p.tapAt(r)
-	_, f, applies, found, why, err := p.checkinAction(r.Context(), c, entryID, status, at)
+	e, f, applies, found, why, err := p.checkinAction(r.Context(), c, entryID, status, at)
 	anchor := flightID(competitions.FlightKey(f))
 	switch {
 	case err != nil:
@@ -233,7 +240,15 @@ func (p *competitionPages) markCheckin(w http.ResponseWriter, r *http.Request) {
 		noteRefused(w)
 		http.Redirect(w, r, backToDay(r, why, anchor), http.StatusSeeOther)
 	default:
-		if err := p.st.SetCheckinAt(r.Context(), c.ID, entryID, status, linkOf(r).Name, at); err != nil {
+		err := p.st.SetCheckinAt(r.Context(), c.ID, entryID, status, linkOf(r).Name, at)
+		var later *store.LaterMarkError
+		if errors.As(err, &later) {
+			// Another phone's mark got in since it was read.
+			noteRefused(w)
+			http.Redirect(w, r, backToDay(r, markedLater(e.Entry.Gymnasts(), at, later.At), anchor), http.StatusSeeOther)
+			return
+		}
+		if err != nil {
 			failed(w, r, err)
 			return
 		}

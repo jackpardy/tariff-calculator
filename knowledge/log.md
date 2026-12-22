@@ -2,6 +2,14 @@
 
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
+## 2026-12-22
+* **Update**: when the database can't be written, the background sender now waits before trying again, longer each time, instead of looping without end and filling the log ([sending](operations/deploy.md))
+* **Update**: a database error while someone asks again to enter late is reported as one, not as "That can't be asked for now" ([late requests](features/competition-entries.md))
+* **Update**: two phones marking the same gymnast, official or flight at the same moment can no longer leave the wrong tap standing; the store checks as it writes ([taps on the day](features/competition-entries.md))
+* **Update**: the Late requests page says when the requests' messages can't be read, instead of showing the requests with none ([late requests](features/competition-entries.md))
+* **Update**: every page is sent with a Content-Security-Policy that keeps what it loads and sends to this site, as secret links are kept in the browser ([HTTP routes](architecture/http-routes.md))
+* **Update**: Go 1.26.12 and golang.org/x/net v0.64.0, for five known problems in Go's standard library that govulncheck found, which stopped the next deploy; the check now runs every Monday too ([CI and deploys](operations/deploy.md#ci))
+
 ## 2026-12-06
 * **Update**: [Tests](architecture/testing.md) start from a copy of an already-migrated database instead of running every migration for each one, so the store and web tests open in milliseconds, and CI's race run is much shorter (it also skips the demo seed, which the plain run still covers).
 * **Update**: Refactoring and optimisation pass: the timetable and rota planners precompute invariant per-run data, dense person indices and parsed person-rule clocks (cutting `BenchmarkPlanStaffed` by ~5× and `BenchmarkRota` by ~2.6×); the organiser's admin gate keeps the competition on the request instead of reading it twice; sent coaches' qualifications, late-request threads, approved-coach checks and member club/late lookups are batched; late-request policy checks run inside their write transactions; `factCache`, `fixCache`, `store` write counters and the rate limiter are bounded/swept; background notification, expiry and sandbox loops cancel cleanly on shutdown with panic recovery; entry SQL column lists and POST history middleware are deduplicated; `competitionPages` rate limiters are grouped and the longest club/dashboard/day handlers are split into focused helpers; frontend builder tabs, competition `<main>` landmark, share-link decompression cap, feedback screenshot URL cleanup and venue screen refresh/resize guards are tightened.

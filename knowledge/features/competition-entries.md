@@ -2129,6 +2129,8 @@ more was made: "Marked a flight started: BUCS L3 (Panel 1) (tapped at 09:50)".
   last mark changes nothing and says so ("they were marked again later, at
   10:00"). A Clear removes the mark and its time, so an older tap arriving
   after it still applies.
+- **At the same moment**: the store checks all of the above but Undo again as
+  it writes, so two phones sending at once can't leave the wrong tap standing.
 - **Next gymnast and Back**: as before, by the entry and round the page
   showed, so a tap from a routine the flight has moved on from (sent twice,
   or after another phone moved it on) quietly changes nothing; a chain kept

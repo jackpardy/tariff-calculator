@@ -335,8 +335,10 @@ func (s *Store) AskAgainOnOwn(ctx context.Context, competitionID, entryID string
 			return err
 		}
 		if err := affected(tx.ExecContext(ctx, `UPDATE entries SET entry = $1, gymnast = $2, discipline = $3 WHERE competition_id = $4 AND id = $5 AND individual AND removal = 'asked'`,
-			string(data), e.Gymnast, e.Discipline, competitionID, entryID)); err != nil {
-			return ErrEntered
+			string(data), e.Gymnast, e.Discipline, competitionID, entryID)); errors.Is(err, ErrNotFound) {
+			return ErrEntered // accepted or withdrawn meanwhile
+		} else if err != nil {
+			return err
 		}
 		var err error
 		r, err = s.addLate(ctx, tx, competitionID, entryID, competitions.LateNew, e, e.Gymnast, note, from, false)
