@@ -47,6 +47,7 @@ phone first, plainly worded and built on one engine, so rules live only in Go
 | Last two weeks before ISTO | Fixes only |
 | Early April 2027 | ISTO (exact date not confirmed) |
 | 120 days after its date | A competition's entries and everything about its people are deleted; its set-up is kept to copy (sooner if the organiser chooses) |
+| 14 days after it's deleted | A competition its organiser deleted goes for good (sooner if they ask, or if its 120 days are over) |
 | 3 years after its date | A kept set-up is deleted (sooner if the organiser chooses) |
 | 30 days after it's made | A rehearsal copy is deleted (once 30 days more; sooner if the organiser chooses) |
 
@@ -244,6 +245,7 @@ Dates are when built, where known.
 - Who sends: four club settings for members sending their own, and the organiser taking only what clubs send ([late changes](features/competition-entries.md#late-changes), 2026-11-11).
 - [Removed by the club](features/competition-entries.md#removed-by-the-club): removed members and coaches stay visible to the organiser, sign-offs can be asked for again, a pair whose partner has gone is flagged, a member can be taken out of one competition (entries, offer to judge, or both), and fees for removal after entries close (2026-11-13).
 - [Copying a competition](features/competition-entries.md#copying-a-competition): its set-up for another, or with its entries as a private rehearsal copy that sends nothing and is deleted after 30 days; a finished competition's set-up kept for 3 years (2026-11-13).
+- [Deleting a competition, and putting it back](features/competition-entries.md#deleting-a-competition-and-putting-it-back): kept 14 days, closed to everyone; the organiser or the maintainer puts it back, and only the maintainer can delete it sooner, when asked (2026-12-22).
 
 ## Fees, limits, late requests
 

@@ -196,6 +196,16 @@ Constraints:
    entries, seen only through its own links) is deleted whole 30 days after
    it's made (once 60), never kept; the sandbox's competitions go whole too.
 
+   *Note, 2026-12-22 (deleting a competition):* deleting was final, so anyone
+   with the organiser's link and a grievance could destroy a competition.
+   Now it closes at once and is kept 14 days, for the organiser's link or the
+   maintainer to put back exactly as it was, then goes whole (on its 120-day
+   date if that's sooner). No link can delete it sooner: the organiser can
+   only ask, with a reason, and the maintainer checks with them first. An
+   account wouldn't have helped against a shared or open one; time to put it
+   back does, whoever deleted it. While deleted, nobody else reads it, but
+   what's in it is held up to 14 days longer than before; `/privacy` says so.
+
 7. **Abuse limits**, as in charades: a cap on competitions and clubs created per
    IP per hour, a cap on members per club, a cap on entries per competition, and the existing 64 KB body limit.
    Behind Caddy the client IP is the rightmost `X-Forwarded-For` value.
