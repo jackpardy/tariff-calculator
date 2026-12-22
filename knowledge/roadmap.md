@@ -246,6 +246,7 @@ Dates are when built, where known.
 - [Removed by the club](features/competition-entries.md#removed-by-the-club): removed members and coaches stay visible to the organiser, sign-offs can be asked for again, a pair whose partner has gone is flagged, a member can be taken out of one competition (entries, offer to judge, or both), and fees for removal after entries close (2026-11-13).
 - [Copying a competition](features/competition-entries.md#copying-a-competition): its set-up for another, or with its entries as a private rehearsal copy that sends nothing and is deleted after 30 days; a finished competition's set-up kept for 3 years (2026-11-13).
 - [Deleting a competition, and putting it back](features/competition-entries.md#deleting-a-competition-and-putting-it-back): kept 14 days, closed to everyone; the organiser or the maintainer puts it back, and only the maintainer can delete it sooner, when asked (2026-12-22).
+- The organiser's [entries page](features/competition-entries.md#dashboard) leads with what needs doing; a sign-off still to come isn't a problem, and concerns show on the entry they're about (2026-12-22).
 
 ## Fees, limits, late requests
 

@@ -110,15 +110,19 @@ Competition (the settings themselves) and History.
 On a phone the bar scrolls sideways: its edge fades, with a small arrow, where there's more. A helper's link shows only the sections
 it can open.
 
-The entries page shows the counts, then a table for each event (a level, or
+The top of the entries page shows **what needs doing** as tiles: messages and
+concerns open, cards with problems, entries waiting for a coach, not checked,
+on a waiting list, and the days until entries close. Tap one to see what it
+counts. Then comes a table for each event (a level, or
 "Synchro BUCS L3", "Tumbling Novice"): gymnast (both names for a synchro pair), club,
-each exercise, requirements met, problems, video and coach sign-off where
+each exercise, requirements met, problems (what's wrong with the card, in a
+few words; a sign-off still to come isn't one), video and coach sign-off where
 asked, when it was sent, and whether you've checked it. To find entries:
 **search** for a gymnast (accents, case and spaces don't matter, so
 "marykate" finds Mary Kate, and synchro partners count), filter by club, coach (or no coach), checked or not, signed off or
 not, video, men or women, or **Problems only**, and sort by club, gymnast,
 latest sent or coach. The filters stay in the page's address, so you can
-bookmark or share a view; **Print** and **Download CSV**, below the entries, use them too. The page opens on the entries; the competition's dates and counts are at the bottom. With many filters, they're under **Filters**, which says how many are on. Each choice says how many entries it would leave ("UCD (12)"), and one that would leave none is greyed out. The filters you've chosen are listed under the search ("Club: UCD ×"): tap one to take it off. Each event's table starts folded (tap its heading to open it) and
+bookmark or share a view; **Print** and **Download CSV** use them too. The competition's dates are at the bottom. With many filters, they're under **Filters**, which says how many are on. Each choice says how many entries it would leave ("UCD (12)"), and one that would leave none is greyed out. The filters you've chosen are listed under the search ("Club: UCD ×"): tap one to take it off. Each event's table starts folded (tap its heading to open it) and
 says how many of its entries are shown ("12 of 96"); **Columns** chooses which columns show (Sent is hidden until you tick it, so the rest fit a laptop's screen) and can clip long text to one line, and dragging the edge of a heading makes a column wider or narrower; a table's edge fades where there's more to scroll to. The Coach column names the coach and says **Signed off**, **Needs changes** or **Waiting**; an asterisk after a coach's name means they aren't approved to sign off for this competition, so their sign-off doesn't count. **Expand all** opens every one (it then reads **Collapse all**, to fold them again), and
 your browser remembers which you left open. A search or filter opens the
 events it finds people in. Tap a gymnast to see both exercises in full (a synchro
@@ -264,8 +268,10 @@ pair's one routine), checked as the Routine Builder checks them.
   name and club, and the entries or events it's about if they choose
   ([how](#tell-the-organiser)). Anyone with one of your links can **Flag a
   concern**, about an entry or generally ("element 7 isn't on the card"). A
-  chip at the top of the entries page says how many are open and goes to
-  them, listed at the foot of the page, each with who sent it. A message
+  tile at the top of the entries page says how many are open and goes to
+  them, listed at the foot of the page, each with who sent it. Those about an
+  entry also show at the top of its page, where you can answer them, and its
+  row says **Concern**. A message
   says **Waiting for you** until you answer: tap **Received** to let them
   know you have it, **Reply** to write back (they see it on their page, and
   hear by push or email if they've asked to), and **Resolve** when it's
