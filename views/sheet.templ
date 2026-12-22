@@ -158,7 +158,11 @@ templ TariffSheet(rv skills.RoutineValidation, required map[int]bool, checks Che
 		<p class="footnote">
 			Difficulty per FIG TRA Code of Points 2025-2028 §17.
 			if checks.ScoreDifficulty && rv.ScoredElements > 0 {
-				Only the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements score difficulty; they have values.
+				if rv.ScoredElements == 1 {
+					Only the highest-scoring element scores difficulty; it has a value.
+				} else {
+					Only the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements score difficulty; they have values.
+				}
 			} else if checks.ScoreDifficulty {
 				Elements marked "not counted" do not add to the total.
 			} else {
@@ -235,7 +239,7 @@ func notCountedReason(i int, sv skills.SkillValidation) string {
 func sheetIssues(rv skills.RoutineValidation) []string {
 	issues := skills.RoutineNotes(rv.Messages)
 	if n := len(rv.Skills); n != skills.RoutineLength {
-		issues = append(issues, fmt.Sprintf("The routine has %d elements; an exercise has %d.", n, skills.RoutineLength))
+		issues = append(issues, fmt.Sprintf("The routine has %s; an exercise has %d.", Count(n, "element", "elements"), skills.RoutineLength))
 	}
 	return issues
 }

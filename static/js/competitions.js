@@ -323,7 +323,7 @@
                 if (routines.length > 0) {
                     const group = kept ? Object.assign(document.createElement('optgroup'), { label: 'Saved in this browser' }) : select;
                     for (const r of routines) {
-                        group.append(new Option(`${r.name} (${r.skills.length} skills)`, r.id));
+                        group.append(new Option(`${r.name} (${r.skills.length} ${r.skills.length === 1 ? 'skill' : 'skills'})`, r.id));
                     }
                     if (kept) { select.append(group); }
                 }
@@ -992,7 +992,7 @@
             const shownCount = tools.querySelector('[data-list-count]');
             const clear = tools.querySelector('[data-list-clear]');
             const none = tools.querySelector('[data-list-none]');
-            const noun = tools.dataset.noun;
+            const noun = tools.dataset.noun, one = tools.dataset.one || noun;
             const chips = tools.querySelector('[data-list-chips]');
             const stateKey = 'trampolineList:' + location.pathname + ':' + tools.dataset.listTools;
             // Each choice's label, before its count is put on it.
@@ -1127,7 +1127,8 @@
                         group.open = false;
                     }
                 }
-                shownCount.textContent = shown !== total ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
+                const of = `${total} ${total === 1 ? one : noun}`;
+                shownCount.textContent = shown !== total ? `${shown} of ${of}` : of;
                 const on = tools.querySelector('[data-list-filters-on]');
                 if (on) {
                     on.textContent = String(chosen.length);

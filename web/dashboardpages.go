@@ -553,7 +553,7 @@ func finishDashboardLevels(c store.Competition, d *views.Dashboard, entries []st
 		}
 		l.Anchor, l.Total = "level-"+strconv.Itoa(i), totals[sectionKey(l.Level, l.Category)]
 		if limit := c.Limits[l.Level]; limit > 0 {
-			l.Places = fmt.Sprintf("%d of %d places", inLevel[l.Level], limit)
+			l.Places = fmt.Sprintf("%d of %s", inLevel[l.Level], views.Count(limit, "place", "places"))
 			if l.Category != "" {
 				l.Places = l.Level + ": " + l.Places // a limit is the level's, men and women together
 			}
@@ -898,7 +898,7 @@ func exerciseSummary(ex competitions.Exercise, c requirements.Checked) string {
 		return c.SetName
 	}
 	if !c.Checks.ScoreDifficulty {
-		return fmt.Sprintf("%d skills", len(c.Validation.Skills))
+		return views.Count(len(c.Validation.Skills), "skill", "skills")
 	}
 	return fmt.Sprintf("%.1f", c.Validation.TotalTariff)
 }

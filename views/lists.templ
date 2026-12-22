@@ -1,6 +1,7 @@
 package views
 
 import (
+	"cmp"
 	"encoding/json"
 	"strconv"
 )
@@ -124,13 +125,13 @@ templ listSection(title string, count int) {
 // (t.Form), they're a form that works without it.
 templ listTools(t ListTools) {
 	if t.Form {
-		<form method="get" class="comp-list-tools mb-3" data-list-tools={ t.ID } data-noun={ t.Noun } data-total={ strconv.Itoa(t.Total) } data-form>
+		<form method="get" class="comp-list-tools mb-3" data-one={ listOne(t.Noun) } data-list-tools={ t.ID } data-noun={ t.Noun } data-total={ strconv.Itoa(t.Total) } data-form>
 			@listControls(t) {
 				{ children... }
 			}
 		</form>
 	} else {
-		<div class="comp-list-tools mb-3" data-list-tools={ t.ID } data-noun={ t.Noun } data-total={ strconv.Itoa(t.Total) } hidden>
+		<div class="comp-list-tools mb-3" data-one={ listOne(t.Noun) } data-list-tools={ t.ID } data-noun={ t.Noun } data-total={ strconv.Itoa(t.Total) } hidden>
 			@listControls(t) {
 				{ children... }
 			}
@@ -249,12 +250,21 @@ func filterAttrs(t ListTools, f ListFilter) templ.Attributes {
 	return templ.Attributes{"name": f.Key}
 }
 
+// listOnes are the lists' nouns for one of each.
+var listOnes = map[string]string{
+	"coaches": "coach", "entries": "entry", "gymnasts": "gymnast",
+	"members": "member", "names": "name", "people": "person",
+}
+
+// listOne is a list's noun for one.
+func listOne(noun string) string { return cmp.Or(listOnes[noun], noun) }
+
 // listCount is how many of the list are shown, as the page first shows it.
 func listCount(t ListTools) string {
 	if t.Form && t.Shown != t.Total {
-		return strconv.Itoa(t.Shown) + " of " + strconv.Itoa(t.Total) + " " + t.Noun
+		return strconv.Itoa(t.Shown) + " of " + Count(t.Total, listOne(t.Noun), t.Noun)
 	}
-	return strconv.Itoa(t.Total) + " " + t.Noun
+	return Count(t.Total, listOne(t.Noun), t.Noun)
 }
 
 // chipText is what a chosen filter's chip says: "Club: UCD", or for a plain

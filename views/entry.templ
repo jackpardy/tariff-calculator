@@ -322,12 +322,12 @@ templ entryExercise(n int, ex EntryExercise, f EntryForm) {
 				// this browser, added by static/js/competitions.js.
 				<select data-routine-for={ prefix } aria-label={ "Routine for the " + exerciseName(n) + " exercise" }>
 					if ex.Skills != "" {
-						<option value="current" selected>{ fmt.Sprintf("Keep the routine entered (%d skills)", ex.Count) }</option>
+						<option value="current" selected>{ "Keep the routine entered (" + Count(ex.Count, "skill", "skills") + ")" }</option>
 					}
 					if len(f.Kept) > 0 {
 						<optgroup label={ "Kept on " + f.KeptOn } data-kept>
 							for i, k := range f.Kept {
-								<option value={ fmt.Sprintf("kept:%d", i) } data-skills={ k.Skills }>{ fmt.Sprintf("%s (%d skills)", k.Name, k.Count) }</option>
+								<option value={ fmt.Sprintf("kept:%d", i) } data-skills={ k.Skills }>{ k.Name + " (" + Count(k.Count, "skill", "skills") + ")" }</option>
 							}
 						</optgroup>
 					}

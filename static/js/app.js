@@ -719,7 +719,7 @@ function tariffCalculatorStore() {
             if (!routine) {
                 this.newVoluntary(target, skills);
             } else {
-                if (routine.skills.length > 0 && !await this.askSure(`Replace the ${routine.skills.length} skills in ${routine.name} with ${from.label}?`, 'Replace them')) { return; }
+                if (routine.skills.length > 0 && !await this.askSure(`Replace the ${routine.skills.length} ${routine.skills.length === 1 ? 'skill' : 'skills'} in ${routine.name} with ${from.label}?`, 'Replace them')) { return; }
                 routine.skills.splice(0, routine.skills.length, ...skills);
                 this.persist();
                 this.showToast(`${routine.name} starts from ${from.label}; change it from here.`, 'info');
