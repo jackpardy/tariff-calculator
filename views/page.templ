@@ -42,12 +42,7 @@ templ Page(groups []requirements.BuiltinGroup, back string) {
 			@toolBanner("/", true)
 			<main class="section tool-section">
 				<div class="container">
-					if back != "" {
-						<div class="notification is-info is-light" id="builder-back">
-							Build the routine here: it's saved in this browser as you go. Then <a href={ templ.SafeURL(back) }><strong>← go back to your entry</strong></a> and choose it there.
-						</div>
-					}
-					@calculator(groups)
+					@calculator(groups, back)
 				</div>
 			</main>
 			@keptFoot()
@@ -60,8 +55,11 @@ templ Page(groups []requirements.BuiltinGroup, back string) {
 // goes into (or two side by side). Edit on a card changes the skill in the
 // card itself: the one skill form moves into it (placeEditor in app.js), and
 // comes back here after Update or Cancel.
-templ calculator(groups []requirements.BuiltinGroup) {
+templ calculator(groups []requirements.BuiltinGroup, back string) {
 	<div class="builder" x-data="tariffCalculatorStore()">
+		if back != "" {
+			@builderFor(back)
+		}
 		// Where the skill form waits while the routine it's in is redrawn.
 		<div id="editor-park" hidden></div>
 		// "Add a skill" panel: SkillFormView, loaded by the component.
@@ -219,6 +217,28 @@ templ calculator(groups []requirements.BuiltinGroup) {
 				</form>
 			</div>
 		</div>
+	</div>
+}
+
+// builderFor says which entry the routine is for, once the page has read the
+// entry form's draft (entryTrip in app.js), with the way back that chooses it
+// there. Without one (it's a day old, say) it only links back.
+templ builderFor(back string) {
+	<div class="notification is-info is-light" id="builder-back" data-back={ back } x-cloak>
+		<template x-if="entryTrip">
+			<div>
+				<p><strong x-text="`For ${entryTrip.whose || 'your'} ${entryTrip.competition} entry`"></strong></p>
+				<p x-text="`${entryTrip.level}, ${entryTrip.exercise}.`"></p>
+				<p x-show="entryTrip.requirements">Checked against that level as you go.</p>
+				<div class="buttons mt-2 mb-0">
+					<button class="button is-small is-primary" type="button" x-on:click="useRoutine()" x-text="useLabel()">Use this routine →</button>
+					<a class="button is-small is-text" x-bind:href="tripBack()">Go back without it</a>
+				</div>
+			</div>
+		</template>
+		<p x-show="!entryTrip">
+			Build the routine here: it's saved in this browser as you go. Then <a href={ templ.SafeURL(back) }><strong>← go back to your entry</strong></a> and choose it there.
+		</p>
 	</div>
 }
 
