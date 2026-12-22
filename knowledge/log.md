@@ -3,6 +3,8 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-22
+* **Update**: On an iPhone, Safari no longer zooms the page in when a [small field](architecture/ui.md#fields-and-taps-on-an-iphone) or a button is tapped.
+* **Update**: On the day, [a double tap](features/competition-entries.md#double-taps) on Started, Next gymnast and a flight's other buttons counts once.
 * **Update**: On the day, [check-in buttons stay where they are](features/competition-entries.md#on-the-day-flights-started-and-finished): a second tap on Here leaves the gymnast here, and Undo is on the row's second line.
 * **Update**: A new helper link, [Marshals](features/competition-entries.md#the-marshals-link), runs On the day and nothing else.
 * **Update**: Desk messages can go to [everyone](features/competition-entries.md#a-message-to-everyone), and put the same words on the venue screen.
