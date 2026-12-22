@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +90,40 @@ func TestFindAndNewAdminLink(t *testing.T) {
 	}
 	if err := newAdminLinkCommand(ctx, st, []string{"club", "nope", "--yes"}, nil, &out, ""); err == nil {
 		t.Error("an unknown id went ahead")
+	}
+}
+
+// find marks a deleted competition, and new-admin-link lets its organiser
+// back in to put it back.
+func TestNewAdminLinkForADeletedCompetition(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	st.SetClock(func() time.Time { return time.Date(2027, 3, 3, 14, 0, 0, 0, time.UTC) })
+	comp, _, err := st.CreateCompetition(ctx, competitions.Competition{Name: "Spring Open", Date: "2027-04-13", Levels: []competitions.Level{{Ref: "builtin-level:bucs-l3"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkDeleted(ctx, comp.ID, "the organiser's link"); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := findCommand(ctx, st, []string{"spring"}, &out); err != nil || !strings.Contains(out.String(), "Spring Open  (deleted 3 Mar, goes 17 Mar)") {
+		t.Errorf("find: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	if err := newAdminLinkCommand(ctx, st, []string{"competition", comp.ID}, strings.NewReader("Spring Open\n"), &out, "https://tariff.example"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "still deleted: the new link opens a page to put it back") {
+		t.Errorf("it says what to do: %s", out.String())
+	}
+	_, token, _ := strings.Cut(out.String(), "/competitions/admin/")
+	token, _, _ = strings.Cut(token, "\n")
+	if _, link, err := st.AdminLink(ctx, token); !errors.Is(err, store.ErrDeleted) || link.Kind != store.LinkOrganiser {
+		t.Errorf("the new link is the organiser's: %+v %v", link, err)
 	}
 }

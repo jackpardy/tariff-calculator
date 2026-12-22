@@ -33,6 +33,9 @@ func findCommand(ctx context.Context, st *store.Store, args []string, out io.Wri
 			if f.Note != "" {
 				note = "  (" + f.Note + ")"
 			}
+			if !f.DeletedAt.IsZero() {
+				note += "  (" + web.DeletedNote(f.DeletedAt, f.GoneAt) + ")"
+			}
 			fmt.Fprintf(out, "competition  %s  %s  %d entries  %s%s\n", f.ID, orNone(f.Date), f.Count, f.Name, note)
 		} else {
 			fmt.Fprintf(out, "club         %s  last used %s  %d members  %s\n", f.ID, orNone(f.Used.Format("2006-01-02")), f.Count, f.Name)
@@ -79,9 +82,11 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 	kind, id := rest[0], rest[1]
 	reader := bufio.NewReader(in)
 	var name string
+	var c store.Competition
 	if kind == "competition" {
-		c, err := st.Competition(ctx, id)
-		if err != nil {
+		var err error
+		// Deleted too: it's how an organiser gets back in to put it back.
+		if c, err = st.CompetitionEvenDeleted(ctx, id); err != nil {
 			return fmt.Errorf("no competition with that id: %w", err)
 		}
 		name = c.Name
@@ -128,6 +133,9 @@ func newAdminLinkCommand(ctx context.Context, st *store.Store, args []string, in
 	fmt.Fprintln(out, strings.TrimSuffix(publicURL, "/")+path)
 	if kind == "competition" {
 		fmt.Fprintln(out, "That is the new organiser link, shown once. The old one has stopped working. Helpers' links, club links, individual links and personal links still work.")
+		if c.Deleted() {
+			fmt.Fprintln(out, "The competition is still deleted: the new link opens a page to put it back.")
+		}
 	} else {
 		fmt.Fprintln(out, "That is the new club admin link, shown once. The old one has stopped working. Links with a role, the join link, members' and coaches' personal links still work.")
 	}
