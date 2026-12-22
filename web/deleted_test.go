@@ -271,7 +271,9 @@ func TestDeletedForEveryoneElse(t *testing.T) {
 				token = tok
 			}
 		}
-		if token == "" {
+		// A new club is still made from a deleted competition's club link, and
+		// its page says it wasn't entered (TestNewClubFromACompetition).
+		if token == "" || pattern == "POST /competitions/club/{token}/new" {
 			continue
 		}
 		member := m.ID

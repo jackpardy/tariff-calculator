@@ -54,7 +54,7 @@ var buttonRoles = map[string]bool{
 var buttonClass = regexp.MustCompile(`class="(button(?: [^"]*)?)"|class=\{ "(button[^"]*)"((?:, templ\.KV\("[^"]+", [^)]+\))*) \}`)
 
 // helpers are classes for spacing or a page's own layout, not the look.
-var helpers = regexp.MustCompile(`^(m[trblxy]?|p[trblxy]?)-\d$|^comp-(list-clear|inline-button|day-open)$`)
+var helpers = regexp.MustCompile(`^(m[trblxy]?|p[trblxy]?)-\d$|^comp-(list-clear|inline-button|day-open|phone-wide)$`)
 
 // Every button on the competition and club pages has one of the roles' looks:
 // not Bulma's green, blue or yellow for a main action, nor a full-width one.

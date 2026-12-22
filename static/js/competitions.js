@@ -66,16 +66,24 @@
         }
     }
 
-    function copyButtons() {
-        for (const button of document.querySelectorAll('[data-copy]')) {
+    // copyButtons copy their link; where the browser won't, the link is
+    // shown (if it wasn't) and picked out, to copy by hand.
+    function copyButtons(root = document) {
+        for (const button of root.querySelectorAll('[data-copy]')) {
             button.addEventListener('click', async () => {
                 try {
                     await navigator.clipboard.writeText(button.dataset.copy);
                     button.textContent = 'Copied';
                 } catch (e) {
-                    button.closest('.comp-link')?.querySelector('input')?.select();
+                    const input = button.closest('.comp-link')?.querySelector('input');
+                    if (!input) { return; }
+                    const byHand = input.closest('[data-copy-by-hand]');
+                    if (byHand) { byHand.hidden = false; }
+                    input.select();
                 }
             });
+            // One that does nothing without this script stays away until it's here.
+            if ('copyReveal' in button.dataset) { button.hidden = false; }
         }
     }
 
@@ -136,17 +144,118 @@
         return item;
     }
 
-    // hub lists every link saved in this browser.
-    function hub() {
-        let any = false;
-        for (const box of document.querySelectorAll('[data-hub-list]')) {
-            const links = loadLinks(box.dataset.hubList);
-            box.querySelector('ul').append(...links.map(linkItem));
-            box.hidden = links.length === 0;
-            any = any || links.length > 0;
+    // linkPath is a saved link's path, which says which link it is.
+    function linkPath(url) {
+        try { return new URL(url, location.href).pathname.replace(/\/+$/, ''); } catch (e) { return url; }
+    }
+
+    // removeLink takes a link off this device, and only off it: out of every
+    // list of links saved here, whatever else the browser holds that names it,
+    // and the copies of its pages kept for offline (sw.js). Nothing changes on
+    // the server, and opening the link again saves it again.
+    async function removeLink(url) {
+        const path = linkPath(url);
+        const token = path.split('/')[3];
+        // A page of the link's: its path, or one through it ("token~…").
+        const its = (href) => {
+            const t = linkPath(href).split('/')[3];
+            return !!token && !!t && (t === token || t.startsWith(token + '~'));
+        };
+        const rewrite = (key, change) => {
+            try {
+                const before = localStorage.getItem(key);
+                if (before === null) { return; }
+                const after = JSON.stringify(change(JSON.parse(before)));
+                if (after !== before) { localStorage.setItem(key, after); }
+            } catch (e) { /* nothing saved to change */ }
+        };
+        for (const key of Object.values(linkKeys)) {
+            rewrite(key, (links) => links.filter((l) => !l || !l.url || linkPath(l.url) !== path));
         }
-        const empty = document.querySelector('[data-hub-empty]');
-        if (empty) { empty.hidden = any; }
+        // Requirements and levels copied from its page become this browser's
+        // own, as when they're taken off the page (sets.js).
+        for (const key of ['trampolineRequirementSets', 'trampolineLevels']) {
+            rewrite(key, (list) => {
+                for (const item of list) {
+                    if (item?.kept && linkPath(item.kept) === path) { delete item.kept; }
+                }
+                return list;
+            });
+        }
+        // An entry form left for the Routine Builder (EntryTrip).
+        rewrite('trampolineEntryTrips', (trips) => Object.fromEntries(Object.entries(trips)
+            .filter(([, t]) => !its(String(t?.form).split('\n')[0]))));
+        // What's open and filtered on its pages, remembered under their paths.
+        for (const name of ['localStorage', 'sessionStorage']) {
+            try {
+                const storage = window[name];
+                for (const key of Object.keys(storage)) {
+                    const at = key.indexOf(':/');
+                    if (at >= 0 && its(key.slice(at + 1).split(':')[0])) { storage.removeItem(key); }
+                }
+            } catch (e) { /* no storage */ }
+        }
+        try {
+            if ('caches' in window && await caches.has('pages-v1')) {
+                const cache = await caches.open('pages-v1');
+                for (const request of await cache.keys()) {
+                    if (its(request.url)) { await cache.delete(request); }
+                }
+            }
+        } catch (e) { /* no kept copies to drop */ }
+    }
+
+    // hub lists every link saved in this browser, each to take off this
+    // device, asked first in its place.
+    function hub() {
+        const boxes = [...document.querySelectorAll('[data-hub-list]')];
+        const row = document.querySelector('[data-hub-row]');
+        const ask = document.querySelector('[data-hub-ask]');
+        if (!row || !ask) { return; }
+        // shown hides the lists with nothing in them, and says so if all are.
+        const shown = () => {
+            for (const box of boxes) { box.hidden = !box.querySelector('li'); }
+            const empty = document.querySelector('[data-hub-empty]');
+            if (empty) { empty.hidden = boxes.some((box) => !box.hidden); }
+        };
+        const item = (link) => {
+            const li = row.content.firstElementChild.cloneNode(true);
+            const a = li.querySelector('a');
+            a.href = link.url;
+            a.textContent = link.name;
+            const remove = li.querySelector('[data-remove-link]');
+            remove.setAttribute('aria-label', `Remove ${link.name} from this device`);
+            remove.addEventListener('click', () => {
+                const box = ask.content.firstElementChild.cloneNode(true);
+                box.querySelector('[data-ask-name]').textContent = link.name;
+                const full = new URL(link.url, location.href).href;
+                box.querySelector('[data-copy]').dataset.copy = full;
+                box.querySelector('input').value = full;
+                copyButtons(box);
+                const back = () => {
+                    box.remove();
+                    li.classList.remove('is-asking');
+                    remove.focus();
+                };
+                box.querySelector('[data-ask-keep]').addEventListener('click', back);
+                box.querySelector('[data-ask-remove]').addEventListener('click', async () => {
+                    await removeLink(link.url);
+                    // Every row of it, were it saved in two lists.
+                    for (const other of document.querySelectorAll('[data-hub-list] li')) {
+                        if (linkPath(other.querySelector('a').href) === linkPath(link.url)) { other.remove(); }
+                    }
+                    shown();
+                });
+                li.classList.add('is-asking');
+                li.append(box);
+                box.querySelector('[data-ask-keep]').focus();
+            });
+            return li;
+        };
+        for (const box of boxes) {
+            box.querySelector('ul').append(...loadLinks(box.dataset.hubList).map(item));
+        }
+        shown();
     }
 
     // clubLink offers the clubs saved in this browser for entering a competition.
@@ -155,6 +264,14 @@
         const input = document.getElementById('club-admin');
         const clubs = loadLinks(linkKeys.clubs);
         if (!field || !input || clubs.length === 0) { return; }
+        // Someone with a club here: theirs comes first, and entering it is
+        // the page's main thing.
+        const newHere = document.querySelector('[data-new-club]');
+        if (newHere) {
+            field.closest('form').after(newHere);
+            newHere.querySelector('[data-new-club-go]').classList.remove('is-primary');
+            field.closest('form').querySelector('[data-enter-club]').classList.add('is-primary');
+        }
         const select = field.querySelector('select');
         for (const c of clubs) { select.append(new Option(c.name, c.url)); }
         select.append(new Option('Another club (paste its admin link)', ''));
@@ -253,6 +370,55 @@
         newLevelFromForm(own, form, url);
         // Open with nothing else in it (the help and the button), or with a level ticked.
         own.open = none || own.querySelector('input[name="custom"]:checked') !== null;
+    }
+
+    // pairOpens puts the forms of two buttons that sit side by side
+    // (data-opens-pair: Enter a member, Take a member out) under both, one
+    // open at a time. Without this script each opens under its own button.
+    function pairOpens() {
+        for (const pair of document.querySelectorAll('[data-opens-pair]')) {
+            const all = [...pair.querySelectorAll(':scope > details')];
+            if (all.length < 2) { continue; }
+            const forms = all.map((d) => d.querySelector(':scope > .comp-opens-form'));
+            pair.append(...forms);
+            all.forEach((d, i) => {
+                forms[i].hidden = !d.open;
+                d.addEventListener('toggle', () => {
+                    forms[i].hidden = !d.open;
+                    if (d.open) { all.forEach((o) => { if (o !== d) { o.open = false; } }); }
+                });
+            });
+        }
+    }
+
+    // tickAll gives each group of levels a button ticking every one of them,
+    // or unticking them once they all are, and says how many are ticked. It
+    // runs after anything that ticks boxes as the page loads.
+    function tickAll() {
+        for (const row of document.querySelectorAll('[data-tick-all]')) {
+            const boxes = [...row.parentElement.querySelectorAll(':scope > label > input[type="checkbox"]')];
+            const button = row.querySelector('button');
+            const count = row.querySelector('span');
+            const say = () => {
+                const ticked = boxes.filter((b) => b.checked).length;
+                button.textContent = ticked === boxes.length ? 'Untick all' : `Tick all ${boxes.length}`;
+                count.textContent = `${ticked} ticked`;
+            };
+            button.addEventListener('click', () => {
+                const on = !boxes.every((b) => b.checked);
+                for (const b of boxes) {
+                    if (b.checked === on) { continue; }
+                    b.checked = on;
+                    b.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            row.parentElement.addEventListener('change', say);
+            row.closest('form')?.addEventListener('reset', () => setTimeout(say));
+            // The browser can put ticks back after going back to the page.
+            window.addEventListener('pageshow', say);
+            row.hidden = false;
+            say();
+        }
     }
 
     // newLevelFromForm wires "+ New level": the form is kept as a draft and the
@@ -1313,6 +1479,11 @@
                     if (show && row.counted) { shown++; }
                 }
                 if (filters.length > 0) { count(every(list), words); }
+                // A heading among the rows says how the whole list is laid
+                // out, so it goes while the list is searched or filtered.
+                for (const head of list.querySelectorAll('[data-list-unfiltered]')) {
+                    head.hidden = words.length > 0 || chosen.length > 0;
+                }
                 if (!form) { drawChips(chosen); }
                 const filtered = words.length > 0 || chosen.length > 0;
                 // Rows still folded away (lazyRows) count, unfiltered.
@@ -1529,6 +1700,8 @@
         joinedHere();
         newCompetition();
         ownLevels(document.getElementById('own-levels-change'), document.getElementById('levels-change'), location.pathname);
+        tickAll();
+        pairOpens();
         hub();
         clubLink();
         partnerLink();

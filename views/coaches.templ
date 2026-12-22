@@ -142,6 +142,10 @@ type CoachCompetition struct {
 	Rows        []CoachRow
 	Waiting     int    // entries not signed off
 	Cannot      string // why they can't sign off for it (not approved), if they can't
+	// ToSignOff are the entries waiting for this coach's answer now, the
+	// first rows; SignOffFirst opens the first, to go through them.
+	ToSignOff    int
+	SignOffFirst string
 	MyLinks
 	Late        []CoachLate // late changes to sign off
 }
@@ -178,11 +182,17 @@ templ CoachHome(p CoachPage) {
 			<div class="box" data-list-group>
 				<h2 class="title is-6 mb-1">
 					{ c.Competition.Name }
-					if c.Waiting > 0 && p.SignsOff && c.Cannot == "" {
+					// With the button below, the count is on it.
+					if c.ToSignOff == 0 && c.Waiting > 0 && p.SignsOff && c.Cannot == "" && c.Competition.SignoffsOpen {
 						@StateChip(Attention, strconv.Itoa(c.Waiting)+" to sign off")
 					}
 				</h2>
 				@competitionFacts(c.Competition)
+				if c.ToSignOff > 0 {
+					<div class="mb-4">
+						<a class="button is-primary comp-phone-wide" href={ templ.SafeURL(c.SignOffFirst) }>Sign off the { strconv.Itoa(c.ToSignOff) } waiting →</a>
+					</div>
+				}
 				@coachLates(c.Late)
 				@deskMessages(c.Desk)
 				@timelineLinks("", c.Timeline, c.Notify, "", c.Calendar)
@@ -201,7 +211,14 @@ templ CoachHome(p CoachPage) {
 								<tr><th>Member</th><th>Level</th><th>Problems</th><th>Sign-off</th></tr>
 							</thead>
 							<tbody>
-								for _, r := range c.Rows {
+								// Those waiting for this coach come first.
+								if c.ToSignOff > 0 {
+									@coachGroupRow(strconv.Itoa(c.ToSignOff) + " waiting for you")
+								}
+								for i, r := range c.Rows {
+									if i > 0 && i == c.ToSignOff {
+										@coachGroupRow("The rest")
+									}
 									<tr { r.List.Attrs()... }>
 										<td><a href={ templ.SafeURL(r.Open) }>{ r.Member }</a></td>
 										<td data-label="Level">
@@ -241,6 +258,12 @@ templ CoachHome(p CoachPage) {
 	}
 }
 
+// coachGroupRow is a heading among a coach's rows, gone while the list is
+// searched or filtered (listTools).
+templ coachGroupRow(text string) {
+	<tr class="comp-group-row" data-list-unfiltered><th colspan="4">{ text }</th></tr>
+}
+
 // SignoffPage is a coach looking at one entry to sign it off: a club's
 // member's (with a coach link) or an individual's (with a sign-off link).
 type SignoffPage struct {
@@ -256,6 +279,9 @@ type SignoffPage struct {
 	Problems    []string
 	Cannot      string // why they can't sign it off, if they can't
 	Notice      string // what was just done
+	// Skip is set while a coach goes through those waiting (Sign off the 6
+	// waiting): where this one is left for later.
+	Skip string
 	// Held says the entry shown is what the competition holds, and is posted
 	// back, so a form from before it changed isn't taken for it. Unsent is
 	// what the member changed it to, which can't be signed off: its line, who
@@ -288,6 +314,9 @@ templ signoffForm(p SignoffPage) {
 		<div class="buttons">
 			<button class="button is-small is-primary" type="submit" name="signed" value="1">Sign off</button>
 			<button class="button is-small" type="submit" name="signed" value="0">Not yet</button>
+			if p.Skip != "" {
+				<a class="button is-small is-text" href={ templ.SafeURL(p.Skip) }>Skip this one</a>
+			}
 		</div>
 		<p class="help">If the entry changes after you sign it off, it needs signing off again.</p>
 	</form>

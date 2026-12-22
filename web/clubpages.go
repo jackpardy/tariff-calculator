@@ -88,6 +88,8 @@ func (p *competitionPages) registerClubs(mux *http.ServeMux) {
 	handle("POST /clubs/coach/{token}/members/{member}/competitions/{id}", p.signOff)
 	handle("GET /competitions/club/{token}", p.clubLink)
 	handle("POST /competitions/club/{token}", p.enterClub)
+	handle("GET /competitions/club/{token}/new", p.newClubFor)
+	handle("POST /competitions/club/{token}/new", p.createClubFor)
 	p.registerClubRoles(handle)
 }
 
@@ -101,26 +103,113 @@ func memberPath(token string) string { return "/clubs/member/" + token }
 // --- The comp sec ---
 
 func (p *competitionPages) newClub(w http.ResponseWriter, r *http.Request) {
-	render(w, r, views.NewClub("", nil))
+	render(w, r, views.NewClub(views.NewClubPage{Action: "/clubs"}))
 }
 
 func (p *competitionPages) createClub(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimSpace(r.FormValue("name"))
-	if err := competitions.CheckName("club", name); err != nil {
+	admin, ok := p.makeClub(w, r, views.NewClubPage{Action: "/clubs"})
+	if ok {
+		http.Redirect(w, r, clubPath(admin)+"?new=created", http.StatusSeeOther)
+	}
+}
+
+// makeClub creates the club the posted form names, within the hourly limit,
+// and returns its admin link's token; without a name, the form (page) comes
+// back saying so.
+func (p *competitionPages) makeClub(w http.ResponseWriter, r *http.Request, page views.NewClubPage) (string, bool) {
+	page.Name = strings.TrimSpace(r.FormValue("name"))
+	if err := competitions.CheckName("club", page.Name); err != nil {
+		page.Problems = sentences(err)
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		render(w, r, views.NewClub(name, sentences(err)))
-		return
+		render(w, r, views.NewClub(page))
+		return "", false
 	}
 	if !p.clubLimiter.allow(clientIP(r), p.now()) {
 		message(w, r, http.StatusTooManyRequests, "Too many clubs", "This address has created several clubs in the last hour. Please try again later.")
-		return
+		return "", false
 	}
-	_, admin, err := p.st.CreateClub(r.Context(), name)
+	_, admin, err := p.st.CreateClub(r.Context(), page.Name)
 	if err != nil {
 		failed(w, r, err)
+		return "", false
+	}
+	return admin, true
+}
+
+// newClubFor is the new club form from a competition's club link.
+func (p *competitionPages) newClubFor(w http.ResponseWriter, r *http.Request) {
+	c, ok := p.clubLinkCompetition(w, r)
+	if !ok {
 		return
 	}
-	http.Redirect(w, r, clubPath(admin)+"?new=created", http.StatusSeeOther)
+	render(w, r, views.NewClub(views.NewClubPage{Action: r.URL.Path, For: c.Name, Closed: !p.now().Before(c.Deadline), Live: c.Live(p.now())}))
+}
+
+// createClubFor makes a club from a competition's club link and enters it
+// there at once. The club is made even if the competition has since closed,
+// stopped taking entries or been deleted: its page says it wasn't entered,
+// and why (newClubFrom).
+func (p *competitionPages) createClubFor(w http.ResponseWriter, r *http.Request) {
+	c, err := p.st.CompetitionByClubLink(r.Context(), r.PathValue("token"))
+	gone, deleted := goneOf(err)
+	switch {
+	case deleted:
+		c = gone
+	case err != nil:
+		failed(w, r, err)
+		return
+	default:
+		feedbackAbout(r, c)
+	}
+	now := p.now()
+	// Paused since the form was shown: one not yet live takes clubs, as its
+	// club link does.
+	stopped := r.FormValue("live") == "1" && !c.Live(now)
+	enter := !deleted && !stopped && now.Before(c.Deadline)
+	admin, ok := p.makeClub(w, r, views.NewClubPage{Action: r.URL.Path, For: c.Name, Closed: !now.Before(c.Deadline), Live: c.Live(now)})
+	if !ok {
+		return
+	}
+	if enter {
+		// The club is made: whatever happens here, they must get its link.
+		club, err := p.st.ClubByAdmin(r.Context(), admin)
+		if err == nil {
+			err = p.st.AttachClub(r.Context(), club.ID, c.ID)
+		}
+		if err != nil {
+			log.Printf("Competition storage: %s: %v", r.Pattern, err)
+		}
+	}
+	http.Redirect(w, r, clubPath(admin)+"?new=created&from="+url.QueryEscape(c.ID), http.StatusSeeOther)
+}
+
+// newClubFrom is what became of entering a new club in the competition with
+// id, which its page says under its admin link; nil for no such competition.
+func (p *competitionPages) newClubFrom(ctx context.Context, club store.Club, token, id string) (*views.NewClubFor, error) {
+	c, err := p.st.CompetitionEvenDeleted(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	from := &views.NewClubFor{Competition: c.Name}
+	if c.Deleted() {
+		from.Why = "its organiser has deleted it."
+		return from, nil
+	}
+	entered, err := p.st.ClubEntered(ctx, club.ID, c.ID)
+	switch {
+	case err != nil:
+		return nil, err
+	case entered:
+		from.Href = clubCompetitionPath(token, c.ID)
+	case !p.now().Before(c.Deadline):
+		from.Why = "entries have closed."
+	default:
+		from.Why = "it isn't taking entries at the moment. Open its club link again later to enter."
+	}
+	return from, nil
 }
 
 // clubAdmin is the club a club link opens (the club admin's or one with a
@@ -206,6 +295,12 @@ func (p *competitionPages) renderClubWith(w http.ResponseWriter, r *http.Request
 		page.AdminLink = origin(r) + base
 	}
 	var err error
+	if id := r.URL.Query().Get("from"); id != "" && page.New == "created" {
+		if page.From, err = p.newClubFrom(r.Context(), club, token, id); err != nil {
+			failed(w, r, err)
+			return
+		}
+	}
 	switch section {
 	case clubCompetitions:
 		err = p.clubCompetitionsPart(r, club, &page)
