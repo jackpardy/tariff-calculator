@@ -40,7 +40,8 @@ var organiser = Link{Name: "Organiser", Kind: LinkOrganiser}
 // AdminLink is the competition an admin link opens, with which link it is:
 // the organiser's or an extra one. A personal link's Via to the competition
 // (for the organiser's) or to the extra link opens it while the person has
-// that link, as it is now, on their page (ADR 0010).
+// that link, as it is now, on their page (ADR 0010). A deleted competition
+// is a DeletedError, with which link it is.
 func (s *Store) AdminLink(ctx context.Context, token string) (Competition, Link, error) {
 	if personal, id, ok := splitVia(token); ok {
 		return s.adminVia(ctx, personal, id)
@@ -48,6 +49,9 @@ func (s *Store) AdminLink(ctx context.Context, token string) (Competition, Link,
 	c, err := s.CompetitionByAdmin(ctx, token)
 	if err == nil {
 		return c, organiser, nil
+	}
+	if errors.Is(err, ErrDeleted) {
+		return Competition{}, organiser, err
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return Competition{}, Link{}, err

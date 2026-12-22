@@ -179,7 +179,8 @@ var dayMarks = []string{"flight_times", "checkins", "scratch_clears", "official_
 // RestartDay starts a competition's days again from day (a date): its
 // date, and the deadlines and times that go with it, move by as many days,
 // and what was marked on the day is cleared, in one transaction. Its links,
-// entries, timetable and messages stay.
+// entries, timetable and messages stay; if someone had deleted it, it's
+// back.
 func (s *Store) RestartDay(ctx context.Context, competitionID string, day time.Time) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		var date string
@@ -200,7 +201,8 @@ func (s *Store) RestartDay(ctx context.Context, competitionID string, day time.T
 			}
 		}
 		moved := competitions.Competition{Date: to.Format(competitions.DateLayout)}
-		if _, err := tx.ExecContext(ctx, `UPDATE competitions SET date = $1, deadline = $2, live_at = $3, changes_until = $4, signoffs_until = $5, delete_after = $6 WHERE id = $7`,
+		if _, err := tx.ExecContext(ctx, `UPDATE competitions SET date = $1, deadline = $2, live_at = $3, changes_until = $4, signoffs_until = $5, delete_after = $6,
+			deleted_at = '', deleted_by = '', delete_asked_at = '', delete_asked_why = '' WHERE id = $7`,
 			moved.Date, times[0], times[1], times[2], times[3], moved.DeleteAfter().Format(timeLayout), competitionID); err != nil {
 			return err
 		}

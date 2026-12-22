@@ -108,16 +108,17 @@ type PairEntry struct {
 
 // pairEntries are confirmed synchro entries whose partner meets cond, a
 // condition on a row's partner_member or partner_entry written with %[1]s
-// for the row: clubs' entries, then individuals'.
+// for the row: clubs' entries, then individuals'. Those in a competition its
+// organiser deleted are left out.
 func (s *Store) pairEntries(ctx context.Context, cond string, args ...any) ([]PairEntry, error) {
 	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`SELECT me.competition_id, me.entry, m.name, c.name, me.member_id, COALESCE(me.partner_member, ''), COALESCE(me.partner_entry, ''),
 			COALESCE((SELECT e.id FROM entries e WHERE e.member_id = me.member_id AND e.competition_id = me.competition_id AND e.discipline = me.discipline), ''),
 			COALESCE(me.signed_at, ''), me.signed_by
 		FROM member_entries me JOIN members m ON m.id = me.member_id JOIN clubs c ON c.id = m.club_id
-		WHERE me.partner_confirmed AND %[1]s
+		WHERE me.partner_confirmed AND me.competition_id NOT IN (SELECT id FROM competitions WHERE deleted_at <> '') AND %[1]s
 		UNION ALL
 		SELECT e.competition_id, e.entry, e.gymnast, '', '', COALESCE(e.partner_member, ''), COALESCE(e.partner_entry, ''), e.id, COALESCE(e.signed_at, ''), e.signed_by
-		FROM entries e WHERE e.individual AND e.partner_confirmed AND e.removal <> 'withdrawn' AND %[2]s`, fmt.Sprintf(cond, "me"), fmt.Sprintf(cond, "e")), args...)
+		FROM entries e WHERE e.individual AND e.partner_confirmed AND e.removal <> 'withdrawn' AND e.competition_id NOT IN (SELECT id FROM competitions WHERE deleted_at <> '') AND %[2]s`, fmt.Sprintf(cond, "me"), fmt.Sprintf(cond, "e")), args...)
 	if err != nil {
 		return nil, err
 	}

@@ -273,7 +273,7 @@ func TestRemovedStayMigrates(t *testing.T) {
 	s.now = func() time.Time { return now }
 	c, _, _ := s.CreateCompetition(ctx, competition())
 	club, _, _ := s.CreateClub(ctx, "UCD")
-	must(t, s.AttachClub(ctx, club.ID, c.ID))
+	attachOld(t, s, club.ID, c.ID)
 	a, _, _ := s.Join(ctx, club.ID, "A")
 	ann, _, _ := s.CreateCoach(ctx, club.ID, "Ann")
 	data, _ := json.Marshal(entry("A"))

@@ -330,9 +330,8 @@ func (s *Store) RemoveMember(ctx context.Context, clubID, memberID, who string) 
 // Attaching again does nothing.
 func (s *Store) AttachClub(ctx context.Context, clubID, competitionID string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		var exists int
-		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM competitions WHERE id = $1`, competitionID).Scan(&exists); err != nil {
-			return notFound(err)
+		if err := there(ctx, tx, competitionID); err != nil {
+			return err
 		}
 		now := s.stamp()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO club_competitions (club_id, competition_id, attached_at) VALUES ($1, $2, $3)
@@ -343,11 +342,24 @@ func (s *Store) AttachClub(ctx context.Context, clubID, competitionID string) er
 	})
 }
 
-// ClubCompetitions are the competitions a club is entered in, soonest first.
+// ClubCompetitions are the competitions a club is entered in, soonest
+// first, but those their organiser deleted (ClubDeleted).
 func (s *Store) ClubCompetitions(ctx context.Context, clubID string) ([]Competition, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+"c."+strings.ReplaceAll(competitionColumns, ", ", ", c.")+`
-		FROM competitions c JOIN club_competitions cc ON cc.competition_id = c.id
-		WHERE cc.club_id = $1 ORDER BY c.date, c.name`, clubID)
+	return s.competitionsWhere(ctx, clubCompetitions+` AND c.deleted_at = '' ORDER BY c.date, c.name`, clubID)
+}
+
+// ClubDeleted are the competitions a club is entered in that their organiser
+// deleted, while they can be put back, soonest first.
+func (s *Store) ClubDeleted(ctx context.Context, clubID string) ([]Competition, error) {
+	return s.competitionsWhere(ctx, clubCompetitions+` AND c.deleted_at <> '' ORDER BY c.date, c.name`, clubID)
+}
+
+const clubCompetitions = `FROM competitions c JOIN club_competitions cc ON cc.competition_id = c.id WHERE cc.club_id = $1`
+
+// competitionsWhere are the competitions a query finds, given from its FROM,
+// which calls the table c.
+func (s *Store) competitionsWhere(ctx context.Context, from string, args ...any) ([]Competition, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+"c."+strings.ReplaceAll(competitionColumns, ", ", ", c.")+` `+from, args...)
 	if err != nil {
 		return nil, err
 	}

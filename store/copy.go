@@ -60,6 +60,9 @@ func (s *Store) CopyCompetition(ctx context.Context, fromID, name, date string, 
 		if err != nil {
 			return err
 		}
+		if from.Deleted() {
+			return &DeletedError{Competition: from}
+		}
 		if rehearsal && (from.Rehearsal() || from.SetupKept()) {
 			return errors.New("only a competition with its entries can be copied for a rehearsal")
 		}

@@ -44,6 +44,15 @@ type Competition struct {
 	// people are; Extended a rehearsal copy kept 30 days longer.
 	SetupKeptAt, DeletesAt time.Time
 	Extended               bool
+	// DeletedAt is when its organiser deleted it (zero if they haven't) and
+	// DeletedBy which link did; DeleteAskedAt when they asked for it to be
+	// deleted now, and DeleteAskedWhy why; PutBackAt when it was last put
+	// back, until the admin link is replaced (deleted.go).
+	DeletedAt      time.Time
+	DeletedBy      string
+	DeleteAskedAt  time.Time
+	DeleteAskedWhy string
+	PutBackAt      time.Time
 }
 
 // CreateCompetition stores a validated competition and returns it with its
@@ -93,10 +102,11 @@ type MadeCompetition struct {
 }
 
 // MadeCompetitions are the competitions there are, newest first, for the
-// maintainer's page: all but a sandbox copy's, which its seed made.
+// maintainer's page: all but a sandbox copy's, which its seed made, and
+// those deleted, which it lists apart (DeletedCompetitions).
 func (s *Store) MadeCompetitions(ctx context.Context) ([]MadeCompetition, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, name, date, created_at, made_as, copied_from, setup_kept_at <> '' FROM competitions
-		WHERE id NOT IN (SELECT id FROM sandbox_items WHERE kind = 'competition')
+		WHERE deleted_at = '' AND id NOT IN (SELECT id FROM sandbox_items WHERE kind = 'competition')
 		ORDER BY created_at DESC, rowid DESC`)
 	if err != nil {
 		return nil, err
@@ -115,15 +125,15 @@ func (s *Store) MadeCompetitions(ctx context.Context) ([]MadeCompetition, error)
 	return out, rows.Err()
 }
 
-const competitionColumns = `id,club_token, individual_token, name, date, deadline, individuals, levels, created_at, video, signoff, split, timetable, events, officials, levels_ordered, approve_coaches, coach_levels, published_timetable, live_at, notify_due, notify_no_wait, fees, limits, late, changes_until, signoffs_until, messages, clubs_send, made_as, copied_from, setup_kept_at, delete_after, extended`
+const competitionColumns = `id,club_token, individual_token, name, date, deadline, individuals, levels, created_at, video, signoff, split, timetable, events, officials, levels_ordered, approve_coaches, coach_levels, published_timetable, live_at, notify_due, notify_no_wait, fees, limits, late, changes_until, signoffs_until, messages, clubs_send, made_as, copied_from, setup_kept_at, delete_after, extended, deleted_at, deleted_by, delete_asked_at, delete_asked_why, put_back_at`
 
 // scanCompetition reads a row of competitionColumns.
 func scanCompetition(row interface{ Scan(...any) error }) (Competition, error) {
 	var c Competition
-	var deadline, levels, created, video, liveAt, notifyDue, fees, limits, late, changesUntil, signoffsUntil, kept, deletes string
+	var deadline, levels, created, video, liveAt, notifyDue, fees, limits, late, changesUntil, signoffsUntil, kept, deletes, deleted, asked, putBack string
 	var split, timetable, events, officials, coachLevels, publishedTimetable string
 	var ordered bool
-	if err := row.Scan(&c.ID, &c.ClubLink, &c.IndividualLink, &c.Name, &c.Date, &deadline, &c.Individuals, &levels, &created, &video, &c.Signoff, &split, &timetable, &events, &officials, &ordered, &c.ApproveCoaches, &coachLevels, &publishedTimetable, &liveAt, &notifyDue, &c.NoWait, &fees, &limits, &late, &changesUntil, &signoffsUntil, &c.Messages, &c.ClubsSend, &c.MadeAs, &c.CopiedFrom, &kept, &deletes, &c.Extended); err != nil {
+	if err := row.Scan(&c.ID, &c.ClubLink, &c.IndividualLink, &c.Name, &c.Date, &deadline, &c.Individuals, &levels, &created, &video, &c.Signoff, &split, &timetable, &events, &officials, &ordered, &c.ApproveCoaches, &coachLevels, &publishedTimetable, &liveAt, &notifyDue, &c.NoWait, &fees, &limits, &late, &changesUntil, &signoffsUntil, &c.Messages, &c.ClubsSend, &c.MadeAs, &c.CopiedFrom, &kept, &deletes, &c.Extended, &deleted, &c.DeletedBy, &asked, &c.DeleteAskedWhy, &putBack); err != nil {
 		return Competition{}, notFound(err)
 	}
 	if publishedTimetable != "" {
@@ -173,6 +183,7 @@ func scanCompetition(row interface{ Scan(...any) error }) (Competition, error) {
 	c.Deadline, c.CreatedAt, c.LiveAt, c.NotifyDue = parseTime(deadline), parseTime(created), parseTime(liveAt), parseTime(notifyDue)
 	c.ChangesUntil, c.SignoffsUntil = parseTime(changesUntil), parseTime(signoffsUntil)
 	c.SetupKeptAt, c.DeletesAt = parseTime(kept), parseTime(deletes)
+	c.DeletedAt, c.DeleteAskedAt, c.PutBackAt = parseTime(deleted), parseTime(asked), parseTime(putBack)
 	// The timetables leave out what's planned for an event no longer offered.
 	for _, t := range []*competitions.Schedule{c.Timetable, c.Published} {
 		if t != nil {
@@ -182,17 +193,19 @@ func scanCompetition(row interface{ Scan(...any) error }) (Competition, error) {
 	return c, nil
 }
 
-// competitionBy finds a competition by one of its links' hashes.
+// competitionBy finds a competition by one of its links' hashes; a
+// DeletedError for a deleted one.
 func (s *Store) competitionBy(ctx context.Context, column, token string) (Competition, error) {
-	return scanCompetition(s.db.QueryRowContext(ctx,
-		`SELECT `+competitionColumns+` FROM competitions WHERE `+column+` = $1`, hash(token)))
+	return notDeleted(scanCompetition(s.db.QueryRowContext(ctx,
+		`SELECT `+competitionColumns+` FROM competitions WHERE `+column+` = $1`, hash(token))))
 }
 
 // sharedLink finds a competition by its club or individual link: never a
-// rehearsal copy or a kept set-up, which nobody enters.
+// rehearsal copy or a kept set-up, which nobody enters, and a DeletedError
+// for a deleted one.
 func (s *Store) sharedLink(ctx context.Context, column, token string) (Competition, error) {
-	return scanCompetition(s.db.QueryRowContext(ctx,
-		`SELECT `+competitionColumns+` FROM competitions WHERE `+column+` = $1 AND made_as <> 'rehearsal' AND setup_kept_at = ''`, hash(token)))
+	return notDeleted(scanCompetition(s.db.QueryRowContext(ctx,
+		`SELECT `+competitionColumns+` FROM competitions WHERE `+column+` = $1 AND made_as <> 'rehearsal' AND setup_kept_at = ''`, hash(token))))
 }
 
 // CompetitionByAdmin is the competition an admin link opens.
@@ -209,37 +222,24 @@ func (s *Store) CompetitionByClubLink(ctx context.Context, token string) (Compet
 // while it takes individual entries.
 func (s *Store) CompetitionByIndividualLink(ctx context.Context, token string) (Competition, error) {
 	c, err := s.sharedLink(ctx, "individual_hash", token)
-	if err == nil && !c.Individuals {
+	var gone *DeletedError
+	if err == nil && !c.Individuals || errors.As(err, &gone) && !gone.Competition.Individuals {
 		return Competition{}, ErrNotFound
 	}
 	return c, err
 }
 
-// Competition is a competition by id.
+// Competition is a competition by id; a DeletedError for a deleted one
+// (CompetitionEvenDeleted finds those too).
 func (s *Store) Competition(ctx context.Context, id string) (Competition, error) {
-	return scanCompetition(s.db.QueryRowContext(ctx,
-		`SELECT `+competitionColumns+` FROM competitions WHERE id = $1`, id))
+	return notDeleted(s.CompetitionEvenDeleted(ctx, id))
 }
 
-// ReplaceCompetitionAdmin gives a competition a new admin link, which ends the old one.
+// ReplaceCompetitionAdmin gives a competition a new admin link, which ends
+// the old one: after it's put back, what the organiser is asked to do.
 func (s *Store) ReplaceCompetitionAdmin(ctx context.Context, id string) (string, error) {
 	admin := newToken()
-	return admin, affected(s.db.ExecContext(ctx, `UPDATE competitions SET admin_hash = $1 WHERE id = $2`, hash(admin), id))
-}
-
-// DeleteCompetition deletes a competition and everything entered for it,
-// with the ties to its admin and helper links on people's pages.
-func (s *Store) DeleteCompetition(ctx context.Context, id string) error {
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		if err := affected(tx.ExecContext(ctx, `DELETE FROM competitions WHERE id = $1`, id)); err != nil {
-			return err
-		}
-		return dropTies(ctx, tx)
-	})
-	if err == nil {
-		s.db.forget(id)
-	}
-	return err
+	return admin, affected(s.db.ExecContext(ctx, `UPDATE competitions SET admin_hash = $1, put_back_at = '' WHERE id = $2`, hash(admin), id))
 }
 
 // Entry is the competition's copy of an entry, as a club sent it or an
@@ -643,10 +643,14 @@ const (
 )
 
 // open reads when a competition's entries open and close in a transaction,
-// failing with ErrNotOpen before it goes live (or while it's paused) and
+// failing with a DeletedError while it's deleted, ErrNotOpen before it goes live
+// (or while it's paused) and
 // ErrClosed once what's asked for has closed: new entries at the deadline,
 // changes and sign-offs at theirs, if later.
 func (s *Store) open(ctx context.Context, tx *sql.Tx, competitionID string, what int) error {
+	if err := there(ctx, tx, competitionID); err != nil {
+		return err
+	}
 	var deadline, liveAt, changesUntil, signoffsUntil string
 	if err := tx.QueryRowContext(ctx, `SELECT deadline, live_at, changes_until, signoffs_until FROM competitions WHERE id = $1`, competitionID).
 		Scan(&deadline, &liveAt, &changesUntil, &signoffsUntil); err != nil {
@@ -906,7 +910,8 @@ func deleteIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]st
 
 // DeleteExpired deletes the people of competitions past their retention
 // date, keeping their set-up (keepSetups), and deletes rehearsal copies and
-// kept set-ups past theirs, clubs unused
+// kept set-ups past theirs, competitions their organiser deleted (GoneAt),
+// clubs unused
 // for ClubRetentionMonths (ADR 0011 Decision 7), with everything they hold,
 // and individuals with no entries left who were made
 // competitions.RetentionDays ago. It returns how many competitions (or
@@ -915,12 +920,13 @@ func (s *Store) DeleteExpired(ctx context.Context) (comps, clubs int64, err erro
 	now := s.now()
 	var deleted []string
 	err = s.tx(ctx, func(tx *sql.Tx) error {
-		// A rehearsal copy, a kept set-up and the sandbox's competitions go
-		// whole; any other keeps its set-up, its people deleted.
+		// A rehearsal copy, a kept set-up, one its organiser deleted and the
+		// sandbox's competitions go whole; any other keeps its set-up, its
+		// people deleted.
 		var err error
-		deleted, err = deleteIDs(ctx, tx, `DELETE FROM competitions WHERE delete_after <= $1
-			AND (made_as = 'rehearsal' OR setup_kept_at <> '' OR id IN (SELECT id FROM sandbox_items WHERE kind = 'competition'))
-			RETURNING id`, now.Format(timeLayout))
+		deleted, err = deleteIDs(ctx, tx, `DELETE FROM competitions WHERE (deleted_at <> '' AND deleted_at <= $2) OR (delete_after <= $1
+			AND (made_as = 'rehearsal' OR setup_kept_at <> '' OR deleted_at <> '' OR id IN (SELECT id FROM sandbox_items WHERE kind = 'competition')))
+			RETURNING id`, now.Format(timeLayout), now.AddDate(0, 0, -DeletedDays).Format(timeLayout))
 		if err != nil {
 			return err
 		}

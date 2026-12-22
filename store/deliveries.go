@@ -126,20 +126,25 @@ func scanDelivery(row interface{ Scan(...any) error }) (Delivery, error) {
 	return d, nil
 }
 
+// sendable is the condition on a delivery for it to go: about no
+// competition, or one that's there and not deleted. One waiting when its
+// competition is deleted waits on (PutBack).
+const sendable = `(competition_id = '' OR EXISTS (SELECT 1 FROM competitions c WHERE c.id = deliveries.competition_id AND c.deleted_at = ''))`
+
 // TakeDelivery takes the next delivery due, marking it being sent and
 // counting the try; false when none is due.
 func (s *Store) TakeDelivery(ctx context.Context) (Delivery, bool, error) {
 	// A read first: a transaction takes the write lock, which a worker
 	// finding nothing to send shouldn't.
 	var due int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM deliveries WHERE state = $1 AND next_at <= $2`, deliveryWaiting, s.stamp()).Scan(&due); err != nil || due == 0 {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM deliveries WHERE state = $1 AND next_at <= $2 AND `+sendable, deliveryWaiting, s.stamp()).Scan(&due); err != nil || due == 0 {
 		return Delivery{}, false, err
 	}
 	var d Delivery
 	found := false
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		d, err = scanDelivery(tx.QueryRowContext(ctx, `SELECT `+deliveryColumns+` FROM deliveries WHERE state = $1 AND next_at <= $2 ORDER BY next_at, made_at, rowid LIMIT 1`,
+		d, err = scanDelivery(tx.QueryRowContext(ctx, `SELECT `+deliveryColumns+` FROM deliveries WHERE state = $1 AND next_at <= $2 AND `+sendable+` ORDER BY next_at, made_at, rowid LIMIT 1`,
 			deliveryWaiting, s.stamp()))
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -158,7 +163,7 @@ func (s *Store) TakeDelivery(ctx context.Context) (Delivery, bool, error) {
 // NextDelivery is when the next delivery waiting is due; false for none.
 func (s *Store) NextDelivery(ctx context.Context) (time.Time, bool, error) {
 	var at sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT MIN(next_at) FROM deliveries WHERE state = $1`, deliveryWaiting).Scan(&at); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT MIN(next_at) FROM deliveries WHERE state = $1 AND `+sendable, deliveryWaiting).Scan(&at); err != nil {
 		return time.Time{}, false, err
 	}
 	if !at.Valid {
@@ -170,7 +175,7 @@ func (s *Store) NextDelivery(ctx context.Context) (time.Time, bool, error) {
 // DeliveriesDue is how many deliveries are due now or being sent.
 func (s *Store) DeliveriesDue(ctx context.Context) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM deliveries WHERE state = $1 OR (state = $2 AND next_at <= $3)`,
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM deliveries WHERE state = $1 OR (state = $2 AND next_at <= $3 AND `+sendable+`)`,
 		deliverySending, deliveryWaiting, s.stamp()).Scan(&n)
 	return n, err
 }
@@ -301,9 +306,10 @@ func (s *Store) SubscriberName(ctx context.Context, sub Subscription) string {
 }
 
 // DueChanges are the competitions whose waiting changes are due, with
-// their baselines. Nothing is cleared until ToldChanges.
+// their baselines. Nothing is cleared until ToldChanges. A deleted one's
+// wait: if it's put back, they're told as they then are.
 func (s *Store) DueChanges(ctx context.Context) ([]Due, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, notify_baseline FROM competitions WHERE notify_due <> '' AND notify_due <= $1`, s.stamp())
+	rows, err := s.db.QueryContext(ctx, `SELECT id, notify_baseline FROM competitions WHERE notify_due <> '' AND notify_due <= $1 AND deleted_at = ''`, s.stamp())
 	if err != nil {
 		return nil, err
 	}

@@ -943,7 +943,7 @@ func TestMigrationKeepsEntries(t *testing.T) {
 		TRUE, '[{"ref":"builtin-level:bucs-l3"}]', '2027-01-01T00:00:00.000000Z', '2027-07-11T00:00:00.000000Z')`)
 	must(t, err)
 	club, _, _ := old.CreateClub(ctx, "UCD")
-	must(t, old.AttachClub(ctx, club.ID, c.ID))
+	attachOld(t, old, club.ID, c.ID)
 	var memberID string
 	must(t, old.db.QueryRow(`INSERT INTO members (id, club_id, token_hash, name, created_at) VALUES ('m1', $1, 'h', 'A', '2027-01-01T00:00:00.000000Z') RETURNING id`, club.ID).Scan(&memberID))
 	_, err = old.db.Exec(`INSERT INTO member_entries (member_id, competition_id, entry, updated_at) VALUES ('m1', $1, '{"gymnast":"A","level":"BUCS L3"}', '2027-01-01T00:00:00.000000Z')`, c.ID)

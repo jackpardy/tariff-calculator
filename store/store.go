@@ -1076,6 +1076,15 @@ var migrations = []string{
 	CREATE INDEX IF NOT EXISTS officials_entry ON officials (entry_id);
 	CREATE INDEX IF NOT EXISTS officials_club ON officials (club_id);
 	CREATE INDEX IF NOT EXISTS member_offers_competition ON member_offers (competition_id);`,
+	// 60: a competition its organiser deletes is kept 14 days, to put back
+	// (2026-12-22): when, and by which link; when they asked for it to be
+	// deleted now, and why; and when it was last put back, for the dashboard
+	// to say so until the admin link is replaced. Each is '' for never.
+	`ALTER TABLE competitions ADD COLUMN deleted_at TEXT NOT NULL DEFAULT '';
+	ALTER TABLE competitions ADD COLUMN deleted_by TEXT NOT NULL DEFAULT '';
+	ALTER TABLE competitions ADD COLUMN delete_asked_at TEXT NOT NULL DEFAULT '';
+	ALTER TABLE competitions ADD COLUMN delete_asked_why TEXT NOT NULL DEFAULT '';
+	ALTER TABLE competitions ADD COLUMN put_back_at TEXT NOT NULL DEFAULT '';`,
 }
 
 // migrationSteps are the parts of migrations that need Go, by version: run
