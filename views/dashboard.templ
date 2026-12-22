@@ -96,6 +96,8 @@ type DashboardRow struct {
 	Exercises         [2]string // a set routine's name, or a voluntary's difficulty
 	Met, Rules        int
 	Problems          []string
+	Words             string // the problems in a few words (competitions.Summary)
+	More              int    // how many the words leave out
 	Sent              string
 	Checked           bool
 	Note              string
@@ -863,7 +865,7 @@ func dashboardTools(d Dashboard) ListTools {
 		Options: []ListOption{{Value: "1", Label: "Problems only"}}})
 	t.Filters = append(t.Filters, yesNo("checked", "Checked", d.CheckedFilter, "Checked or not", "Checked", "Not checked"))
 	if d.Competition.Signoff {
-		t.Filters = append(t.Filters, yesNo("signedoff", "Signed off", d.SignedFilter, "Signed off or not", "Signed off", "Not signed off"))
+		t.Filters = append(t.Filters, signoffFilter(d.SignedFilter))
 	}
 	if d.Competition.Video != "" {
 		t.Filters = append(t.Filters, ListFilter{Key: "video", Label: "Video", Any: "Any video", Value: d.VideoFilter, Plain: true, Options: []ListOption{
@@ -903,6 +905,14 @@ func withoutFilter(d Dashboard, key string) string {
 // yesNo is a dashboard filter that's on, off or either.
 func yesNo(key, label, value, either, yes, no string) ListFilter {
 	return ListFilter{Key: key, Label: label, Any: either, Value: value, Plain: true, Options: []ListOption{{Value: "yes", Label: yes}, {Value: "no", Label: no}}}
+}
+
+// signoffFilter is the entries' sign-off filter: signed off, not, or of
+// those not, the ones waiting for a coach (not the ones a coach wants changed).
+func signoffFilter(value string) ListFilter {
+	f := yesNo("signedoff", "Signed off", value, "Signed off or not", "Signed off", "Not signed off")
+	f.Options = append(f.Options, ListOption{Value: "waiting", Label: "Waiting for a coach"})
+	return f
 }
 
 // problemsValue is the problems filter's value: "1" for problems only.
@@ -979,13 +989,16 @@ templ dashboardRow(d Dashboard, l DashboardLevel, r DashboardRow) {
 			if len(r.Problems) == 0 {
 				<span class="comp-none">–</span>
 			} else {
-				// Opens the entry, where its problems are listed.
-				<a href={ templ.SafeURL(d.Base + "/entries/" + r.ID + d.List + "#problems") } title={ r.Problems[0] }>
-					@StateChip(Attention, Count(len(r.Problems), "problem", "problems"))
+				// What's wrong in a few words, opening the entry, where its problems
+				// are listed; all of them in the tooltip.
+				<a href={ templ.SafeURL(d.Base + "/entries/" + r.ID + d.List + "#problems") } title={ strings.Join(r.Problems, "\n") }>
+					<span class="chip chip-state-attention comp-problem-chip">
+						<span class="comp-problem-words">{ r.Words }</span>
+						if r.More > 0 {
+							<span class="comp-problem-more">· +{ strconv.Itoa(r.More) } more</span>
+						}
+					</span>
 				</a>
-				// The first in words on a phone's card; on a wide screen, the chip
-				// alone keeps rows one line (the first is its tooltip).
-				<span class="comp-problem-first">{ r.Problems[0] }</span>
 			}
 		</td>
 		<td data-label="Sent">{ r.Sent }</td>

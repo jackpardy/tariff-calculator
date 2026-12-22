@@ -733,6 +733,7 @@ details[open] > summary.comp-opens-button::after { transform: rotate(180deg); }
 .comp-entries td:nth-child(6) { white-space: nowrap; min-width: 0; }
 .comp-entries tr.has-problems td:nth-child(6) { color: inherit; }
 .comp-entries td.comp-problem-cell { white-space: normal; min-width: 12rem; }
+.comp-problem-chip { flex-wrap: wrap; }
 /* A routine's table: the number, notation and difficulty as narrow as they
    need, on one line; the name takes the rest. */
 .comp-skills td:first-child, .comp-skills td:nth-child(3), .comp-skills td:last-child { width: 1%; white-space: nowrap; }
@@ -1305,7 +1306,6 @@ input.input[type="date"], input.input[type="time"] { width: auto; max-width: 100
    staying in view as the rest scrolls, and a problem's chip alone so rows
    stay one line. */
 @media screen and (min-width: 769px) {
-  .comp-entries .comp-problem-first { display: none; }
   .comp-entries td.comp-stack-title, .comp-entries th.comp-stack-title { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #ededed; }
   .comp-entries.has-ticks td.comp-stack-tick, .comp-entries.has-ticks th:first-child { position: sticky; left: 0; z-index: 2; background: #fff; width: 2.25rem; min-width: 2.25rem; }
   .comp-entries.has-ticks td.comp-stack-title, .comp-entries.has-ticks th.comp-stack-title { left: 2.25rem; }
@@ -1316,6 +1316,8 @@ input.input[type="date"], input.input[type="time"] { width: auto; max-width: 100
   .comp-entries td[data-label="Club"] { white-space: normal; min-width: 7rem; }
   .comp-entries td[data-label="Coach"] { white-space: normal; min-width: 9rem; }
   .comp-entries td.comp-problem-cell { min-width: 0; }
+  /* The words of a long problem are cut short; how many more is always said. */
+  .comp-entries td .comp-problem-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 19rem; }
 }
 
 /* A notice that stays in sight while the page goes to where a change is. */

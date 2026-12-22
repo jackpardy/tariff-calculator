@@ -224,7 +224,7 @@ func TestIndividualEntry(t *testing.T) {
 
 	// The organiser sees it, checked, with its problems.
 	dash := do(t, h, http.MethodGet, admin, nil).Body.String()
-	if row := rowOf(t, dash, "C. Ryan"); !slices.Contains(row, "Gymnast · on their own") || !slices.Contains(row, "2 problems Second exercise: Exactly 10 elements (it has 2)") {
+	if row := rowOf(t, dash, "C. Ryan"); !slices.Contains(row, "Gymnast · on their own") || !slices.Contains(row, "2 elements, needs 10 · difficulty 1.1, needs at least 3.2") {
 		t.Errorf("the dashboard lists the entry as an individual's, with its problems: %q", row)
 	}
 	if problems := do(t, h, http.MethodGet, admin+"?problems=1", nil).Body.String(); !strings.Contains(problems, "C. Ryan") {

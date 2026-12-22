@@ -365,7 +365,7 @@ func (p *competitionPages) renderIndividualSignoff(w http.ResponseWriter, r *htt
 		failed(w, r, err)
 		return
 	}
-	withSignoff(&shown, storedSignoff(c.Competition, e))
+	shown.Signoff = storedSignoff(c.Competition, e)
 	page := views.SignoffPage{
 		Competition: summary(c, p.now()), Card: shown, Signoff: shown.Signoff,
 		Action: r.URL.Path, AskName: true, Name: name, Problems: problems,
