@@ -165,7 +165,7 @@ templ clubLinksBox(base string, links []ClubLinkView, roles []ClubRoleView) {
 				<form method="post" action={ templ.SafeURL(base + "/links") }>
 					<div class="field">
 						<label class="label is-small" for="new-link-name">Who it's for</label>
-						<input class="input is-small" id="new-link-name" name="name" required maxlength="60" placeholder="e.g. Mary Byrne"/>
+						<input class="input is-small" id="new-link-name" name="name" required maxlength="60" placeholder="e.g. Mary Byrne" { nameTyped... }/>
 					</div>
 					<div class="field">
 						<label class="label is-small" for="new-link-role">Role</label>

@@ -132,20 +132,42 @@ timetable's row of days by `dayPick`).
   (Bulma's `#7a7a7a` was 4.29:1), red is `#cc0f35`. `TestTextContrast`
   (`static/contrast_test.go`) checks these and the palette.
 - A chip is never under 12 px: `font-size: max(0.8em, 0.75rem)`.
-- On a phone everything tapped is big enough: small buttons 36 px tall, tick
-  boxes 20 px (24 px on the entries cards) in a 36 px row, a menu's rows
-  40 px, the way back 36 px. On the day's buttons are 40 px everywhere.
+- On a phone everything tapped is big enough: small buttons, fields and
+  dropdowns 36 px tall, tick boxes 20 px (24 px on the entries cards) in a
+  36 px row, a menu's rows 40 px, the way back 36 px, and the line that opens
+  a fold about 32 px. On the day's buttons are 40 px everywhere. A choice
+  (`comp-option`, `is-block`) has a line of its own, and all of it is tapped.
 
 # Fields and taps on an iPhone
 
-Safari on an iPhone zooms the page in, and leaves it so, when a field whose
-text is under 16px is tapped, and on a quick double tap. So `styles.css` gives
+Safari on an iPhone zooms the page in, and leaves it so, when a field typed in
+has text under 16px, and on a quick double tap. So `styles.css` gives
 small fields (`is-small`) 16px text there (`@supports
 (-webkit-touch-callout: none)`, which only Safari on a phone or tablet
 matches), and buttons, labels, summaries and the day's areas
 `touch-action: manipulation`. Pinching still zooms. A new field needs one of
-those classes or 16px text of its own. Tried in the iPhone simulator
-(2026-12-22, iOS 27.3).
+those classes or 16px text of its own; a dropdown doesn't, as it opens a menu
+without zooming.
+
+Three more things only Safari there does:
+
+- An empty date or time shows nothing, not even dashes, so it shrank to a
+  sliver: `styles.css` gives both a least width.
+- A button with no colour of its own is Apple's blue: it takes the text's.
+- A deferred script can run before the styles have come, when nothing has its
+  width yet, so `tables.js` measures again once the page has loaded (the
+  current tab was left out of sight).
+
+The keyboard changes a name or a skill it doesn't know to a word it does. A
+field for a person's or club's name takes `nameTyped`, and a search
+`searchTyped` (`views/typed.go`), which tell it not to.
+
+Every page, the organiser's too, is meant to be usable on a phone (the owner,
+2026-12-22), if not always as quick as on a laptop. All were gone through that
+day at 320 and 375 px and by hand in the iPhone simulator (iOS 27.3);
+`TestPagesFitAPhoneInABrowser` keeps the competition's and club's pages
+fitting: nothing past the edge with everything open, no choices run together
+on a line, nothing tapped under 28 px tall. A new page goes in its list.
 
 # Not found
 

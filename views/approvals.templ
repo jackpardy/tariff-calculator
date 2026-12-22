@@ -208,7 +208,7 @@ templ entryCoachBox(c EntryCoachView, open bool) {
 				}
 				<form method="post" action={ templ.SafeURL(c.Action) } enctype="multipart/form-data">
 					<div class="field">
-						<input class="input is-small" name="name" required maxlength="80" placeholder="Coach's name" aria-label="Coach's name"/>
+						<input class="input is-small" name="name" required maxlength="80" placeholder="Coach's name" aria-label="Coach's name" { nameTyped... }/>
 					</div>
 					<div class="field">
 						<div class="select is-small">

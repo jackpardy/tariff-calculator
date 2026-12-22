@@ -89,6 +89,15 @@ body {
 .view-menu-columns { display: flex; flex-direction: column; gap: 0.45rem; padding-bottom: 0.55rem; margin-bottom: 0.1rem; border-bottom: 1px solid var(--line); }
 .view-menu-columns label { font-weight: 600; }
 
+/* On a phone the bar's buttons are tall enough for a finger. */
+@media (max-width: 768px) {
+  .view-bar select, .view-bar button, .view-menu summary { box-sizing: border-box; min-height: 2.25rem; }
+  .view-menu summary { display: flex; align-items: center; }
+  .view-menu summary::after { white-space: pre; }
+  .view-back { padding: 0.35rem 0.5rem; margin-left: -0.25rem; }
+  .view-menu-panel label { min-height: 2rem; }
+}
+
 /* The screen. */
 #view {
   flex: 1;

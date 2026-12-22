@@ -374,7 +374,7 @@ templ LateSignoff(p LateSignoffPage) {
 				if p.AskName {
 					<div class="field">
 						<label class="label is-small" for="late-coach">Your name (coach)</label>
-						<input class="input is-small" id="late-coach" name="coach" required maxlength="80"/>
+						<input class="input is-small" id="late-coach" name="coach" required maxlength="80" { nameTyped... }/>
 					</div>
 				}
 				<div class="field">

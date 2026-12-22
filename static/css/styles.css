@@ -31,11 +31,16 @@
     height: 2.25em;
 }
 
-/* Safari on an iPhone zooms the page in, and leaves it so, when a field whose
-   text is under 16px is tapped, and on a quick double tap. So its small fields'
-   text is 16px, and two taps on a control are two taps. Pinching still zooms. */
+/* Safari on an iPhone zooms the page in, and leaves it so, when a field typed
+   in has text under 16px, and on a quick double tap. So its small fields' text
+   is 16px, and two taps on a control are two taps. Pinching still zooms. A
+   dropdown opens a menu without zooming, so it keeps its size. An empty date or
+   time shows nothing there, not even dashes, so it's given a width to be seen. */
 @supports (-webkit-touch-callout: none) {
-    .input.is-small, .textarea.is-small, .select.is-small select { font-size: 16px; }
+    .input.is-small:not([type="file"]), .textarea.is-small { font-size: 16px; }
+    input[type="date"] { min-width: 8.5rem; }
+    input[type="time"] { min-width: 5.5rem; }
+    :where(button) { color: inherit; } /* its own colour is Apple's blue */
 }
 button, .button, summary, label, #day-areas { touch-action: manipulation; }
 
@@ -167,6 +172,12 @@ a.tool-banner-name:hover { color: #fff; text-decoration: underline; }
     .tool-banner-note, .tool-banner-nav a[aria-current] { display: none; }
     .tool-banner-name { font-size: 1rem; }
     .tool-section { padding-top: 1rem; }
+}
+/* The narrowest phones: the same line, closer together. */
+@media screen and (max-width: 350px) {
+    .tool-banner .container { gap: 0.4rem; }
+    .tool-banner-name { font-size: 0.95rem; }
+    .tool-banner-nav { gap: 0.5rem; }
 }
 /* What just happened, with Undo where it can be taken back. */
 .tool-toast { display: flex; align-items: center; gap: 0.75rem; max-width: 28rem; padding: 0.75rem 2.5rem 0.75rem 1rem; }
@@ -632,8 +643,7 @@ details > summary.button::before, .routine-menu > summary::before { content: non
 
 /* --- Competition pages (views/competitions.templ) --- */
 .comp-page [hidden] { display: none !important; }
-.comp-deadline { display: flex; gap: 0.5rem; }
-.comp-live .comp-deadline { flex-wrap: wrap; } /* the button goes under the time on a narrow phone */
+.comp-deadline { display: flex; flex-wrap: wrap; gap: 0.5rem; } /* the button goes under the time on a narrow phone */
 .comp-level-group { margin-bottom: 0.4rem; }
 .comp-level-group summary { font-weight: 600; padding: 0.2rem 0; }
 .comp-level-order { margin: 0 0 0.4rem 0.75rem; }
@@ -685,6 +695,7 @@ details[open] > summary.comp-opens-button::after { transform: rotate(180deg); }
 /* A menu whose button is at the left (the entries page's Print, a person's
    Timetables and calendars) opens rightwards, so it stays on a phone's screen. */
 .comp-popup-left > .comp-popup-panel { left: 0; right: auto; }
+@media (max-width: 350px) { .comp-popup-left > .comp-popup-panel { min-width: 0; width: 12.5rem; } } /* not past the narrowest phone's edge */
 .buttons > .comp-popup { margin: 0 0.5rem 0.5rem 0; }
 .buttons > .comp-popup > .button { margin: 0; }
 /* A club's competition: where its entries stand, and sending them, above
@@ -695,17 +706,16 @@ details[open] > summary.comp-opens-button::after { transform: rotate(180deg); }
 .comp-send-note { display: block; color: #6b6b6b; font-size: 0.875rem; margin-top: 0.25rem; }
 .comp-send-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* A row's rare actions (a club's member: New link, Remove) behind its More
-   button, opening beneath it at the right of the row. */
-.comp-row-more { text-align: right; width: 1%; white-space: nowrap; }
+   button. They open over the rows below, as a menu, so the table's columns
+   don't move; on a phone, where rows are cards, beneath the button in the card. */
+.comp-row-more { position: relative; text-align: right; width: 1%; white-space: nowrap; }
 .comp-row-more .comp-opens-action { margin-bottom: 0; }
-.comp-row-more .comp-opens-form { margin: 0.25rem 0 0; padding: 0.1rem 0.75rem 0.1rem 0; border-left: 0; border-right: 3px solid #dbdbdb; }
-@media (max-width: 768px) { .comp-row-more { text-align: left; width: auto; } .comp-row-more .comp-opens-form { padding: 0.1rem 0 0.1rem 0.75rem; border-right: 0; border-left: 3px solid #dbdbdb; } }
-/* On a wide screen a row's More opens over the rows below, as a menu, so
-   the table's columns don't move when it opens. */
-@media (min-width: 769px) {
-  .comp-row-more { position: relative; }
-  .comp-row-more details[open] > .comp-opens-form { position: absolute; right: 0.5rem; top: 100%; z-index: 5; margin: 0; padding: 0.5rem 0.75rem;
-    background: #fff; border: 1px solid #dbdbdb; border-radius: 4px; box-shadow: 0 4px 12px rgba(10, 10, 10, 0.12); }
+.comp-row-more details[open] > .comp-opens-form { position: absolute; right: 0.5rem; top: 100%; z-index: 5; margin: 0; padding: 0.5rem 0.75rem;
+  background: #fff; border: 1px solid #dbdbdb; border-radius: 4px; box-shadow: 0 4px 12px rgba(10, 10, 10, 0.12); }
+@media (max-width: 768px) {
+  .comp-stack .comp-row-more { text-align: left; width: auto; }
+  .comp-stack .comp-row-more details[open] > .comp-opens-form { position: static; margin: 0.25rem 0 0; padding: 0.1rem 0 0.1rem 0.75rem;
+    border: 0; border-left: 3px solid #dbdbdb; border-radius: 0; box-shadow: none; }
 }
 /* The timetable's status card: published or not with its buttons, then what
    to look at in the flights and the officials, each a section of the card. */
@@ -801,10 +811,11 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .comp-leave-seat ol { margin-left: 1.25rem; }
 
 /* Simulation (views/simulate.templ) */
-.comp-sim-grid { display: grid; gap: 0.3rem; margin-bottom: 0.5rem; }
+.comp-sim-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; margin-bottom: 0.5rem; }
 .comp-sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
 .comp-sim-row > span:first-child { flex: 1 1 12rem; }
 .comp-sim-nums { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: nowrap; }
+@media (max-width: 480px) { .comp-sim-nums { flex-wrap: wrap; } }
 .comp-sim-table th { white-space: nowrap; }
 .comp-sim-table td { min-width: 11rem; vertical-align: top; }
 .comp-sim-table .buttons form { display: contents; }
@@ -977,6 +988,7 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 /* Everything to tap on On the day is at least 40px tall: it's tapped on a phone, in a
    hurry, between rows of names. Notify is a box of its own, set apart from the row's
    Here and Scratched so it isn't tapped by mistake. */
+#day-warnings > .notification { margin-bottom: 1rem; }
 .comp-day-tabs a, .comp-day-links .button, #day-areas .button, #day-warnings .button, .comp-tap-link { min-height: 2.5rem; }
 .comp-tap-link { display: inline-flex; align-items: center; }
 #day-areas .comp-checkin > summary, #day-areas .comp-correct > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-height: 2.5rem; }
@@ -1474,6 +1486,7 @@ form:has(input[name="to"][value="people"]:not(:checked)) .desk-to-people { displ
 /* A stacked table's number boxes sit beside their labels. */
 @media screen and (max-width: 768px) {
   table.comp-stack > tbody > tr > td > .comp-num { display: inline-block; width: 5rem; margin-left: 0.4rem; }
+  table.comp-panels.comp-stack > tbody > tr > td[data-label]::before { display: inline-block; min-width: 5.5rem; } /* the numbers in line */
 }
 /* A seat a discipline doesn't have: a dash on a wide screen, left out on a phone. */
 @media screen and (min-width: 769px) { .comp-panels td:empty::after { content: "—"; color: #999; } }
@@ -1538,6 +1551,17 @@ a.comp-tile:hover { border-color: #4a4a4a; color: #363636; }
   table.comp-entries.comp-stack > tbody > tr > td.comp-problem-cell { flex-basis: 100%; }
   table.comp-entries.comp-stack > tbody > tr > td[data-label]::before { font-weight: 500; color: #6b6b6b; }
   table.comp-entries.comp-stack > tbody > tr > td:has(> .comp-none:only-child) { display: none; }
+}
+
+/* On a phone, a person's card in the long lists of people and officials is
+   short too: the club beside the name, then what they do. */
+@media screen and (max-width: 768px) {
+  table.comp-who.comp-stack > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; }
+  table.comp-who.comp-stack > tbody > tr > td { width: auto; font-size: 0.875rem; }
+  table.comp-who.comp-stack > tbody > tr > td:first-child { font-size: 1rem; }
+  table.comp-who.comp-stack > tbody > tr > td[data-label="Club"] { color: #6b6b6b; }
+  table.comp-who.comp-stack > tbody > tr > td:is([data-label="What they do"], [data-label="Can do"]) { flex-basis: 100%; }
+  table.comp-who.comp-stack > tbody > tr > td:is([data-label="Club"], [data-label="What they do"], [data-label="Can do"])::before { content: none; }
 }
 
 /* A judge's qualifications: Add opens its form below, a dropdown of its
@@ -1629,11 +1653,28 @@ a.comp-tile:hover { border-color: #4a4a4a; color: #363636; }
 /* On a phone everything tapped is big enough for a finger: small buttons
    36px tall, tick boxes 20px in a row 36px tall, a menu's rows 40px. */
 @media screen and (max-width: 768px) {
-  .comp-page .button.is-small:not(.comp-list-clear) { min-height: 2.25rem; }
+  .button.is-small:not(.comp-list-clear), .buttons.are-small > .button { min-height: 2.25rem; }
+  .input.is-small, .select.is-small, .select.is-small select { height: 2.25rem; }
+  .comp-list-clear { min-height: 2.25rem; }
   .comp-page input[type="checkbox"], .comp-page input[type="radio"] { width: 1.25rem; height: 1.25rem; }
   .comp-page label.checkbox, .comp-page label.radio { min-height: 2.25rem; display: inline-flex; align-items: center; gap: 0.4em; }
+  /* A choice on a line of its own: the whole line is it, and words that run
+     on stay clear of the circle or box. */
+  .comp-page label.comp-option { display: flex; }
+  .comp-page label:is(.checkbox, .radio).is-block { position: relative; padding: 0.35rem 0 0 1.75rem; }
+  .comp-page label.is-block > input:is([type="checkbox"], [type="radio"]) { position: absolute; left: 0; top: 0.45rem; margin: 0; }
+  /* What folds is a line to tap, not a word (:where, so one with a height or
+     padding of its own keeps it). */
+  :where(.comp-page details) > summary { padding-block: 0.4rem; }
+  .comp-page details > summary.comp-dash-level-head { margin-block: 0; }
+  /* While a name is looked for, what it found is all that shows under the
+     search: not the notes on scratched gymnasts, nor how each area is running. */
+  body:has([data-list-tools="day-areas"] [data-list-search]:not(:placeholder-shown)) :is(#day-warnings, .comp-day-card > :not(h2, .comp-day-people)) { display: none; }
+  /* A card's name, to tap: the space round it is part of it. */
+  .comp-page table.comp-stack > tbody > tr > :is(td:first-child, td.comp-stack-title) > a { display: inline-block; padding: 0.4rem 0.75rem 0.4rem 0; margin-block: -0.4rem; }
   .comp-page .checkbox.comp-check { align-items: flex-start; padding-top: 0.4rem; }
   .comp-page .checkbox.comp-check input { margin-top: 0; }
+  .comp-page td[data-label] label.checkbox { min-width: 3rem; }
   .comp-page td.comp-stack-tick input { width: 1.5rem; height: 1.5rem; margin: 0.25rem; }
   .comp-popup-panel a { display: flex; align-items: center; min-height: 2.5rem; }
   .comp-table-menu-row, .comp-list-filter-panel .checkbox { min-height: 2.5rem; }

@@ -400,7 +400,7 @@ templ NewClub(p NewClubPage) {
 			}
 			<div class="field">
 				<label class="label" for="club-name">Club</label>
-				<input class="input" id="club-name" name="name" required maxlength="80" value={ p.Name } placeholder="e.g. UCD Trampoline Club"/>
+				<input class="input" id="club-name" name="name" required maxlength="80" value={ p.Name } placeholder="e.g. UCD Trampoline Club" { nameTyped... }/>
 			</div>
 			<button class="button is-primary" type="submit">Create club</button>
 		</form>
@@ -1069,7 +1069,7 @@ templ ClubCoaches(c ClubPage) {
 				@opens("", "", "Add a coach", len(c.Coaches) == 0) {
 					<form method="post" action={ templ.SafeURL(c.Base + "/coaches") } class="field has-addons">
 						<div class="control is-expanded">
-							<input class="input is-small" name="name" required maxlength="80" placeholder="Coach's name" aria-label="Coach's name"/>
+							<input class="input is-small" name="name" required maxlength="80" placeholder="Coach's name" aria-label="Coach's name" { nameTyped... }/>
 						</div>
 						<div class="control"><button class="button is-small" type="submit">Add coach</button></div>
 					</form>
@@ -1214,7 +1214,7 @@ templ ClubJoin(p JoinPage) {
 		<form method="post">
 			<div class="field">
 				<label class="label" for="member-name">Your name</label>
-				<input class="input" id="member-name" name="name" required maxlength="80" value={ p.Name } placeholder="As on the results"/>
+				<input class="input" id="member-name" name="name" required maxlength="80" value={ p.Name } placeholder="As on the results" { nameTyped... }/>
 			</div>
 			<button class="button is-primary" type="submit">Join</button>
 		</form>

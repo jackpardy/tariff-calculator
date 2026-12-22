@@ -112,7 +112,7 @@ templ tellOrganiser(t *TellOrganiser) {
 							<fieldset class="field mb-2">
 								<legend class="label is-small mb-1">About <span class="has-text-weight-normal has-text-grey">(optional: tick any; none is the competition generally)</span></legend>
 								if t.Search {
-									<input class="input is-small mb-1" type="search" placeholder="Find a gymnast or event" aria-label="Find a gymnast or event" data-tell-search/>
+									<input class="input is-small mb-1" type="search" placeholder="Find a gymnast or event" aria-label="Find a gymnast or event" data-tell-search { searchTyped... }/>
 								}
 								<div class="comp-tell-about">
 									for _, g := range t.About {

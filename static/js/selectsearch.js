@@ -23,6 +23,8 @@
             placeholder: select.dataset.searchSelect || 'Search',
         });
         input.setAttribute('aria-label', input.placeholder);
+        // A phone's keyboard leaves names as typed (views/typed.go).
+        for (const [k, v] of [['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false']]) { input.setAttribute(k, v); }
         const list = document.createElement('div');
         list.className = 'select-search-list';
         list.hidden = true;

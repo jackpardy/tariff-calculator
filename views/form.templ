@@ -104,6 +104,7 @@ templ picker(cats []catalog.Category) {
 			id="skill-search"
 			name="q"
 			autocomplete="off"
+			{ searchTyped... }
 			placeholder="Search, e.g. barani or 8 1 1 <"
 			x-model="query"
 			hx-get="/skill-search"
