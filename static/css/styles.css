@@ -865,6 +865,10 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .comp-flight-moves > details[open] { flex-basis: 100%; }
 .comp-flight-moves > .help { margin: 0; align-self: center; }
 .comp-flight-times .comp-setup-row > label { min-width: 4.75rem; }
+/* Its forms stay inside the card: an opened one may be narrower than its longest
+   choice, and Move a gymnast's two dropdowns take the card's width. */
+.comp-flight-moves > details, .comp-flight .comp-move-form .select, .comp-flight .comp-flight-actions, .comp-flight .comp-flight-actions .select { min-width: 0; }
+.comp-flight .comp-move-form .select, .comp-flight .comp-move-form .select select { width: 100%; }
 /* Setup's timings: an event's own row under its discipline's; Enter in a
    figure saves (comp-enter-saves, the form's first button, out of sight). */
 @media screen and (min-width: 769px) { .comp-timings .comp-timings-event > td:first-child { padding-left: 1.25rem; font-weight: 400; } }
