@@ -380,6 +380,17 @@ check rather than failing the request.
   of a sentence ("Can't add skill: rotation must be…").
 - Official names are always re-derived and never taken from input.
 - Every response carries `X-App-Version` ([static assets](static-assets.md#update-notice)).
+- Every HTML page is sent with a `Content-Security-Policy` (`web/policy.go`),
+  as secret links are kept in the browser: nothing loads from, or is sent to,
+  anywhere but the app itself, no other site frames a page, and plugins are
+  off (`default-src 'self'; img-src 'self' data: blob:; style-src 'self'
+  'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; font-src
+  'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';
+  form-action 'self'; frame-ancestors 'self'`). Inline scripts and eval stay
+  allowed (the pages' own, Alpine and htmx), so it doesn't stop an injected
+  script running, only loading from or sending to elsewhere by those means.
+  The maintainer's page, a copy of a page and a feedback picture keep their
+  own, stricter policies.
 - Text responses are gzipped when the browser accepts it ([compression](static-assets.md#compression)).
 - `PORT` sets the port (default 8080). `DATA_DIR` turns on competition
   storage there (SQLite); unset, it's off. With storage on, competitions 120

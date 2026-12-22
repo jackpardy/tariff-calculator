@@ -104,7 +104,7 @@ func routesWithPages(pages *competitionPages) http.Handler {
 			r = r.WithContext(views.WithSandbox(r.Context()))
 		}
 		w.Header().Set(static.VersionHeader, static.Version)
-		routes.ServeHTTP(w, r)
+		routes.ServeHTTP(&policyWriter{ResponseWriter: w}, r)
 	}))
 }
 
