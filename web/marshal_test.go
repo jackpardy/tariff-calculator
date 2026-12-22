@@ -110,9 +110,8 @@ func TestMarshalDayPages(t *testing.T) {
 		}
 	}
 	page := dayAll(t, h, marshal+"/day?day=0")
-	flight := dayFlights(t, page)[0].Name
-	dara, key := panelSeat(t, page, flight, "Mary")
-	post("/day/officials", url.Values{"person": {dara}, "flight": {key}, "status": {"here"}})
+	mary, key := panelSeat(t, page, "BUCS L3 · flight 1 of 2", "Mary")
+	post("/day/officials", url.Values{"person": {mary}, "flight": {key}, "status": {"here"}})
 	post("/day/checkin", url.Values{"entry": {checkinEntry(t, page, "Dara")}, "status": {"scratched"}})
 	post("/day/checkin", url.Values{"entry": {checkinEntry(t, page, "Finn")}, "status": {"scratched"}})
 	post("/day/flight", url.Values{"flight": {key}, "what": {"start"}})
