@@ -3,6 +3,9 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-22
+* **Update**: [Going to the Routine Builder](features/competition-entries.md#a-member-personal-link) from an entry form and back keeps everything on the form; the builder says which entry it's for, checks against its level, and Use this routine goes back with it chosen
+* **Update**: a member who hasn't entered sees "You haven't entered yet" first, with a button for each discipline; My competition shows once there's something of theirs on it
+* **Update**: an entry form lists the skills of each set routine under its choice
 * **Update**: [Deleting a competition](features/competition-entries.md#deleting-a-competition-and-putting-it-back) closes it at once and keeps it 14 days, to put back as it was; deleting it sooner has to be asked for, and only the maintainer can ([what to do](operations/deploy.md#someone-deleted-a-competition))
 * **Update**: when the database can't be written, the background sender now waits before trying again, longer each time, instead of looping without end and filling the log ([sending](operations/deploy.md))
 * **Update**: a database error while someone asks again to enter late is reported as one, not as "That can't be asked for now" ([late requests](features/competition-entries.md))
