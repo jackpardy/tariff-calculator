@@ -1487,7 +1487,8 @@ are then filled flight by flight.
   them); **Earlier** swaps a flight with the one before it in its event;
   redraw a flight's order, move a gymnast to another flight or take them
   out, and place entries made since planning. On a flight's card these are
-  buttons at least 40px tall: **Move a gymnast**, one a flight, opening who
+  buttons at least 40px tall, all inside the card however long the flights'
+  names are: **Move a gymnast**, one a flight, opening who
   (the flight's gymnasts by running number) and where to (the other flights
   of its discipline, filled in by `static/js/fill.js` when it opens; the
   server refuses a flight of another discipline; left on "Choose a gymnast"
@@ -2388,12 +2389,31 @@ with nothing on and nothing starting within 30 minutes (or nothing more
 today) is a slim strip along the bottom in its colour: "Next: … · warm-up
 14:00" or "Finished for the day". The rest are cards that share the screen:
 one row of up to four, else two rows (seven busy areas, as at ISTO, are two
-rows of four). If every area is quiet they all keep their cards. Text scales
-with the screen's width, and fewer cards get bigger text. In two rows, Now
-and Next sit side by side in each card. The script then shrinks every card's
-text alike until nothing in any card overflows, down to a size still readable
-across a hall; past that it shows fewer names and counts the rest in "+N
-more", so no name is ever cut off unseen.
+rows of four). If every area is quiet they all keep their cards. A screen
+stood on its end (a portrait TV) has fewer across and more down: one, up to
+three busy areas, else two. Text scales with the screen's width, and fewer
+cards get bigger text.
+
+**Within a card.** With nothing on now, the whole card is what's next. With a
+flight on, Now gets a little more of the card than Next (about 1.25 to 1):
+above it in one row, beside it in two. The script (`screen.js`) fits the
+cards in this order, so no name is ever cut off unseen:
+
+1. It shrinks every card's text alike until nothing in any card overflows with
+   each name on one line, down to a size still readable across a hall.
+2. A part still too full shows fewer names and counts the rest in "+N more";
+   then it leaves out the flight's times, the club and routine under who's on,
+   and last those up next. Side by side, if that would lose those up next or
+   still not fit, Now goes above Next instead, when that loses less.
+3. The names then grow, up to 2.5 times, as big as their room allows without
+   wrapping onto another line (a synchro pair may take two) or cutting a club
+   down to a stub: at five areas, whole-card lists of single names are nearly
+   twice the size. Parts of a kind grow alike, Next beside Now never grows
+   more than Now, and nothing grows into the room of something left out.
+
+A name too long for its row wraps rather than being cut off, a synchro pair
+between the two of them. On a phone the screen is a page to scroll, so
+nothing is shared or grown.
 
 Each card has:
 

@@ -1006,16 +1006,21 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .screen-label { font-size: 0.9em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin: 0 0 0.1rem; }
 .screen-flight { font-size: 1.6em; font-weight: 800; line-height: 1.15; margin: 0; }
 .screen-sub { font-size: 1em; color: #444; margin: 0.1rem 0 0; }
-.screen-names { list-style: none; margin: 0.4rem 0 0; padding: 0; column-gap: 1.2rem; font-size: 1.15em; line-height: 1.3; }
-/* A name never wraps or shortens; its club takes what room is left. */
+.screen-names { list-style: none; margin: 0.4rem 0 0; padding: 0; column-gap: 1.2rem; font-size: calc(1.15em * var(--grow, 1)); line-height: 1.3; }
+/* A name is never shortened: it wraps only if it's too long for its row, a synchro
+   pair's between the two. Its club takes what room is left. screen.js sizes the text
+   with names on one line first (.is-plain), so wrapping never makes it smaller. */
 .screen-names li { break-inside: avoid; display: flex; align-items: baseline; gap: 0.4em; white-space: nowrap; }
-.screen-name { flex: 0 0 auto; }
+.screen-name { flex: 0 1 auto; min-width: 0; white-space: normal; }
+.screen-half { display: inline-block; }
+.is-plain .screen-name, .is-plain .screen-up-next .screen-up-next-name { flex: 0 0 auto; white-space: nowrap; }
+.is-plain .screen-half { display: inline; }
 .screen-names li[hidden] { display: none; }
 .screen-no { flex: 0 0 auto; display: inline-block; min-width: 1.5em; text-align: right; font-weight: 800; color: #555; font-variant-numeric: tabular-nums; }
 .screen-names .comp-scratched { color: #777; }
-.screen-club { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; color: #555; }
+.screen-club { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; color: #555; }
 .screen-more { color: #555; }
-.screen-next .screen-names { font-size: 1em; }
+.screen-next .screen-names { font-size: calc(1em * var(--grow, 1)); }
 /* Fewer areas, bigger text: the cards' text scales together. */
 .screen-size-1 .screen-card { font-size: 1.5rem; }
 .screen-size-2 .screen-card { font-size: 1.2rem; }
@@ -1024,9 +1029,20 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
 .screen-size-1 .screen-names { columns: 2; }
 /* In two rows the cards are wide and short: Now and Next sit side by side, each with
    the card's full height. */
-.screen-rows-2 .screen-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.screen-rows-2 .screen-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: auto minmax(0, 1fr); }
 .screen-rows-2 .screen-card > .screen-band { grid-column: 1 / -1; }
 .screen-rows-2 .screen-next { border-top: 0; border-left: 2px solid #ddd; }
+.screen-grid.is-stacked .screen-card { display: flex; flex-direction: column; }
+.screen-grid.is-stacked .screen-next { border-left: 0; border-top: 2px solid #ddd; }
+/* A screen stood on its end: fewer across and more down, so names have the width. */
+@media screen and (orientation: portrait) and (min-width: 601px) {
+    .screen-grid { grid-template-columns: repeat(var(--tall-columns), minmax(0, 1fr)); grid-template-rows: repeat(var(--tall-rows), minmax(0, 1fr)); }
+    .screen-card, .screen-rows-2 .screen-card { display: flex; flex-direction: column; }
+    .screen-rows-2 .screen-next { border-left: 0; border-top: 2px solid #ddd; }
+    .screen-tall-side .screen-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: auto minmax(0, 1fr); }
+    .screen-tall-side .screen-card > .screen-band { grid-column: 1 / -1; }
+    .screen-tall-side .screen-next { border-top: 0; border-left: 2px solid #ddd; }
+}
 /* On a phone the screen is a page to scroll: one card under another, Now above Next,
    an area's name on one line, and a club under its gymnast's name rather than cut off. */
 @media screen and (max-width: 600px) {
@@ -1058,12 +1074,12 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
    fitting scales them with everything else. */
 .screen-up { margin: 0.5rem 0 0; }
 .screen-up > .screen-label:first-child { margin-bottom: 0.15rem; }
-.screen-up-name { font-size: 1.9em; font-weight: 800; line-height: 1.1; margin: 0; padding: 0.15em 0.35em; border-left: 0.3em solid var(--screen-band); background: #f3f4f6; border-radius: 0.2em; }
+.screen-up-name { font-size: calc(1.9em * var(--grow, 1)); font-weight: 800; line-height: 1.1; margin: 0; padding: 0.15em 0.35em; border-left: 0.3em solid var(--screen-band); background: #f3f4f6; border-radius: 0.2em; }
 .screen-up-detail { font-size: 1em; color: #444; margin: 0.15rem 0 0.5rem; }
-.screen-up-next { font-size: 1.3em; line-height: 1.35; margin: 0; padding: 0; list-style: none; }
+.screen-up-next { font-size: calc(1.3em * var(--grow, 1)); line-height: 1.35; margin: 0; padding: 0; list-style: none; }
 .screen-up-next li { display: flex; align-items: baseline; gap: 0.5em; white-space: nowrap; }
-.screen-up-next .screen-up-next-name { flex: 0 0 auto; font-weight: 700; }
-.screen-up-next .screen-up-detail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; margin: 0; }
+.screen-up-next .screen-up-next-name { flex: 0 1 auto; min-width: 0; white-space: normal; font-weight: 700; }
+.screen-up-next .screen-up-detail { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.75em; margin: 0; }
 /* The menu at the top of competition and club pages (views/menu.templ): the
    sections, then the current section's pages. Bulma's tabs scroll sideways
    on a narrow screen. */
@@ -1418,9 +1434,10 @@ details.comp-tt-day > summary::before { content: none; }
   .comp-tt-dayrow::after { content: ""; flex: 0 0 var(--tail, 0px); margin-left: -2rem; }
 }
 
-/* Nothing on now: "Now —" takes a line, and what's next the card's room. */
-.screen-card > .screen-part.is-empty { flex: 0 0 auto; }
-.screen-card:has(> .screen-part.is-empty) > .screen-next { flex: 1 1 auto; background: transparent; }
+/* Nothing on now: what's next has the whole card. */
+.screen-card > .screen-part.is-empty { display: none; }
+.screen-card > .screen-part.is-empty + .screen-next { flex: 1 1 auto; grid-column: 1 / -1; background: transparent; border: 0; }
+.screen-card > .screen-part.is-empty + .screen-next .screen-names { font-size: calc(1.15em * var(--grow, 1)); }
 
 /* Notify sits beside the row's buttons, a line of its own only when open. */
 

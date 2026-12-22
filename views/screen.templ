@@ -2,6 +2,7 @@ package views
 
 import (
 	"strconv"
+	"strings"
 
 	"tariffCalculator/static"
 )
@@ -20,6 +21,10 @@ type ScreenPage struct {
 	// Set by Fit: how the busy areas are laid out.
 	Rows, Columns int
 	Size          int // 1 (few areas, biggest text) to 4 (seven or more)
+	// And on a screen stood on its end: fewer across, more down, and whether
+	// its cards are wide enough for Now and Next side by side.
+	TallRows, TallColumns int
+	TallSide              bool
 }
 
 // ScreenColours is how many colours the areas take in turn.
@@ -77,6 +82,12 @@ func (p *ScreenPage) Fit() {
 	if busy > 4 {
 		p.Rows, p.Columns = 2, (busy+1)/2
 	}
+	p.TallColumns = 1
+	if busy > 3 {
+		p.TallColumns = 2
+	}
+	p.TallRows = (busy + p.TallColumns - 1) / p.TallColumns
+	p.TallSide = busy == 3 || busy >= 7
 	switch {
 	case busy <= 2:
 		p.Size = 1
@@ -187,7 +198,7 @@ templ Screen(p ScreenPage) {
 			} else if len(p.Areas) == 0 {
 				<p class="screen-empty">No flights on this day</p>
 			} else {
-				<div class={ "screen-grid", "screen-size-" + strconv.Itoa(p.Size), "screen-rows-" + strconv.Itoa(p.Rows) } style={ "--screen-columns: " + strconv.Itoa(p.Columns) + "; --screen-rows: " + strconv.Itoa(p.Rows) }>
+				<div class={ "screen-grid", "screen-size-" + strconv.Itoa(p.Size), "screen-rows-" + strconv.Itoa(p.Rows), templ.KV("screen-tall-side", p.TallSide) } style={ "--screen-columns: " + strconv.Itoa(p.Columns) + "; --screen-rows: " + strconv.Itoa(p.Rows) + "; --tall-columns: " + strconv.Itoa(p.TallColumns) + "; --tall-rows: " + strconv.Itoa(p.TallRows) }>
 					for _, a := range p.busyAreas() {
 						@screenCard(a)
 					}
@@ -212,7 +223,8 @@ templ Screen(p ScreenPage) {
 }
 
 // screenCard is a busy area's card: its name and lateness in its colour,
-// what's on now with its gymnasts, and what's next with theirs.
+// what's on now with its gymnasts, and what's next with theirs. With nothing
+// on now the card is all Next (the CSS hides the empty Now).
 templ screenCard(a ScreenArea) {
 	<section class={ "screen-card", screenColour(a) }>
 		<header class="screen-band">
@@ -260,6 +272,7 @@ templ screenCard(a ScreenArea) {
 					Next · warm-up { a.NextWarmUp }
 					// Wrapping as one, on a narrow card.
 					if a.NextCompeting != "" {
+						{ " " }
 						<span class="comp-nowrap">· competing { a.NextCompeting }</span>
 					}
 				</p>
@@ -277,7 +290,9 @@ templ screenNames(gymnasts []FlightGymnast, more int) {
 			for _, g := range gymnasts {
 				<li class={ templ.KV("comp-scratched", g.Scratched) }>
 					<span class="screen-no">{ strconv.Itoa(g.No) }</span>
-					<span class="screen-name">{ g.Name }</span>
+					<span class="screen-name">
+						@screenWho(g.Name)
+					</span>
 					if g.Club != "" {
 						<span class="screen-club">{ g.Club }</span>
 					}
@@ -287,5 +302,17 @@ templ screenNames(gymnasts []FlightGymnast, more int) {
 				<li class="screen-more" data-more={ strconv.Itoa(more) }>+{ strconv.Itoa(more) } more</li>
 			}
 		</ul>
+	}
+}
+
+// screenWho is a name in a list on the venue screen. A synchro pair's, too
+// long for its row, breaks between the two.
+templ screenWho(name string) {
+	if a, b, pair := strings.Cut(name, " & "); pair {
+		<span class="screen-half">{ a + " &" }</span>
+		{ " " }
+		<span class="screen-half">{ b }</span>
+	} else {
+		{ name }
 	}
 }

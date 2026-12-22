@@ -37,6 +37,11 @@ func TestScreenFit(t *testing.T) {
 		t.Errorf("seven: %d named and %d more now, %d and %d next", len(a.Gymnasts), a.More, len(a.NextGymnasts), a.NextMore)
 	}
 
+	// Stood on its end, the seven go two across.
+	if p.TallColumns != 2 || p.TallRows != 4 || !p.TallSide {
+		t.Errorf("seven on end: %d across, %d down", p.TallColumns, p.TallRows)
+	}
+
 	// Three busy and two quiet: one row of three; the quiet ones are strips.
 	p = views.ScreenPage{Areas: append(busy(3), views.ScreenArea{Idle: true}, views.ScreenArea{Idle: true, Finished: true})}
 	p.Fit()
@@ -75,7 +80,7 @@ func TestScreenCards(t *testing.T) {
 		`Next · warm-up 11:50`, "Méabh Ryan", `<span class="screen-club">UL</span>`,
 		`<div class="screen-strip screen-colour-1"><strong class="screen-band">Panel 2</strong> <span>Next: BUCS L6 Men · flight 1 of 2 · warm-up 14:00</span>`,
 		`<div class="screen-strip screen-colour-2"><strong class="screen-band">Track 1</strong> <span>Finished for the day</span>`,
-		`style="--screen-columns: 1; --screen-rows: 1;"`, `data-zone="Europe/Dublin"`, `js/screen.js`,
+		`style="--screen-columns: 1; --screen-rows: 1; --tall-columns: 1; --tall-rows: 1;"`, `data-zone="Europe/Dublin"`, `js/screen.js`,
 		`<noscript><meta http-equiv="refresh" content="30"></noscript>`,
 	} {
 		if !strings.Contains(page, want) {
