@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -23,6 +24,30 @@ type Checkin struct {
 	At          time.Time
 }
 
+// LaterMarkError is a tap turned down because the mark it would change was
+// made after it, at At: two phones may send taps for the same person at once.
+type LaterMarkError struct{ At time.Time }
+
+func (e *LaterMarkError) Error() string { return "marked again later" }
+
+// laterMark is a LaterMarkError if the mark row reads, when it was made, is
+// later than a tap at at; nil without one, or for a mark made now (at zero).
+func laterMark(row *sql.Row, at time.Time) error {
+	if at.IsZero() {
+		return nil
+	}
+	var made string
+	if err := row.Scan(&made); errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if was := parseTime(made); at.Before(was) {
+		return &LaterMarkError{At: was}
+	}
+	return nil
+}
+
 // SetCheckin marks an entry here or scratched, by who; a status of "" takes
 // the mark away.
 func (s *Store) SetCheckin(ctx context.Context, competitionID, entryID, status, who string) error {
@@ -30,19 +55,25 @@ func (s *Store) SetCheckin(ctx context.Context, competitionID, entryID, status, 
 }
 
 // SetCheckinAt is SetCheckin with when it was tapped: at, for a tap kept on
-// a phone without signal and sent later; now if at is zero.
+// a phone without signal and sent later; now if at is zero. One older than
+// the entry's mark changes nothing: a LaterMarkError.
 func (s *Store) SetCheckinAt(ctx context.Context, competitionID, entryID, status, who string, at time.Time) error {
-	switch status {
-	case "":
-		_, err := s.db.ExecContext(ctx, `DELETE FROM checkins WHERE competition_id = $1 AND entry_id = $2`, competitionID, entryID)
-		return err
-	case CheckedIn, Scratched:
-		_, err := s.db.ExecContext(ctx, `INSERT INTO checkins (competition_id, entry_id, status, at, who) VALUES ($1, $2, $3, $4, $5)
+	if status != "" && status != CheckedIn && status != Scratched {
+		return fmt.Errorf("unknown check-in status %q", status)
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := laterMark(tx.QueryRowContext(ctx, `SELECT at FROM checkins WHERE competition_id = $1 AND entry_id = $2`, competitionID, entryID), at); err != nil {
+			return err
+		}
+		if status == "" {
+			_, err := tx.ExecContext(ctx, `DELETE FROM checkins WHERE competition_id = $1 AND entry_id = $2`, competitionID, entryID)
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO checkins (competition_id, entry_id, status, at, who) VALUES ($1, $2, $3, $4, $5)
 			ON CONFLICT (competition_id, entry_id) DO UPDATE SET status = excluded.status, at = excluded.at, who = excluded.who`,
 			competitionID, entryID, status, s.stampAt(at), who)
 		return err
-	}
-	return fmt.Errorf("unknown check-in status %q", status)
+	})
 }
 
 // Checkins are a competition's check-ins, by entry id.
@@ -136,12 +167,25 @@ func (s *Store) SetOfficialCheckin(ctx context.Context, competitionID, person st
 
 // SetOfficialCheckinAt is SetOfficialCheckin with when it was tapped: at,
 // for a tap kept on a phone without signal and sent later; now if at is zero.
+// A flight marked later than it keeps its mark; with every one of them so,
+// nothing changes: a LaterMarkError.
 func (s *Store) SetOfficialCheckinAt(ctx context.Context, competitionID, person string, flights []string, status, who string, at time.Time) error {
 	if status != "" && status != OfficialHere && status != OfficialMissing {
 		return fmt.Errorf("unknown official check-in status %q", status)
 	}
 	return s.tx(ctx, func(tx *sql.Tx) error {
+		var refused error
+		changed := false
 		for _, f := range flights {
+			err := laterMark(tx.QueryRowContext(ctx, `SELECT at FROM official_checkins WHERE competition_id = $1 AND person = $2 AND flight = $3`, competitionID, person, f), at)
+			var later *LaterMarkError
+			if errors.As(err, &later) {
+				refused = err
+				continue
+			} else if err != nil {
+				return err
+			}
+			changed = true
 			if status == "" {
 				if _, err := tx.ExecContext(ctx, `DELETE FROM official_checkins WHERE competition_id = $1 AND person = $2 AND flight = $3`, competitionID, person, f); err != nil {
 					return err
@@ -153,6 +197,9 @@ func (s *Store) SetOfficialCheckinAt(ctx context.Context, competitionID, person 
 				competitionID, person, f, status, who, s.stampAt(at)); err != nil {
 				return err
 			}
+		}
+		if !changed {
+			return refused
 		}
 		return nil
 	})

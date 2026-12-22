@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -570,9 +571,14 @@ func (p *competitionPages) flightAction(ctx context.Context, c store.Competition
 		ch.applies = !t.Started.IsZero() && t.WarmUpOver.IsZero() && t.Finished.IsZero()
 	}
 	if !ch.applies && ch.why == "" {
-		ch.why = "Someone has already done that for " + name + "."
+		ch.why = alreadyDone(name)
 	}
 	return ch, nil
+}
+
+// alreadyDone says a tap changed nothing, another having got there first.
+func alreadyDone(name string) string {
+	return "Someone has already done that for " + name + "."
 }
 
 // markFlight records that a flight started, its warm-up was over or it
@@ -605,7 +611,14 @@ func (p *competitionPages) markFlight(w http.ResponseWriter, r *http.Request) {
 		noteRefused(w)
 		http.Redirect(w, r, backToDay(r, ch.why, anchor), http.StatusSeeOther)
 	default:
-		if err := p.st.MarkFlightAt(r.Context(), c.ID, key, what, linkOf(r).Name, at); err != nil {
+		err := p.st.MarkFlightAt(r.Context(), c.ID, key, what, linkOf(r).Name, at)
+		if errors.Is(err, store.ErrMarkedEarlier) {
+			// Another phone's mark got in since it was read.
+			noteRefused(w)
+			http.Redirect(w, r, backToDay(r, alreadyDone(ch.flight.Name()), anchor), http.StatusSeeOther)
+			return
+		}
+		if err != nil {
 			failed(w, r, err)
 			return
 		}

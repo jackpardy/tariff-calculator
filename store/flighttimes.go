@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -28,25 +30,32 @@ func (s *Store) MarkFlight(ctx context.Context, competitionID, flight, what, who
 	return s.MarkFlightAt(ctx, competitionID, flight, what, who, time.Time{})
 }
 
+// ErrMarkedEarlier is a Started, Warm-up over or Finished turned down
+// because the flight's is recorded already, as made before it: the earliest
+// wins, and two phones may send taps for the same flight at once.
+var ErrMarkedEarlier = errors.New("marked earlier")
+
 // MarkFlightAt is MarkFlight with when it started or finished: at, for a tap
-// kept on a phone without signal and sent later; now if at is zero.
+// kept on a phone without signal and sent later; now if at is zero. With an
+// at, a time already recorded is changed only by an earlier one:
+// ErrMarkedEarlier.
 func (s *Store) MarkFlightAt(ctx context.Context, competitionID, flight, what, who string, at time.Time) error {
 	switch what {
 	case "start":
-		_, err := s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, started_at, who) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (competition_id, flight) DO UPDATE SET started_at = excluded.started_at, who = excluded.who`,
-			competitionID, flight, s.stampAt(at), who)
-		return err
+		return earliest(s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, started_at, who) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (competition_id, flight) DO UPDATE SET started_at = excluded.started_at, who = excluded.who
+			WHERE $5 OR flight_times.started_at = '' OR excluded.started_at < flight_times.started_at`,
+			competitionID, flight, s.stampAt(at), who, at.IsZero()))
 	case "warm-up":
-		_, err := s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, warm_up_over_at, who) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (competition_id, flight) DO UPDATE SET warm_up_over_at = excluded.warm_up_over_at, who = excluded.who`,
-			competitionID, flight, s.stampAt(at), who)
-		return err
+		return earliest(s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, warm_up_over_at, who) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (competition_id, flight) DO UPDATE SET warm_up_over_at = excluded.warm_up_over_at, who = excluded.who
+			WHERE $5 OR flight_times.warm_up_over_at = '' OR excluded.warm_up_over_at < flight_times.warm_up_over_at`,
+			competitionID, flight, s.stampAt(at), who, at.IsZero()))
 	case "finish":
-		_, err := s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, finished_at, who) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (competition_id, flight) DO UPDATE SET finished_at = excluded.finished_at, who = excluded.who`,
-			competitionID, flight, s.stampAt(at), who)
-		return err
+		return earliest(s.db.ExecContext(ctx, `INSERT INTO flight_times (competition_id, flight, finished_at, who) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (competition_id, flight) DO UPDATE SET finished_at = excluded.finished_at, who = excluded.who
+			WHERE $5 OR flight_times.finished_at = '' OR excluded.finished_at < flight_times.finished_at`,
+			competitionID, flight, s.stampAt(at), who, at.IsZero()))
 	case "undo-finish":
 		_, err := s.db.ExecContext(ctx, `UPDATE flight_times SET finished_at = '', who = $3
 			WHERE competition_id = $1 AND flight = $2 AND finished_at != ''`, competitionID, flight, who)
@@ -61,6 +70,15 @@ func (s *Store) MarkFlightAt(ctx context.Context, competitionID, flight, what, w
 		return err
 	}
 	return fmt.Errorf("unknown flight mark %q", what)
+}
+
+// earliest is ErrMarkedEarlier for a mark that wrote nothing.
+func earliest(res sql.Result, err error) error {
+	err = affected(res, err)
+	if errors.Is(err, ErrNotFound) {
+		return ErrMarkedEarlier
+	}
+	return err
 }
 
 // SetFlightTimes puts right when a flight started, its warm-up was over and
