@@ -51,6 +51,7 @@ type rateLimiters struct {
 	limiter, clubLimiter, joinLimiter *limiter
 	enterLimiter                      *limiter // entries made through the individual link, per address
 	emailLimiter                      *limiter // confirmation emails asked for, per address
+	deletedLimiter                    *limiter // emails about a competition deleted, per competition
 	feedbackLimiter                   *limiter // feedback without a link, per address
 	feedbackLinkAddrLimiter           *limiter // feedback under a link, per address
 	feedbackLinkLimiter               *limiter // feedback under a link, per link
@@ -63,6 +64,7 @@ func newRateLimiters() rateLimiters {
 		joinLimiter:             newLimiter(maxJoinsPerHour, time.Hour),
 		enterLimiter:            newLimiter(maxIndividualEntriesPerHour, time.Hour),
 		emailLimiter:            newLimiter(maxEmailsPerHour, time.Hour),
+		deletedLimiter:          newLimiter(maxDeletedEmails, time.Hour),
 		feedbackLimiter:         newLimiter(maxFeedbackPerHour, time.Hour),
 		feedbackLinkAddrLimiter: newLimiter(maxFeedbackUnderLinkPerHour, time.Hour),
 		feedbackLinkLimiter:     newLimiter(maxFeedbackPerLinkPerDay, 24*time.Hour),
@@ -83,6 +85,7 @@ type competitionPages struct {
 	feedbackTo   string                                 // where feedback is emailed (FEEDBACK_EMAIL); "" for nowhere
 	siteFeedback atomic.Pointer[store.FeedbackSettings] // the maintainer's choices, once read
 	pages        map[string]bool                        // the GET patterns of the pages here, which can send feedback
+	patterns     []string                               // every route under a link, for the tests that go through them all
 	clubPatterns []string                               // the routes under a club's link, each through clubGate
 	sandbox      *sandboxState                          // nil unless the app is the sandbox (ADR 0016)
 	problems     *problems                              // what's gone wrong, told to the maintainer (problems.go)
@@ -132,6 +135,7 @@ func (p *competitionPages) register(mux *http.ServeMux) {
 	p.registerScreen(handle)
 	p.registerScreenNotices(handle)
 	p.registerCopy(handle)
+	p.registerDeleted(handle)
 	handle("GET /competitions/new", p.newForm)
 	handle("POST /competitions", p.create)
 	handle("GET /competitions/admin/{token}", p.dashboard)
@@ -206,8 +210,10 @@ func (p *competitionPages) secret(h http.HandlerFunc) http.Handler {
 	})
 }
 
-// notePage keeps a GET route's pattern, a page feedback can be sent from.
+// notePage keeps a route's pattern; a GET one's is a page feedback can be
+// sent from.
 func (p *competitionPages) notePage(pattern string) {
+	p.patterns = append(p.patterns, pattern)
 	if path, ok := strings.CutPrefix(pattern, "GET "); ok {
 		p.pages[path] = true
 	}

@@ -824,7 +824,7 @@ func NewCompetition(f CompetitionForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "> Rank men and women separately</label><p class=\"help\">Gymnasts say which when entering. Afterwards, under Settings, you can split only some levels; the timetable can still run them in mixed flights.</p></div><button class=\"button is-primary\" type=\"submit\">Create competition</button></form><p class=\"help mt-4\">We keep the competition's set-up and what clubs and gymnasts enter for it: names, levels, routines and more. You and the helpers you give links to see it. It's deleted 120 days after the competition begins; its set-up, with no names, stays 3 years for you to copy, unless you delete it first.")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "> Rank men and women separately</label><p class=\"help\">Gymnasts say which when entering. Afterwards, under Settings, you can split only some levels; the timetable can still run them in mixed flights.</p></div><button class=\"button is-primary\" type=\"submit\">Create competition</button></form><p class=\"help mt-4\">We keep the competition's set-up and what clubs and gymnasts enter for it: names, levels, routines and more. You and the helpers you give links to see it. It's deleted 120 days after the competition begins; its set-up, with no names, stays 3 years for you to copy, unless you delete it first. Delete the competition, and it's closed at once and gone 14 days later.")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

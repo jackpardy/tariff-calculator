@@ -158,9 +158,11 @@ func TestCreateCompetition(t *testing.T) {
 	if page := do(t, h, http.MethodGet, fresh+"/settings", nil).Body.String(); !strings.Contains(page, `name="confirm" autocomplete="off"`) || !strings.Contains(page, ">Delete the competition</button>") {
 		t.Error("Settings asks for delete to be typed")
 	}
-	do(t, h, http.MethodPost, fresh+"/delete", url.Values{"confirm": {"delete"}})
-	if do(t, h, http.MethodGet, fresh, nil).Code != http.StatusNotFound {
-		t.Error("deleted")
+	if got := redirected(t, h, fresh+"/delete", url.Values{"confirm": {"delete"}}); got != fresh {
+		t.Errorf("deleted, its page says so: %s", got)
+	}
+	if rec := do(t, h, http.MethodGet, fresh, nil); rec.Code != http.StatusGone || !strings.Contains(rec.Body.String(), "Student Open is deleted") {
+		t.Errorf("deleted: %d", rec.Code)
 	}
 }
 

@@ -19,6 +19,7 @@ type ClubPage struct {
 	NewLink              *MemberLink // a member's or coach's link just made, to send them
 	Ask                  *Ask        // asking before a change that can't be put back
 	Notice               string      // what just happened, e.g. "Sent 4 entries to Student Open"
+	Deleted              []DeletedLine // competitions their organisers deleted, while they can be put back
 	NoticeAt             string      // the member the notice is about, whose row says it too, where the page opens
 	Members              []ClubMember
 	Competitions         []ClubCompetition
@@ -216,6 +217,7 @@ type JoinPage struct {
 // is entered in, one competition with their entries, and their details.
 type MemberPage struct {
 	Club         string
+	Deleted      []DeletedLine // competitions their organisers deleted, while they can be put back
 	Member       string
 	Menu         []MenuSection
 	Home         string // the competitions list, their default page
@@ -388,7 +390,7 @@ templ clubFrame(c ClubPage) {
 // each competition the club is in, opening its own pages.
 templ ClubAdmin(c ClubPage) {
 	@clubFrame(c) {
-		if len(c.Competitions) == 0 {
+		if len(c.Competitions) == 0 && len(c.Deleted) == 0 {
 			@emptyLine("Not entered in any yet. Open the club link a competition's organiser gave you to enter the club.")
 		}
 		for _, comp := range c.Competitions {
@@ -412,6 +414,7 @@ templ ClubAdmin(c ClubPage) {
 				</span>
 			</a>
 		}
+		@deletedLines(c.Deleted)
 	}
 }
 
@@ -1157,7 +1160,7 @@ templ memberFrame(p MemberPage) {
 // MemberHome is a member's default page: the competitions their club is in.
 templ MemberHome(p MemberPage) {
 	@memberFrame(p) {
-		if len(p.Competitions) == 0 {
+		if len(p.Competitions) == 0 && len(p.Deleted) == 0 {
 			<p class="has-text-grey">Your club isn't entered in any competitions yet. When it is, you'll enter here.</p>
 		}
 		for _, c := range p.Competitions {
@@ -1178,6 +1181,7 @@ templ MemberHome(p MemberPage) {
 				</span>
 			</a>
 		}
+		@deletedLines(p.Deleted)
 		// Below their own entries: the other gymnast's, which they're in.
 		@pairEntries(p.Pairs)
 	}

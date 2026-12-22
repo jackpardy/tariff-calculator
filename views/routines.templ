@@ -268,6 +268,7 @@ type CoachGymnastsPage struct {
 type CoachGymnastEntry struct {
 	Competition, Event, Open string
 	Signoff                  SignoffView
+	Deleted                  bool // the competition's organiser deleted it; Open says so
 }
 
 // CoachGymnasts is a coach's list of the gymnasts they see.
@@ -319,7 +320,9 @@ templ CoachGymnastPage(p CoachGymnastsPage) {
 				for _, e := range p.Entries {
 					<li class="mb-1">
 						<a href={ templ.SafeURL(e.Open) }>{ e.Competition } · { e.Event }</a>
-						if e.Signoff.Required {
+						if e.Deleted {
+							@StateChip(Stopped, "Deleted")
+						} else if e.Signoff.Required {
 							@StateChip(signoffState(e.Signoff))
 						}
 					</li>

@@ -71,6 +71,7 @@ type calendarClaim struct {
 type calendarEvent struct {
 	uid, summary, description, location string
 	start, end                          time.Time
+	allDay                              bool // start and end are days, the end's not in it
 }
 
 // calendarSlots are every placed flight and block of a schedule: a block on
@@ -195,8 +196,13 @@ func icsFile(name string, events []calendarEvent, stamp time.Time) []byte {
 		line("BEGIN:VEVENT")
 		line("UID:" + e.uid)
 		line("DTSTAMP:" + icsTime(stamp))
-		line("DTSTART:" + icsTime(e.start))
-		line("DTEND:" + icsTime(e.end))
+		if e.allDay {
+			line("DTSTART;VALUE=DATE:" + e.start.Format("20060102"))
+			line("DTEND;VALUE=DATE:" + e.end.Format("20060102"))
+		} else {
+			line("DTSTART:" + icsTime(e.start))
+			line("DTEND:" + icsTime(e.end))
+		}
 		line("SUMMARY:" + icsText(e.summary))
 		if e.location != "" {
 			line("LOCATION:" + icsText(e.location))
@@ -242,11 +248,15 @@ func (p *competitionPages) serveCalendar(w http.ResponseWriter, r *http.Request,
 		}
 		events = calendarEventsOf(c, *t, whose, claims(f))
 	}
-	name := c.Name + " · " + label
+	writeCalendar(w, c.Name+" · "+label, events, p.now().UTC())
+}
+
+// writeCalendar answers with a calendar of events, called name.
+func writeCalendar(w http.ResponseWriter, name string, events []calendarEvent, stamp time.Time) {
 	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
 	w.Header().Set("Content-Disposition", `inline; filename="`+calendarFileName(name)+`.ics"`)
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(icsFile(name, events, p.now().UTC()))
+	_, _ = w.Write(icsFile(name, events, stamp.UTC()))
 }
 
 // personalCalendar is a person's (by key, called name): the flights they

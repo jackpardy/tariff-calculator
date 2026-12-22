@@ -1,0 +1,166 @@
+package views
+
+import "strconv"
+
+// A competition its organiser deleted, while it can be put back: the page
+// its admin links open, its line on the lists of the clubs and people in it,
+// and the venue screen's page (web/deletedpages.go).
+
+// DeletedPage is the page.
+type DeletedPage struct {
+	Base, Name string
+	Notice     string
+	Organiser  bool   // the organiser's link: it can put it back
+	Who        string // the helper link's name
+	By         string // which link deleted it, e.g. "the organiser's link"
+	At         string // when it was deleted, e.g. "Wednesday 3 March at 14:05"
+	Until      string // when it goes for good, e.g. "Wednesday 17 March 2027"
+	Asked      string // when it was asked to be deleted now; "" if it wasn't
+	MaxWhy     int    // how long the reason can be
+}
+
+// DeletedCompetition is the page.
+templ DeletedCompetition(p DeletedPage) {
+	@competitionLayout(p.Name + " is deleted") {
+		if p.Organiser {
+			// Saves the admin link in this browser, as the dashboard does.
+			<span hidden data-competition-page={ p.Base } data-competition-name={ p.Name }></span>
+		}
+		<h1 class="title is-4">{ p.Name } is deleted</h1>
+		if p.Notice != "" {
+			@notice(p.Notice)
+		}
+		if !p.Organiser {
+			<p class="is-size-7 has-text-grey mb-3">You're using the link for <strong>{ p.Who }</strong>.</p>
+		}
+		<p class="mb-3">It was deleted on { p.At }, with { p.By }. Nobody can open or change it, and nothing is sent about it.</p>
+		<p class="mb-4">
+			Everything in it is kept until <strong>{ p.Until }</strong>, then deleted for good.
+			if !p.Organiser {
+				Until then the organiser can put it back: ask them if it's a mistake.
+			}
+		</p>
+		if p.Organiser {
+			<form method="post" action={ templ.SafeURL(p.Base + "/put-back") } class="mb-5">
+				<button class="button is-primary" type="submit">Put it back</button>
+				<p class="help">It's as it was: entries, links, deadlines and timetable.</p>
+			</form>
+			if p.Asked != "" {
+				<div class="notification is-info is-light">
+					<p><strong>Asked for it to be deleted now</strong> on { p.Asked }.</p>
+					<p>Whoever runs the app checks with the organiser before deleting it. Putting it back cancels this.</p>
+				</div>
+			} else {
+				@opens("Ask for it to be deleted now", "rather than on "+p.Until+", e.g. because someone wants their details gone", "Ask", false) {
+					<form method="post" action={ templ.SafeURL(p.Base + "/ask-delete-now") } class="mb-3">
+						<div class="field">
+							<label class="label is-small" for="why">Why?</label>
+							<textarea class="textarea is-small" id="why" name="why" rows="3" required maxlength={ strconv.Itoa(p.MaxWhy) }></textarea>
+							<p class="help">This goes to whoever runs the app. They check with the organiser before deleting it, so nothing is deleted yet.</p>
+						</div>
+						<button class="button is-small" type="submit">Ask for it to be deleted now</button>
+					</form>
+				}
+			}
+		}
+	}
+}
+
+// DeletedLine is a deleted competition's line on a list of competitions:
+// kept there, marked deleted, while it can be put back.
+type DeletedLine struct {
+	Name, Date string
+	Href       string // the page saying so; "" for none
+	Until      string // when it goes for good, e.g. "17 March"
+}
+
+// deletedLines are the lines, after a list's competitions.
+templ deletedLines(list []DeletedLine) {
+	for _, l := range list {
+		if l.Href != "" {
+			<a class="box comp-member-row" href={ templ.SafeURL(l.Href) }>
+				@deletedLine(l)
+			</a>
+		} else {
+			<div class="box mb-3">
+				@deletedLine(l)
+			</div>
+		}
+	}
+}
+
+templ deletedLine(l DeletedLine) {
+	<strong>{ l.Name }</strong>
+	<span class="is-block has-text-grey is-size-7">{ l.Date }</span>
+	<span class="is-block is-size-7">
+		@StateChip(Stopped, "Deleted")
+		by its organiser, who can put it back until { l.Until }
+	</span>
+}
+
+// ScreenGone is the venue screen of a competition that isn't showing: at is
+// now in Unix milliseconds, clock the time shown and zone its time zone.
+templ ScreenGone(at int64, clock, zone string) {
+	@screenLayout("Not showing") {
+		<div class="screen-main" data-screen data-at={ strconv.FormatInt(at, 10) } data-zone={ zone }>
+			<header class="screen-head">
+				<div class="screen-title"></div>
+				<div class="screen-clock" data-clock>{ clock }</div>
+			</header>
+			<p class="screen-stale" data-stale hidden>Not updated since <span data-stale-since></span>: check the screen's connection.</p>
+			<p class="screen-empty">This competition isn't showing</p>
+		</div>
+	}
+}
+
+// putBackNotice tells the organiser, after a competition is put back, how
+// to stop it being deleted again by someone else who has their link.
+templ putBackNotice(base, when string) {
+	if when != "" {
+		<div class="notification is-warning is-light">
+			This competition was deleted, and put back on { when }. If you didn't delete it yourself, <a href={ templ.SafeURL(base + "/settings#admin-link") }>replace the admin link</a>, so whoever did can't do it again.
+		</div>
+	}
+}
+
+// DeletedItem is a deleted competition on the maintainer's page.
+type DeletedItem struct {
+	ID, Name, Day, Entries, At, By, Goes string
+	Asked, Why, Check                    string // when it was asked to be deleted now, why, and what to do first; "" if it wasn't
+}
+
+// deletedList is the maintainer's Deleted competitions, when there are any.
+templ deletedList(base string, list []DeletedItem) {
+	if len(list) > 0 {
+		<div class="box mb-5" id="deleted">
+			<h2 class="title is-6 mb-3">Deleted competitions</h2>
+			for _, d := range list {
+				<div class="mb-4">
+					<p>
+						<strong>{ d.Name }</strong>
+						if d.Asked != "" {
+							@StateChip(Attention, "Asked to delete now")
+						}
+					</p>
+					<p class="is-size-7">On { d.Day } · { d.Entries }</p>
+					<p class="is-size-7 mb-2">Deleted { d.At }, with { d.By }. Goes for good { d.Goes }.</p>
+					if d.Asked != "" {
+						<p class="is-size-7">Asked { d.Asked }:</p>
+						<p class="comp-feedback-text mb-2">{ d.Why }</p>
+						<p class="is-size-7 mb-2"><strong>{ d.Check }</strong></p>
+					}
+					<div class="buttons">
+						<form method="post" action={ templ.SafeURL(base + "/deleted/" + d.ID + "/put-back") } class="mr-2">
+							<button class="button is-small is-primary" type="submit">Put it back</button>
+						</form>
+						if d.Asked != "" {
+							<form method="post" action={ templ.SafeURL(base + "/deleted/" + d.ID + "/delete") }>
+								<button class="button is-small is-danger is-outlined" type="submit">Delete it now</button>
+							</form>
+						}
+					</div>
+				</div>
+			}
+		</div>
+	}
+}

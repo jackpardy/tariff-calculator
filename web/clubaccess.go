@@ -183,7 +183,7 @@ func (p *competitionPages) clubGate(pattern string, h http.HandlerFunc) http.Han
 			h(w, r)
 			return
 		}
-		recordPost(w, r, pattern, h,
+		recordPost(w, r, h,
 			func() string { return p.describeClub(r, club, pattern) },
 			[]string{"nothing+was+", "n%27t+sent", "n%27t+changed", "+already."},
 			func(ctx context.Context, what string) { p.st.RecordClub(ctx, club.ID, link.Who(), what) },
@@ -317,6 +317,8 @@ func (p *competitionPages) describeClub(r *http.Request, club store.Club, patter
 		return "Added to a message to the organiser of " + competition()
 	case "/competitions/{id}/notify":
 		return "" // hearing about changes is the person's own
+	case "/delete":
+		return "" // its history goes too
 	case "/feedback":
 		return "Sent feedback about the app"
 	case "/roles":

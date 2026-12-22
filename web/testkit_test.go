@@ -50,6 +50,7 @@ type testServer struct {
 	st    *store.Store
 	mail  *fakeMailer // nil unless withMail
 	clock *testClock  // nil unless atTime
+	dir   string      // where its database is
 }
 
 // serverOption changes a test server before it's used.
@@ -117,7 +118,7 @@ func newTestServer(t *testing.T, opts ...serverOption) *testServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	s := &testServer{p: newCompetitionPages(st), st: st}
+	s := &testServer{p: newCompetitionPages(st), st: st, dir: dir}
 	// No cap on emails a second unless a test sets one (TestSendRateCap).
 	s.p.notify.send.perSecond = 1e6
 	// The tests' competitions are in 2030: no two-year cap unless a test sets one (TestDateTooFarAhead).

@@ -272,7 +272,7 @@ func emailAddress(v string) (string, bool) {
 
 // confirmNotify confirms an email from its link: a button, then done.
 func (p *competitionPages) confirmNotify(w http.ResponseWriter, r *http.Request) {
-	sub, c, ok := p.notifyLinkOf(w, r)
+	sub, c, ok := p.notifyLinkOf(w, r, false)
 	if !ok {
 		return
 	}
@@ -290,7 +290,7 @@ func (p *competitionPages) confirmNotify(w http.ResponseWriter, r *http.Request)
 // notifyOff turns an email off from its link: a button, or at once for a
 // mail program's one-click unsubscribe (RFC 8058), which posts.
 func (p *competitionPages) notifyOff(w http.ResponseWriter, r *http.Request) {
-	sub, c, ok := p.notifyLinkOf(w, r)
+	sub, c, ok := p.notifyLinkOf(w, r, true)
 	if !ok {
 		return
 	}
@@ -306,8 +306,9 @@ func (p *competitionPages) notifyOff(w http.ResponseWriter, r *http.Request) {
 }
 
 // notifyLinkOf is the subscription and competition a confirm or off link is
-// for.
-func (p *competitionPages) notifyLinkOf(w http.ResponseWriter, r *http.Request) (store.Subscription, store.Competition, bool) {
+// for: a deleted one's too for off (evenDeleted), as emails can always be
+// stopped.
+func (p *competitionPages) notifyLinkOf(w http.ResponseWriter, r *http.Request, evenDeleted bool) (store.Subscription, store.Competition, bool) {
 	sub, err := p.st.SubscriptionByToken(r.Context(), r.PathValue("token"))
 	if errors.Is(err, store.ErrNotFound) {
 		message(w, r, http.StatusNotFound, "Link not found", "This link doesn't lead anywhere: the emails may already be stopped, or the competition deleted.")
@@ -317,7 +318,11 @@ func (p *competitionPages) notifyLinkOf(w http.ResponseWriter, r *http.Request) 
 		failed(w, r, err)
 		return store.Subscription{}, store.Competition{}, false
 	}
-	c, err := p.st.Competition(r.Context(), sub.CompetitionID)
+	find := p.st.Competition
+	if evenDeleted {
+		find = p.st.CompetitionEvenDeleted
+	}
+	c, err := find(r.Context(), sub.CompetitionID)
 	if err != nil {
 		failed(w, r, err)
 		return store.Subscription{}, store.Competition{}, false

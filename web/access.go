@@ -45,7 +45,7 @@ func allowed(kind, pattern string) bool {
 	case store.LinkOrganiser:
 		return true
 	case store.LinkEverything:
-		return !post || !(path == "/links" || path == "/links/{id}/remove" || path == "/ties/remove" || path == "/replace-link" || path == "/delete")
+		return !post || !(path == "/links" || path == "/links/{id}/remove" || path == "/ties/remove" || path == "/replace-link" || path == "/delete" || path == "/put-back" || path == "/ask-delete-now")
 	case store.LinkScreen:
 		return get && path == "/screen" // nothing else, not even flagging a concern
 	}
@@ -112,10 +112,15 @@ func (s *statusRecorder) WriteHeader(code int) {
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // gate lets a request through to an admin route only by a link that can use
-// it, and records each change it makes in the competition's history.
+// it, and records each change it makes in the competition's history. A
+// deleted competition's links go no further than deletedGate.
 func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, link, err := p.st.AdminLink(r.Context(), r.PathValue("token"))
+		if gone, ok := goneOf(err); ok {
+			p.deletedGate(w, r, pattern, h, gone, link)
+			return
+		}
 		if err != nil {
 			failed(w, r, err)
 			return
@@ -148,18 +153,24 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			h(w, r)
 			return
 		}
-		recordPost(w, r, pattern, h,
-			func() string { return p.describe(r, c, pattern) },
-			[]string{"nothing+was+changed", "n%27t+changed"},
-			func(ctx context.Context, what string) { p.st.Record(ctx, c.ID, link.Name, what) },
-		)
+		p.recorded(w, r, pattern, h, c, link)
 	}
+}
+
+// recorded runs an admin route's change, and records it in the competition's
+// history.
+func (p *competitionPages) recorded(w http.ResponseWriter, r *http.Request, pattern string, h http.HandlerFunc, c store.Competition, link store.Link) {
+	recordPost(w, r, h,
+		func() string { return p.describe(r, c, pattern) },
+		[]string{"nothing+was+changed", "n%27t+changed"},
+		func(ctx context.Context, what string) { p.st.Record(ctx, c.ID, link.Name, what) },
+	)
 }
 
 // recordPost runs a POST handler under a statusRecorder and appends a history
 // entry via record when the handler succeeded without asking for confirmation
 // or refusing the change.
-func recordPost(w http.ResponseWriter, r *http.Request, pattern string, h http.HandlerFunc, describe func() string, refusedPhrases []string, record func(context.Context, string)) {
+func recordPost(w http.ResponseWriter, r *http.Request, h http.HandlerFunc, describe func() string, refusedPhrases []string, record func(context.Context, string)) {
 	r.ParseForm() // for describing it after, whatever the handler reads
 	what := describe()
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -168,7 +179,7 @@ func recordPost(w http.ResponseWriter, r *http.Request, pattern string, h http.H
 	// words of a notice are a last resort, for a refusal not marked.
 	to := strings.ToLower(rec.Header().Get("Location"))
 	refused := rec.refused || slices.ContainsFunc(refusedPhrases, func(s string) bool { return strings.Contains(to, s) })
-	if rec.status < 400 && !refused && !rec.asked && what != "" && !strings.HasSuffix(pattern, "/delete") {
+	if rec.status < 400 && !refused && !rec.asked && what != "" {
 		record(context.WithoutCancel(r.Context()), what)
 	}
 }
@@ -240,6 +251,15 @@ func (p *competitionPages) describe(r *http.Request, c store.Competition, patter
 		return "Removed a link"
 	case "/replace-link":
 		return "Replaced the admin link"
+	case "/delete":
+		if c.Rehearsal() || c.SetupKept() {
+			return "" // its history goes too
+		}
+		return describeDeleted
+	case "/put-back":
+		return describePutBack
+	case "/ask-delete-now":
+		return describeAskedNow
 	case "/copy":
 		if f("as") == "rehearsal" {
 			return "Made a rehearsal copy"

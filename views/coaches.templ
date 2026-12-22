@@ -110,6 +110,7 @@ type CoachPage struct {
 	SeesAll      bool // they see every member, not just their own and those without a coach
 	SignsOff     bool // the club lets them sign off routines
 	Competitions []CoachCompetition
+	Deleted      []DeletedLine // competitions their organisers deleted, while they can be put back
 	Pairs        []PairView // synchro entries others made with members they see
 	Tools        ListTools  // search and filters on the entries, over every competition
 }
@@ -166,7 +167,7 @@ templ CoachHome(p CoachPage) {
 		if !p.SignsOff {
 			<p class="mb-4 has-text-grey is-size-7">Your club hasn't set you to sign off routines, so you can see their entries but not sign them off.</p>
 		}
-		if len(p.Competitions) == 0 {
+		if len(p.Competitions) == 0 && len(p.Deleted) == 0 {
 			<p class="has-text-grey">The club isn't entered in any competitions yet.</p>
 		}
 		if p.Tools.Total > 0 {
@@ -234,6 +235,7 @@ templ CoachHome(p CoachPage) {
 			</div>
 		}
 		</div>
+		@deletedLines(p.Deleted)
 		// Below the club's entries: synchro entries others made, with one of the club's members as partner.
 		@pairEntries(p.Pairs)
 	}

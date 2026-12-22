@@ -461,7 +461,7 @@ func privacyNote(c CompetitionSummary) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ", 120 days after the competition begins, or sooner if the organiser deletes the competition.")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ", 120 days after the competition begins, or 14 days after the organiser deletes the competition, if that's sooner.")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

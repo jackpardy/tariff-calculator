@@ -350,6 +350,10 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 	if store.IsVia(r.PathValue("token")) {
 		page.Link = "" // opened through another of their links, which is the one to keep
 	}
+	if page.Deleted, err = p.deletedLines(ctx, coach.ClubID, nil); err != nil {
+		failed(w, r, err)
+		return
+	}
 	var levels []string
 	var competitionOptions []views.ListOption
 	tell := coachTeller(coach, club, coachSees(entries))

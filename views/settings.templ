@@ -47,6 +47,7 @@ type SettingsPage struct {
 	Rehearsal         bool
 	RehearsalDeletes  string
 	RehearsalExtended bool
+	DeleteUntil       string // until when it could be put back, deleted now, e.g. "17 March"
 }
 
 // settingsGroup is a heading on the settings page, with the id its jump link
@@ -276,8 +277,9 @@ templ CompetitionSettings(p SettingsPage) {
 						@typeToDelete(p.Base+"/delete", "delete-competition", "the rehearsal copy, for good", "Delete the rehearsal copy")
 					}
 				} else {
-					@opens("Delete the competition", "and every entry, for good", "Delete", false) {
-						@typeToDelete(p.Base+"/delete", "delete-competition", "the competition and every entry, for good", "Delete the competition")
+					@opens("Delete the competition", "closed at once, for everyone; you can put it back until "+p.DeleteUntil, "Delete", false) {
+						<p class="is-size-7 mb-2">Nobody can open it or enter, and nothing is sent about it. Your admin link opens a page to put it back, as it was. After { p.DeleteUntil } it's deleted for good, with every entry.</p>
+						@typeToDelete(p.Base+"/delete", "delete-competition", "the competition and every entry", "Delete the competition")
 					}
 				}
 			</div>

@@ -328,6 +328,9 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Waiting = waitingLists(c, waiting, d.Base)
 	d.Access = access(r)
+	if d.Access.Organiser {
+		d.PutBack = putBackLine(c, p.now())
+	}
 	if d.Access.NotifyNow {
 		if d.Told, err = p.toldRound(r.Context(), c.ID); err != nil {
 			failed(w, r, err)

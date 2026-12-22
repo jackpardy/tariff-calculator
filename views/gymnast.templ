@@ -13,6 +13,7 @@ type GymnastPage struct {
 	Link         string // their personal link, as a full URL; "" when opened through another of their links
 	Notice       string
 	Competitions []GymnastCompetition // the list
+	Deleted      []DeletedLine        // those their organisers deleted, while they can be put back
 	Competition  *GymnastCompetition  // the one competition's page shows
 	Other        *OtherLinks          // on their details
 	Kept         KeptPart             // their own requirements and levels, on Requirements (ADR 0013)
@@ -75,7 +76,7 @@ templ gymnastFrame(p GymnastPage) {
 // GymnastHome is an individual's default page: the competitions they entered.
 templ GymnastHome(p GymnastPage) {
 	@gymnastFrame(p) {
-		if len(p.Competitions) == 0 {
+		if len(p.Competitions) == 0 && len(p.Deleted) == 0 {
 			@emptyLine("No entries now. To enter a competition, open the entry link its organiser shared and give this page's link there.")
 		}
 		for _, c := range p.Competitions {
@@ -96,6 +97,7 @@ templ GymnastHome(p GymnastPage) {
 				</span>
 			</a>
 		}
+		@deletedLines(p.Deleted)
 		<p class="help">Entering another competition? Open its entry link and give this page's link there, so the entry joins this page.</p>
 	}
 }

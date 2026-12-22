@@ -248,7 +248,10 @@ func (p *competitionPages) clubCompetitionsPart(r *http.Request, club store.Club
 	if err != nil {
 		return err
 	}
-	page.Competitions, err = p.clubCompetitions(r, club, page.Base, members, coaches, quals, "")
+	if page.Competitions, err = p.clubCompetitions(r, club, page.Base, members, coaches, quals, ""); err != nil {
+		return err
+	}
+	page.Deleted, err = p.deletedLines(ctx, club.ID, func(id string) string { return page.Base + "/competitions/" + id })
 	return err
 }
 
@@ -1266,6 +1269,9 @@ func (p *competitionPages) removalCosts(r *http.Request, memberID, only string) 
 	var out []string
 	for _, id := range order {
 		c, err := p.st.Competition(r.Context(), id)
+		if errors.Is(err, store.ErrDeleted) {
+			continue // deleted by its organiser: nobody is charged for it
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1455,6 +1461,10 @@ func (p *competitionPages) memberHome(w http.ResponseWriter, r *http.Request) {
 	}
 	comps, err := p.st.ClubCompetitions(r.Context(), m.ClubID)
 	if err != nil {
+		failed(w, r, err)
+		return
+	}
+	if page.Deleted, err = p.deletedLines(r.Context(), m.ClubID, func(id string) string { return memberPath(r.PathValue("token")) + "/competitions/" + id }); err != nil {
 		failed(w, r, err)
 		return
 	}

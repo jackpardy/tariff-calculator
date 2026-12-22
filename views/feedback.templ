@@ -107,6 +107,8 @@ type MaintainerPage struct {
 	Sandbox  *SandboxPanel // the sandbox's buttons, in the sandbox only
 	Site     string        // where this is: "on the live site" or "in the sandbox"
 	Made     []MadeItem    // the competitions made, newest first
+	Deleted  []DeletedItem // those deleted, while they can be put back
+	Ask      *Ask          // asking before deleting one for good
 	// Problems are what went wrong lately, newest first, kept in memory
 	// only; MailTrouble is how many emails failed in the last hour, when
 	// that's trouble with the mail server, else 0.
@@ -149,6 +151,8 @@ templ Maintainer(p MaintainerPage) {
 		if p.Notice != "" {
 			@notice(p.Notice)
 		}
+		@askBox(p.Ask)
+		@deletedList(p.Base, p.Deleted)
 		<div class="box mb-5">
 			@changeLine("Feedback button", onOff(!p.Off, "on every page", "not shown anywhere"), false) {
 				<form method="post" action={ templ.SafeURL(p.Base + "/settings") } class="mb-3">

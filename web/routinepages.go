@@ -409,13 +409,17 @@ func (p *competitionPages) coachGymnast(w http.ResponseWriter, r *http.Request) 
 	for _, e := range entries {
 		c, ok := comps[e.CompetitionID]
 		if !ok {
-			if c, err = p.st.Competition(ctx, e.CompetitionID); err != nil {
+			c, err = p.st.Competition(ctx, e.CompetitionID)
+			if gone, isGone := goneOf(err); isGone {
+				c, err = gone, nil // its line stays, marked deleted
+			}
+			if err != nil {
 				failed(w, r, err)
 				return
 			}
 			comps[c.ID] = c
 		}
-		page.Entries = append(page.Entries, views.CoachGymnastEntry{Competition: c.Name, Event: e.Entry.Event(), Signoff: memberSignoff(c.Competition, e),
+		page.Entries = append(page.Entries, views.CoachGymnastEntry{Competition: c.Name, Event: e.Entry.Event(), Signoff: memberSignoff(c.Competition, e), Deleted: c.Deleted(),
 			Open: coachPath(r.PathValue("token")) + "/members/" + m.ID + "/competitions/" + c.ID + "?discipline=" + e.Discipline})
 	}
 	render(w, r, views.CoachGymnastPage(page))
