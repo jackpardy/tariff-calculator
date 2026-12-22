@@ -5,7 +5,8 @@
 // zone, whatever the screen's own clock says. Announcements take turns, one
 // at a time, every 8 seconds. The cards' text shrinks until everything fits,
 // down to a size readable across a hall, then shows fewer names, so no name
-// is ever cut off unseen; where there's room, the names are bigger.
+// is ever cut off unseen; where there's room, the names are bigger, and then
+// more of them are shown.
 (function () {
     const every = 30 * 1000;
     const staleAfter = 75 * 1000;
@@ -36,11 +37,30 @@
     // every card the size the fullest one needed, so they look alike; it stops
     // at a size still readable across a hall. Then Now gets a little more of a
     // card than Next, a part still too full shows fewer names and counts the
-    // rest in "+N more", and the names grow as big as their room allows.
+    // rest in "+N more", and the names grow as big as their room allows. Last,
+    // room still left takes more of the names left out, at that size.
     const floor = () => 0.85 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     const overflows = (part) => part.scrollHeight > part.clientHeight + 1;
     const nowShare = 5 / 9; // of a card's height: Now to Next about 1.25 to 1
     const mostGrowth = 2.5;
+    const namesIn = '.screen-name, .screen-up-next-name, .screen-up-name';
+    const clubsIn = '.screen-club, .screen-up-next .screen-up-detail';
+    const shown = (part, what) => [...part.querySelectorAll(what)].filter((e) => e.getClientRects().length);
+
+    // state is what's wrong in a part: it overflows, something is wider than
+    // it, names on more lines than they may be (a synchro pair may take two),
+    // and clubs cut down to a stub.
+    function state(part) {
+        const em = (e) => parseFloat(getComputedStyle(e).fontSize);
+        const extraLines = (e) => Math.max(0, Math.round(e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight))
+            - (e.textContent.includes(' & ') ? 2 : 1));
+        return {
+            tall: overflows(part),
+            wide: part.scrollWidth > part.clientWidth + 1 || shown(part, namesIn).some((e) => e.scrollWidth > e.clientWidth + 1),
+            lines: shown(part, namesIn).reduce((n, e) => n + extraLines(e), 0),
+            stubs: shown(part, clubsIn).filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth < 5 * em(e)).length,
+        };
+    }
 
     function fit() {
         const grid = main.querySelector('.screen-grid');
@@ -81,7 +101,9 @@
         if (window.matchMedia('(max-width: 600px)').matches) { return; }
         cards.forEach(share);
         cards.forEach(trim);
-        grow(parts.filter((p) => p.getClientRects().length));
+        const seen = parts.filter((p) => p.getClientRects().length);
+        grow(seen);
+        seen.forEach(fill);
     }
 
     // share splits a card with something on now, Now above Next: each its
@@ -109,17 +131,24 @@
         next.style.flex = `0 0 ${room - height}px`;
     }
 
-    // untrim shows again what an earlier fit hid, with the "+N more" as the
-    // server sent it, so a fit with more room (an announcement gone) starts
-    // afresh.
+    // untrim puts the lists back as the server sent them: what an earlier fit
+    // hid shows again, and the spare names it filled in are hidden, so a fit
+    // with more room or less (an announcement gone, or come) starts afresh.
     function untrim() {
         main.querySelectorAll('[data-trimmed]').forEach((e) => { e.hidden = false; delete e.dataset.trimmed; });
+        main.querySelectorAll('[data-spare]').forEach((e) => { e.hidden = true; });
         for (const more of main.querySelectorAll('.screen-more')) {
             if (more.dataset.added) { more.remove(); continue; }
             more.dataset.base ??= more.dataset.more;
-            more.dataset.more = more.dataset.base;
-            more.textContent = `+${more.dataset.base} more`;
+            count(more, Number(more.dataset.base));
         }
+    }
+
+    // count says how many names a list still leaves out; with none, nothing.
+    function count(more, n) {
+        more.dataset.more = String(n);
+        more.textContent = `+${n} more`;
+        more.hidden = n === 0;
     }
 
     function hide(e) {
@@ -134,7 +163,7 @@
         for (const part of card.querySelectorAll('.screen-part')) {
             const list = part.querySelector('.screen-names');
             const names = () => (list ? [...list.querySelectorAll('li:not(.screen-more):not([hidden])')] : []);
-            const count = (li) => {
+            const drop = (li) => {
                 let more = list.querySelector('.screen-more');
                 hide(li);
                 if (!more) {
@@ -144,10 +173,9 @@
                     more.dataset.added = '1';
                     list.append(more);
                 }
-                more.dataset.more = String(Number(more.dataset.more) + 1);
-                more.textContent = `+${more.dataset.more} more`;
+                count(more, Number(more.dataset.more) + 1);
             };
-            while (overflows(part) && names().length > 1) { count(names().at(-1)); }
+            while (overflows(part) && names().length > 1) { drop(names().at(-1)); }
             const extras = [...part.querySelectorAll('.screen-sub, .screen-up > .screen-up-detail'),
                 ...[...part.querySelectorAll('.screen-up-next li')].reverse()];
             for (const e of extras) {
@@ -159,7 +187,7 @@
                     hide(e.parentElement.previousElementSibling);
                 }
             }
-            if (overflows(part) && names().length === 1) { count(names()[0]); }
+            if (overflows(part) && names().length === 1) { drop(names()[0]); }
         }
     }
 
@@ -169,18 +197,6 @@
     // alike: a card that's all Next; Now with its list; Now with who's up; and
     // Next beside Now, whose names never grow more than Now's.
     function grow(parts) {
-        const names = '.screen-name, .screen-up-next-name, .screen-up-name';
-        const clubs = '.screen-club, .screen-up-next .screen-up-detail';
-        const shown = (part, what) => [...part.querySelectorAll(what)].filter((e) => e.getClientRects().length);
-        const em = (e) => parseFloat(getComputedStyle(e).fontSize);
-        const extraLines = (e) => Math.max(0, Math.round(e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight))
-            - (e.textContent.includes(' & ') ? 2 : 1));
-        const state = (part) => ({
-            tall: overflows(part),
-            wide: part.scrollWidth > part.clientWidth + 1 || shown(part, names).some((e) => e.scrollWidth > e.clientWidth + 1),
-            lines: shown(part, names).reduce((n, e) => n + extraLines(e), 0),
-            stubs: shown(part, clubs).filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth < 5 * em(e)).length,
-        });
         const most = (part, limit) => {
             // Something under who's on had to go: no growing into its place.
             if (part.querySelector('.screen-up [data-trimmed]')) { return 1; }
@@ -216,6 +232,27 @@
             alike(parts.filter((p) => !next(p) && up(p)), mostGrowth),
         );
         alike(parts.filter((p) => next(p) && !whole(p)), now);
+    }
+
+    // fill shows as many of the names a part leaves out as fit in the room
+    // left, in running order, none of them cut or on more lines than it may
+    // be. Nothing else changes size, so what was shown stays.
+    function fill(part) {
+        const list = part.querySelector('.screen-names');
+        const more = list?.querySelector('.screen-more');
+        if (!more) { return; }
+        const before = state(part);
+        for (const li of list.querySelectorAll('li[hidden]:not(.screen-more)')) {
+            const left = Number(more.dataset.more);
+            li.hidden = false;
+            count(more, left - 1);
+            const s = state(part);
+            if (s.tall || s.wide || s.lines > before.lines) {
+                li.hidden = true;
+                count(more, left);
+                return;
+            }
+        }
     }
 
     // Announcements take turns: the one shown changes every noticeEvery,

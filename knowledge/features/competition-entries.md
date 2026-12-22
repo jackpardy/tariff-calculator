@@ -2432,6 +2432,12 @@ cards in this order, so no name is ever cut off unseen:
    down to a stub: at five areas, whole-card lists of single names are nearly
    twice the size. Parts of a kind grow alike, Next beside Now never grows
    more than Now, and nothing grows into the room of something left out.
+4. Where a list still has room, it shows more of the names in its "+N more",
+   in running order, at the size already chosen; "+N more" counts what's still
+   left, or goes. Nothing else changes size. A card is sure of 4 to 16 names
+   (by how many areas are busy); the page sends up to 32 of a flight's
+   (`screenMostNames`), those over hidden for this step. Without JavaScript,
+   and on a phone, they stay hidden.
 
 A name too long for its row wraps rather than being cut off, a synchro pair
 between the two of them. On a phone the screen is a page to scroll, so

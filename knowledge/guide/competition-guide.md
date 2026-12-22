@@ -679,7 +679,8 @@ a **Change** button to open it.
    change when someone ahead of them is scratched. Once the marshal taps **Next gymnast**, the card shows who's on
    now, in large type, and the next two. Areas with nothing on soon shrink to a strip along the bottom.
    Names are as big as fit, and a TV stood on its end shows fewer areas across
-   and more down.
+   and more down. A long flight's list shows as many names as there's room
+   for, and counts the rest in "+N more".
    With two TVs, show some areas on each by adding them to the link, for
    example `…/screen?area=Panel 1&area=Panel 2`. If the TV loses its
    connection, it keeps showing the last update and says how old it is.

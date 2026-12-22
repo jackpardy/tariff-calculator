@@ -317,7 +317,7 @@ func screenCards(t *testing.T, body string) map[string]screenCard {
 			c.NowTimes, c.Planned = times, planned
 		}
 		for _, li := range byTag(now, "li") {
-			if n := firstByClass(li, "screen-name"); n != nil {
+			if n := firstByClass(li, "screen-name"); n != nil && !hasAttr(li, "hidden") {
 				c.Gymnasts = append(c.Gymnasts, textOf(n))
 				if hasClass(li, "comp-scratched") {
 					c.Scratched = append(c.Scratched, textOf(n))
