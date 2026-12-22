@@ -54,7 +54,7 @@ func poll(cond string) chromedp.Action {
 			if err == nil {
 				return nil
 			}
-			if !strings.Contains(err.Error(), "Cannot find context with specified id") && !strings.Contains(err.Error(), "Execution context was destroyed") || ctx.Err() != nil {
+			if !strings.Contains(err.Error(), "Cannot find context with specified id") && !strings.Contains(err.Error(), "Execution context was destroyed") && !strings.Contains(err.Error(), "Inspected target navigated") || ctx.Err() != nil {
 				break
 			}
 			time.Sleep(50 * time.Millisecond)

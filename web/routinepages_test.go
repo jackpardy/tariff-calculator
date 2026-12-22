@@ -211,7 +211,7 @@ func TestEntryOffersKeptRoutines(t *testing.T) {
 	}
 	redirected(t, h, member+"/routines", keep(t, aRoutine("b1", "Comp vol")))
 	page = memberCompetitionPage(t, h, member)
-	if !strings.Contains(page, `<optgroup label="Kept on your page" data-kept>`) || !strings.Contains(page, "Comp vol (2 skills)") {
+	if !strings.Contains(page, `<optgroup label="Kept on your page" data-kept>`) || !strings.Contains(page, "Comp vol · 2 skills") {
 		t.Errorf("the member's entry form should offer the kept routine: %s", page)
 	}
 

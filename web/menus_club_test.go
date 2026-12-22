@@ -222,7 +222,7 @@ func TestMemberTabs(t *testing.T) {
 		t.Errorf("choosing a coach goes back to Your details: %s", got)
 	}
 
-	// The competition's page: its disciplines are rows, collapsed.
+	// The competition's page: yet to enter, a button for each discipline.
 	compPath := row[1]
 	page := do(t, h, http.MethodGet, compPath, nil).Body.String()
 	if got := currentTab(t, page); got != "Competitions" {
@@ -231,15 +231,15 @@ func TestMemberTabs(t *testing.T) {
 	if !strings.Contains(page, `href="`+member+`">← Competitions</a>`) || !strings.Contains(page, "Student Open") || !strings.Contains(page, "Entries close") {
 		t.Error("the competition's page has a way back and its facts")
 	}
-	if !strings.Contains(page, `<details class="box comp-event-row"><summary><h3 class="comp-event-name">Trampoline</h3>`+chip(t, views.NotYet, "Not entered")+`</summary>`) {
-		t.Errorf("an unentered discipline is a collapsed row saying so: %s", regexp.MustCompile(`<details class="box comp-event-row".{0,300}`).FindString(page))
+	if !strings.Contains(page, `<details><summary class="button is-primary">Enter trampoline</summary>`) || strings.Contains(page, "comp-event-row") {
+		t.Errorf("an unentered discipline is a button opening its form: %s", regexp.MustCompile(`<div class="box comp-enter".{0,300}`).FindString(page))
 	}
 
 	// Entering it: problems come back open, and as posted; the save is shown open.
 	save := formAction(t, page, member+"/competitions/")
 	entry := url.Values{"level": {"BUCS L3"}, "ex1Option": {"builtin:bucs-l3-option-1"}, "ex2Option": {"builtin:bucs-l3-second"}}
 	rec := do(t, h, http.MethodPost, save, entry)
-	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `<details class="box comp-event-row" open>`) || !strings.Contains(rec.Body.String(), "Choose a routine for the second exercise.") {
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `<details open><summary class="button is-primary">Enter trampoline</summary>`) || !strings.Contains(rec.Body.String(), "Choose a routine for the second exercise.") {
 		t.Errorf("an entry with problems is shown open on the competition's page: %d", rec.Code)
 	}
 	entry.Set("ex2Skills", voluntary)

@@ -742,6 +742,9 @@ details[open] > summary.comp-opens-button::after { transform: rotate(180deg); }
 .comp-results { list-style: none; margin: 0; font-size: 0.9rem; }
 .comp-results .is-unmet { color: #cc0f35; }
 .comp-option { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.3rem 0 !important; }
+/* A set routine's skills under its choice, down two columns. */
+.comp-set-skills { columns: 2; column-gap: 1rem; max-width: 34rem; margin: 0 0 0.9rem 1.5rem; font-size: 0.75rem; line-height: 1.5; }
+.comp-set-skills li { break-inside: avoid; margin-left: 1.6em; overflow-wrap: anywhere; }
 .comp-link { margin-bottom: 1.5rem; }
 .comp-link .input { font-family: monospace; }
 .comp-video-skills { padding-left: 1.5rem; margin-bottom: 0.3rem; }
@@ -1073,6 +1076,13 @@ th .comp-draft-mark, h2 .comp-draft-mark { margin: 0 0 0 0.75rem; font-size: 0.7
    each discipline's entry as a one-line row that opens to its card. */
 .comp-member-row { display: block; margin-bottom: 0.75rem; }
 .comp-member-row:hover { box-shadow: 0 0.5em 1em -0.125em rgba(10, 10, 10, 0.15), 0 0 0 1px #485fc7; }
+/* Yet to enter: a button for each discipline, as wide as the card on a phone, that
+   opens its form under it. Open, it steps back (Save is the form's button), its arrow up. */
+.comp-enter > details > summary { display: flex; width: fit-content; }
+.comp-enter > details + details { margin-top: 0.75rem; }
+.comp-page .comp-enter > details[open] > summary.button.is-primary:is(*, :hover, :focus) { margin-bottom: 1rem; background: #fff; border-color: #dbdbdb; color: #363636; }
+.comp-enter > details[open] > summary::after { content: ""; width: 0.55em; height: 0.55em; margin-left: 0.5em; background: currentColor; clip-path: polygon(0 15%, 100% 15%, 50% 100%); transform: rotate(180deg); }
+@media (max-width: 768px) { .comp-enter > details > summary { width: auto; } }
 .comp-event-row { margin-bottom: 0.75rem; }
 .comp-event-row > summary { cursor: pointer; }
 /* On a phone, tighter tabs so four sections fit without scrolling sideways. */

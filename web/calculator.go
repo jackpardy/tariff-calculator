@@ -50,6 +50,7 @@ func routesWithPages(pages *competitionPages) http.Handler {
 	mux.HandleFunc("POST /calculate-skill", handleCalculateSkill)
 	mux.HandleFunc("GET /judging", handleJudging)
 	mux.HandleFunc("POST /routine", handleRoutineView)
+	mux.HandleFunc("POST /entry-routine", handleEntryRoutine)
 	mux.HandleFunc("POST /set-routine", handleSetRoutine)
 	mux.HandleFunc("POST /qr", handleQR)
 	mux.HandleFunc("GET /privacy", pages.public(handlePrivacy))
@@ -607,6 +608,43 @@ func handleRoutineView(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	render(w, r, views.Routine(rv, check, side))
+}
+
+// handleEntryRoutine checks a routine chosen on an entry form
+// (routineData, requirementSet), saying whether it meets the level (level: its
+// name). The other exercise as chosen goes with it (pairData, pairSet; exercise
+// is this one, 1 or 2), so what carries over is checked as the entry's card
+// checks it.
+func handleEntryRoutine(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		badRequest(w, err)
+		return
+	}
+	own, err := routineFrom(postedRoutine{data: r.FormValue("routineData"), set: r.FormValue("requirementSet")})
+	if err != nil {
+		badRequest(w, err)
+		return
+	}
+	checked := requirements.Check(own, nil)
+	if r.Form.Has("pairSet") && r.FormValue("exercise") == "2" {
+		pair := postedRoutine{data: r.FormValue("pairData"), set: r.FormValue("pairSet")}
+		if strings.TrimSpace(pair.data) == "" {
+			pair.data = prescribedRoutine(pair.set) // a set routine, performed as written
+		}
+		if first, err := routineFrom(pair); err == nil {
+			checked = requirements.CheckPair(first, own).Second
+		}
+	}
+	out := views.EntryRoutine{
+		Level: r.FormValue("level"), Checked: len(checked.Results) > 0, Problems: views.RoutineProblems(checked.Validation),
+		Count: len(own.Skills), Tariff: checked.Validation.TotalTariff, Difficulty: checked.Checks.ScoreDifficulty,
+	}
+	for _, result := range checked.Results {
+		if !result.Passed {
+			out.Unmet++
+		}
+	}
+	render(w, r, views.EntryRoutineCheck(out))
 }
 
 // handleSetRoutine returns the routine a set's set routine describes, as the

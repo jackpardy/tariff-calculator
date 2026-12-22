@@ -184,6 +184,12 @@ first match), to see its set routines as prescribed,
 and link a routine to its voluntary (new, already built, or started from a
 set). Side by side works for a level's tabs too.
 
+Opened from an entry form, the builder checks the first column's routine
+against that entry's level instead, for the visit: the requirements and checks
+saved with the routine stay as they were, and choosing others under Check
+against saves them as usual. **Use this routine →** goes back with it chosen
+([to the builder and back](competition-entries.md#a-member-personal-link)).
+
 ## Checks
 
 Each routine has **checks**: whether difficulty is scored, whether repeats are
