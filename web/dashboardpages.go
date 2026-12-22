@@ -366,6 +366,14 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
+	about := map[string]bool{} // the entries an open concern or message names
+	for _, k := range d.Concerns {
+		if k.Open {
+			for _, id := range k.Entries {
+				about[id] = true
+			}
+		}
+	}
 	if d.Access.Timetable && c.Timetable != nil && c.Timetable.Planned {
 		f, err := p.liveRota(r.Context(), c)
 		if err != nil {
@@ -483,6 +491,7 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		sentAt[j.ID] = j.SentAt
 		row := dashboardRow(c.Competition, d.Base, j, people)
+		row.Concern = about[j.ID]
 		n := section(j.Entry.Entry.Event(), categoryOf(c.Competition, j.Entry.Entry))
 		d.Levels[n].Rows = append(d.Levels[n].Rows, row)
 	}
@@ -915,11 +924,34 @@ func (p *competitionPages) entry(w http.ResponseWriter, r *http.Request) {
 		signoff.Link = personPath(adminPath(r.PathValue("token")), k)
 	}
 	shown.Signoff = signoff
+	concerns, _, err := p.concernViews(r.Context(), r, c, adminPath(r.PathValue("token")))
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
+	var open []views.ConcernView
+	resolved := 0
+	for _, k := range concerns {
+		switch {
+		case !slices.Contains(k.Entries, e.ID):
+		case !k.Open:
+			resolved++
+		default:
+			k.Back, k.Query = e.ID, listQuery(r.URL.Query())
+			open = append(open, k)
+		}
+	}
+	// A concern answered at the top says so there.
+	notice, said := r.URL.Query().Get("notice"), ""
+	if r.URL.Query().Get("at") == "concerns" {
+		notice, said = "", notice
+	}
 	render(w, r, views.CompetitionEntry(views.EntryDetail{
 		Base: adminPath(r.PathValue("token")), Competition: summary(c, p.now()), Menu: p.menuFor(r, c, menuEntries),
 		Card: shown, Sent: e.SentAt.In(local).Format("Monday 2 January, 15:04"),
 		ID: e.ID, Checked: checkedText(e), Note: e.Note, VideoReview: e.VideoReview, VideoNote: e.VideoNote,
-		Withdrawn: e.Withdrawn, ClubRemoved: clubRemovedText(e), PartnerGone: partnerGoneLine(e), Access: access(r), Notice: r.URL.Query().Get("notice"), LetIn: e.LetIn,
+		Withdrawn: e.Withdrawn, ClubRemoved: clubRemovedText(e), PartnerGone: partnerGoneLine(e), Access: access(r), Notice: notice, LetIn: e.LetIn,
+		Concerns: open, Resolved: resolved, Said: said,
 		List: listQuery(r.URL.Query()),
 	}))
 }

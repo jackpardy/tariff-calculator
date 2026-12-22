@@ -153,12 +153,16 @@ templ History(p HistoryPage) {
 type ConcernView struct {
 	ID, Who, Text, At      string // who: the admin link's name, or the sender, e.g. "Ann Ryan, a member of Dublin TC"
 	About                  []AboutLink // the entries it's about, linked, and whole events
+	Entries                []string    // those entries' ids
 	Open                   bool
 	ResolvedBy, Resolution string // who resolved it, and their own note
 	Message                bool   // from someone's own link: received, replies, a thread
 	Received               string // who said it was received, and when, e.g. "Mary, Wed 21 Oct, 14:05"; "" until then
 	Waiting                bool   // the last word is the sender's
 	Thread                 []ThreadPost
+	// On an entry's page: Back is the entry's id, which answering comes back
+	// to, and Query the list's filters the page was opened with.
+	Back, Query string
 }
 
 // aboutSep follows the i'th of n things a message is about: ";" between,
@@ -218,8 +222,30 @@ templ concernsBox(base string, concerns []ConcernView, open int, a Access) {
 	}
 }
 
+// entryConcerns are the open concerns and messages about one entry, at the
+// top of its page: what a link may do with each, it does from here. Those
+// resolved are one quiet line, to the Entries page's list.
+templ entryConcerns(base string, concerns []ConcernView, resolved int, said string, a Access) {
+	if len(concerns) > 0 || resolved > 0 || said != "" {
+		<section class="mb-4" id="concerns">
+			@notice(said)
+			for _, c := range concerns {
+				<div class="comp-entry-concern mb-2">
+					@concernView(base, c, a)
+				</div>
+			}
+			if resolved > 0 {
+				<p class="is-size-7 has-text-grey">
+					<a href={ templ.SafeURL(base + "#concerns") }>{ Count(resolved, "resolved concern or message", "resolved concerns and messages") } about this entry</a>
+				</p>
+			}
+		</section>
+	}
+}
+
 // concernView is one concern: what it is, who flagged it, and how it was
-// resolved, or the form to resolve it.
+// resolved, or the form to resolve it. On its entry's page (c.Back), it's
+// headed by what it is, who and when, and doesn't name the entry.
 templ concernView(base string, c ConcernView, a Access) {
 	<div class={ "comp-concern", templ.KV("has-text-grey", !c.Open) } id={ "concern-" + c.ID }>
 		if c.Message && c.Open {
@@ -234,17 +260,29 @@ templ concernView(base string, c ConcernView, a Access) {
 				}
 			</p>
 		}
-		<p>
-			for i, ab := range c.About {
-				if ab.Link != "" {
-					<a href={ templ.SafeURL(ab.Link) }>{ ab.Label }</a>{ aboutSep(i, len(c.About)) }
+		if c.Back != "" {
+			<p class="mb-1">
+				if c.Message {
+					@StateChip(Attention, "Open message")
 				} else {
-					{ ab.Label + aboutSep(i, len(c.About)) }
+					@StateChip(Attention, "Open concern")
 				}
-			}
-			{ c.Text }
-		</p>
-		<p class="is-size-7 has-text-grey">{ c.Who } · { c.At }</p>
+				<span class="is-size-7 has-text-grey">{ c.Who } · { c.At }</span>
+			</p>
+			<p>{ c.Text }</p>
+		} else {
+			<p>
+				for i, ab := range c.About {
+					if ab.Link != "" {
+						<a href={ templ.SafeURL(ab.Link) }>{ ab.Label }</a>{ aboutSep(i, len(c.About)) }
+					} else {
+						{ ab.Label + aboutSep(i, len(c.About)) }
+					}
+				}
+				{ c.Text }
+			</p>
+			<p class="is-size-7 has-text-grey">{ c.Who } · { c.At }</p>
+		}
 		for _, p := range c.Thread {
 			<div class={ "comp-tell-post", templ.KV("is-organiser", p.Organiser) }>
 				<p class="is-size-7 has-text-grey">
@@ -269,20 +307,23 @@ templ concernView(base string, c ConcernView, a Access) {
 		} else if a.Resolve {
 			<div class="comp-concern-actions mt-1">
 				if c.Message && c.Received == "" {
-					<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/received") }>
+					<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/received" + c.Query) }>
+						@backField(c.Back)
 						<button class="button is-small" type="submit">Received</button>
 					</form>
 				}
 				if c.Message {
 					@opens("", "", "Reply", false) {
-						<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/reply") }>
+						<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/reply" + c.Query) }>
+						@backField(c.Back)
 							<textarea class="textarea is-small mb-2" name="reply" required maxlength="1000" rows="2" placeholder="They see this on their page" aria-label="Your reply"></textarea>
 							<button class="button is-small is-primary" type="submit">Send reply</button>
 						</form>
 					}
 				}
 				@opens("", "", "Resolve", false) {
-					<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/resolve") }>
+					<form method="post" action={ templ.SafeURL(base + "/concerns/" + c.ID + "/resolve" + c.Query) }>
+						@backField(c.Back)
 						if c.Message {
 							<label class="label is-small mb-1" for={ "reply-" + c.ID }>Reply to them <span class="has-text-weight-normal has-text-grey">(optional: they see it)</span></label>
 							<textarea class="textarea is-small mb-2" id={ "reply-" + c.ID } name="reply" maxlength="1000" rows="2" aria-label="Reply to them"></textarea>

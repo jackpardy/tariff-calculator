@@ -621,7 +621,7 @@ func (p *competitionPages) resolveConcern(w http.ResponseWriter, r *http.Request
 	case errors.Is(err, store.ErrNotFound):
 		// Resolved already (from another page or link), or not there: say so,
 		// so the history doesn't record it again.
-		refuse(w, r, adminPath(r.PathValue("token"))+"#concerns", "That was resolved already; nothing was changed.")
+		refuse(w, r, concernsBack(r), "That was resolved already; nothing was changed.")
 		return
 	case err != nil:
 		failed(w, r, err)
@@ -675,6 +675,7 @@ func (p *competitionPages) concernViews(ctx context.Context, r *http.Request, c 
 				}
 			}
 		}
+		v.Entries = ids
 		for _, id := range ids {
 			if l, ok := labels[id]; ok {
 				v.About = append(v.About, views.AboutLink{Label: l, Link: base + "/entries/" + id})

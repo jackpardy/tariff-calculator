@@ -115,6 +115,7 @@ type DashboardRow struct {
 	ClubRemoved       string // when and by whom the club removed it ("" if it didn't), e.g. "11 Nov, 14:02, by Club admin, after entries closed"
 	Category          string // Men or Women, where the level splits them
 	Signoff           SignoffView
+	Concern           bool   // an open concern or message names it
 	Coach             string // who coaches them: who signed off, or else their coach
 	Person, Partner   string // the gymnast's page, and their partner's for a pair; "" for none (a withdrawn entry)
 }
@@ -138,6 +139,9 @@ type EntryDetail struct {
 	PartnerGone string // a partner the club removed or took out (partnerGoneLine)
 	LetIn       bool   // let in from its event's waiting list, over the limit
 	List        string // the entries page's filters and sort it was opened from, as a query (Dashboard.List)
+	Concerns    []ConcernView // open concerns and messages about it
+	Resolved    int           // those resolved
+	Said        string        // what just happened to one of them
 }
 
 // Dashboard is the organiser's overview: every entry, by level, with its problems.
@@ -492,7 +496,10 @@ templ CompetitionEntry(d EntryDetail) {
 				}
 			</div>
 		}
-		@entryCardChecks(d.Card)
+		// Its concerns come between the sign-off and the card's problems.
+		@signoffBox(d.Card.Signoff)
+		@entryConcerns(d.Base, d.Concerns, d.Resolved, d.Said, d.Access)
+		@entryCardChecks(withoutSignoff(d.Card))
 		<p class="has-text-grey is-size-7 mt-4">Sent { d.Sent }.</p>
 		if d.Notice != "" {
 			<div class="mt-3" id="entry-notice">
@@ -579,6 +586,12 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+// withoutSignoff is a card whose sign-off the page has said above it.
+func withoutSignoff(c EntryCard) EntryCard {
+	c.Signoff = SignoffView{}
+	return c
 }
 
 // filterQuery is the dashboard's filter as a query for the cards page, for one
@@ -995,6 +1008,11 @@ templ dashboardRow(d Dashboard, l DashboardLevel, r DashboardRow) {
 			} else if r.Withdrawn {
 				<span class="ml-1" title="Withdrawn since the club sent it; it goes when the club sends again">
 					@StateChip(Stopped, "Withdrawn")
+				</span>
+			}
+			if r.Concern {
+				<span class="ml-1" title="A concern or message about this entry is open">
+					@StateChip(Attention, "Concern")
 				</span>
 			}
 		</td>
