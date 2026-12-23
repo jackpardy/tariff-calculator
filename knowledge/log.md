@@ -3,6 +3,9 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-23
+* **Update**: [Deleting a club](features/competitions/copying-and-deleting.md#deleting-a-club) now closes it at once and keeps it for 14 days, as a competition is: the club admin link or the maintainer puts it back as it was, and what it sent stays in each competition until it goes for good. [A replaced admin link](features/competitions/links.md#a-replaced-admin-link), a competition's or a club's, says when it was replaced and with which link instead of "Link not found", and lets whoever is locked out tell the maintainer, who is emailed about each and sees them listed (migration 61, [ADR 0004](../docs/adr/0004-server-storage-secret-links.md) note).
+* **Update**: [The sandbox's start page links always work](features/sandbox.md#reset-and-the-rolling-day): a visitor can't replace or remove them, and what they delete is back a day later.
+* **Update**: [Your own levels come first](features/competitions/opening-and-closing.md#a-new-level-from-the-new-competition-form) on the new-competition form and in Settings, as feedback was that they were missed.
 * **Fix**: An entry the organiser [accepts late](features/competitions/opening-and-closing.md#when-entries-changes-and-sign-offs-close) can be signed off after sign-offs close, and a gymnast on their own can still name their coach for it.
 * **Fix**: Once a coach's approval is [withdrawn](features/competitions/clubs.md#coaches), the gymnast, the comp sec and the club's coaches see their sign-offs don't count, as the organiser does, and another approved coach is asked to sign.
 * **Fix**: A [delay](features/competitions/timetable.md#what-if-theres-a-delay) that runs past midnight says "the next day", and can't be kept in the draft timetable.
