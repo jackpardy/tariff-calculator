@@ -145,6 +145,7 @@ templ sandboxPanel(p SandboxPanel) {
 			<p class="is-size-7 mb-2">Makes a new copy in the background, about half a minute, then deletes the old one, with everything people did in it. The start page works throughout. Links from the old copy then say they were in an earlier sandbox.</p>
 			<button class="button is-small" type="submit" disabled?={ p.Busy != "" }>Reset the sandbox</button>
 		</form>
+		<p class="is-size-7 mb-3">The competition open for entries opens again by itself within an hour of closing: five weeks away, closing in three. Its links, entries and messages stay, and its timetable is unpublished.</p>
 		<form method="post" action={ templ.SafeURL(p.Base + "/sandbox/restart") }>
 			<p class="is-size-7 mb-2">
 				The competition on the day starts again from day 1 by itself once its three days are over.

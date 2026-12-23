@@ -60,6 +60,8 @@ templ calculator(groups []requirements.BuiltinGroup, back string) {
 		if back != "" {
 			@builderFor(back)
 		}
+		// For someone with nothing made yet: what the page is for.
+		<p class="builder-intro" x-show="newHere" x-cloak>Work out a routine's difficulty and check it against a competition's rules.</p>
 		// Where the skill form waits while the routine it's in is redrawn.
 		<div id="editor-park" hidden></div>
 		// "Add a skill" panel: SkillFormView, loaded by the component.

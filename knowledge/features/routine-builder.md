@@ -27,6 +27,13 @@ every width, as before the look-and-feel pass (the owner kept that layout,
 Bulma's container width (1,152 px at 1,216 px, 1,344 px at 1,408 px); the
 Requirements and compare pages are 60rem.
 
+Someone with nothing made in that browser sees one line above it saying what
+the page is for (2026-12-23; `newHere` in `static/js/app.js`). It's decided as
+the page opens and stays for that visit, so nothing moves under the finger as
+the first skill goes in; it isn't there on the way from an entry form, nor on
+a screen under 500 px tall, where it would push the categories under the
+skill card.
+
 # Adding a skill
 
 The "Add a skill" card shows one skill with a live summary: its name, FIG

@@ -21,6 +21,7 @@ function tariffCalculatorStore() {
         customLevels: [], // levels saved in this browser (LevelStore)
         mode: 'routines', // 'routines', or 'levels' to work on a level's exercises
         levelState: { current: null, entries: [] }, // the levels being worked on (LevelEntries)
+        newHere: false, // nothing was made in this browser when the page opened: it says what it's for
         expanded: [], // per-card expanded state, parallel to routine
         compareId: null, // the routine shown beside the current one, if any
         shadeDiffs: true, // shade the second routine's skills that differ from the first's (kept in the browser)
@@ -80,6 +81,7 @@ function tariffCalculatorStore() {
                 if (changed) { this.customSets = SetStore.load(); this.customLevels = LevelStore.load(); }
             });
             this.levelState = LevelEntries.load();
+            this.newHere = !this.entryTrip && !this.levelState.entries.length && this.routines.every((r) => !r.skills.length);
             // On the way from an entry form, the routine on its own.
             try { this.mode = !this.entryTrip && localStorage.getItem('builderMode') === 'levels' ? 'levels' : 'routines'; } catch (e) { /* routines */ }
             try { this.shadeDiffs = localStorage.getItem('builderShadeDiffs') !== 'off'; } catch (e) { /* shaded */ }

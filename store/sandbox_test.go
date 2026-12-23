@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"tariffCalculator/competitions"
 )
 
 // sandboxMigration is the migration that makes the sandbox's tables, by
@@ -175,6 +177,52 @@ func TestRestartDay(t *testing.T) {
 		t.Errorf("its messages stay: %d", len(concerns))
 	}
 	if err := s.RestartDay(ctx, "gone", now); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a competition that isn't there: %v", err)
+	}
+}
+
+// A competition opened for entries again is as one just made: its dates,
+// nothing published, and its entries kept.
+func TestReopenEntries(t *testing.T) {
+	now := time.Date(2027, 3, 1, 10, 0, 0, 0, time.UTC)
+	s := open(t, &now)
+	c, _, _ := s.CreateCompetition(ctx, competition()) // on 13 March, closing on the 6th
+	other, _, _ := s.CreateCompetition(ctx, competition())
+	e, _, err := enter(s, c.ID, entry("Ann"))
+	must(t, err)
+	must(t, s.PublishTimetable(ctx, c.ID, &competitions.Schedule{Planned: true}))
+	_, err = s.db.ExecContext(ctx, `UPDATE competitions SET changes_until = $1, signoffs_until = $1, live_at = '' WHERE id = $2`, formatTime(now.AddDate(0, 0, 8)), c.ID)
+	must(t, err)
+	must(t, s.SetCheckin(ctx, c.ID, e.ID, "here", "Desk"))
+
+	now = time.Date(2027, 4, 20, 10, 0, 0, 0, time.UTC)
+	date, deadline := time.Date(2027, 5, 25, 0, 0, 0, 0, time.UTC), time.Date(2027, 5, 11, 22, 59, 0, 0, time.UTC)
+	must(t, s.ReopenEntries(ctx, c.ID, date, deadline))
+	got, err := s.Competition(ctx, c.ID)
+	must(t, err)
+	if got.Date != "2027-05-25" || !got.Deadline.Equal(deadline) || !got.Open(now) {
+		t.Errorf("on %s, closing %v, open %v", got.Date, got.Deadline, got.Open(now))
+	}
+	if !got.ChangesUntil.IsZero() || !got.SignoffsUntil.IsZero() || got.Published != nil {
+		t.Errorf("no later deadlines and nothing published: %v, %v, %v", got.ChangesUntil, got.SignoffsUntil, got.Published)
+	}
+	var after string
+	must(t, s.db.QueryRowContext(ctx, `SELECT delete_after FROM competitions WHERE id = $1`, c.ID).Scan(&after))
+	if want := got.DeleteAfter().Format(timeLayout); after != want {
+		t.Errorf("kept until %s, want %s", after, want)
+	}
+	if entries, _ := s.Entries(ctx, c.ID); len(entries) != 1 {
+		t.Errorf("its entries stay: %d", len(entries))
+	}
+	var marks int
+	must(t, s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM checkins WHERE competition_id = $1`, c.ID).Scan(&marks))
+	if marks != 0 {
+		t.Errorf("%d check-ins left", marks)
+	}
+	if o, _ := s.Competition(ctx, other.ID); o.Date != "2027-03-13" {
+		t.Errorf("another competition moved to %s", o.Date)
+	}
+	if err := s.ReopenEntries(ctx, "gone", date, deadline); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a competition that isn't there: %v", err)
 	}
 }

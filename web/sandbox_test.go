@@ -409,6 +409,51 @@ func TestSandboxRestartsTheDay(t *testing.T) {
 	}
 }
 
+// Once its entries have closed, the competition open for entries opens again
+// by itself, on the same links: a visitor can always enter it.
+func TestSandboxOpensAgain(t *testing.T) {
+	now := time.Now()
+	s := newTestServer(t, atTime(now), inSandbox())
+	ctx := context.Background()
+	l, open, _ := sandboxCopy(t, s)
+	entries, _ := s.st.Entries(ctx, open.ID)
+	reopen := func(at time.Time, want bool) store.Competition {
+		t.Helper()
+		s.clock.set(at)
+		did, err := s.p.reopenEntries(ctx, at)
+		if err != nil || did != want {
+			t.Errorf("at %v: %v, %v, want %v", at, did, err, want)
+		}
+		c, err := s.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Open.Organiser, adminPath("")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	if c := reopen(open.Deadline.Add(-time.Minute), false); c.Date != open.Date {
+		t.Errorf("still open, it stays on %s: %s", open.Date, c.Date)
+	}
+	closed := open.Deadline.Add(time.Minute)
+	c := reopen(closed, true)
+	if date, deadline := demo.OpenDates(closed); c.Date != date.Format("2006-01-02") || !c.Deadline.Equal(deadline) || !c.Open(closed) {
+		t.Errorf("on %s, closing %v", c.Date, c.Deadline)
+	}
+	if page := do(t, s.h, http.MethodGet, l.Open.Enter, nil).Body.String(); strings.Contains(page, "Entries closed") || !strings.Contains(page, "Entries close ") {
+		t.Error("someone new can enter")
+	}
+	if kept, _ := s.st.Entries(ctx, open.ID); len(kept) != len(entries) {
+		t.Errorf("entries kept: %d, were %d", len(kept), len(entries))
+	}
+	// Someone trying it makes it private: it's open again too.
+	redirected(t, s.h, l.Open.Organiser+"/live", url.Values{"opens": {"private"}})
+	reopen(closed.Add(time.Hour), true)
+	// One someone deleted waits until it's put back.
+	deleteIt(t, s.h, l.Open.Organiser)
+	if did, err := s.p.reopenEntries(ctx, closed.AddDate(0, 2, 0)); did || err != nil {
+		t.Errorf("deleted, it waits: %v, %v", did, err)
+	}
+}
+
 // The sandbox at ISTO's size is made in about half a minute: go test
 // -short leaves it out.
 func TestSandboxISTOSize(t *testing.T) {

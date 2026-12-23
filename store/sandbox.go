@@ -206,13 +206,34 @@ func (s *Store) RestartDay(ctx context.Context, competitionID string, day time.T
 			moved.Date, times[0], times[1], times[2], times[3], moved.DeleteAfter().Format(timeLayout), competitionID); err != nil {
 			return err
 		}
-		for _, table := range dayMarks {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE competition_id = $1`, competitionID); err != nil {
-				return err
-			}
-		}
-		return nil
+		return clearDayMarks(ctx, tx, competitionID)
 	})
+}
+
+// ReopenEntries opens a competition for entries again, as if just made: on
+// date, closing at deadline, with no later time for changes or sign-offs,
+// nothing published and nothing marked on the day, in one transaction. Its
+// links, entries, messages and draft timetable stay.
+func (s *Store) ReopenEntries(ctx context.Context, competitionID string, date, deadline time.Time) error {
+	moved := competitions.Competition{Date: date.Format(competitions.DateLayout)}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := affected(tx.ExecContext(ctx, `UPDATE competitions SET date = $1, deadline = $2, live_at = $3, changes_until = '', signoffs_until = '',
+			published_timetable = '', delete_after = $4 WHERE id = $5`,
+			moved.Date, formatTime(deadline), s.stamp(), moved.DeleteAfter().Format(timeLayout), competitionID)); err != nil {
+			return err
+		}
+		return clearDayMarks(ctx, tx, competitionID)
+	})
+}
+
+// clearDayMarks clears what was marked on a competition's day.
+func clearDayMarks(ctx context.Context, tx *sql.Tx, competitionID string) error {
+	for _, table := range dayMarks {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE competition_id = $1`, competitionID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // settingSandboxReset is the setting keeping the last reset: when, and how
