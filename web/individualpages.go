@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -240,6 +241,12 @@ func (p *competitionPages) entryView(r *http.Request, e store.Entry, c store.Com
 	if page.Coach, err = p.entryCoachView(r, c, e, path); err != nil {
 		return page, err
 	}
+	// Let in late, or asking to be, they can still name who signs it off.
+	if page.Coach != nil && !c.SignoffsOpen(p.now()) && c.Live(p.now()) {
+		if page.Coach.Late, err = p.st.LateUnsigned(r.Context(), e.ID); err != nil {
+			return page, err
+		}
+	}
 	seen := p.seenFor(r)
 	if warn, err := seen.pairWarning(c.ID, e.ID); err != nil {
 		return page, err
@@ -370,6 +377,10 @@ func (p *competitionPages) renderIndividualSignoff(w http.ResponseWriter, r *htt
 		Competition: summary(c, p.now()), Card: shown, Signoff: shown.Signoff,
 		Action: r.URL.Path, AskName: true, Name: name, Problems: problems,
 	}
+	if page.Open, err = p.takesIndividualSignoff(r.Context(), c, e); err != nil {
+		failed(w, r, err)
+		return
+	}
 	switch r.URL.Query().Get("done") {
 	case "signed":
 		page.Notice = "Signed off. Thank you: " + e.Entry.Gymnasts() + " sees it on their entry."
@@ -393,6 +404,16 @@ func (p *competitionPages) renderIndividualSignoff(w http.ResponseWriter, r *htt
 	render(w, r, views.SignoffEntry(page))
 }
 
+// takesIndividualSignoff is takesSignoff for an individual's entry.
+func (p *competitionPages) takesIndividualSignoff(ctx context.Context, c store.Competition, e store.Entry) (bool, error) {
+	if c.SignoffsOpen(p.now()) {
+		return true, nil
+	}
+	requests, err := p.st.LateRequests(ctx, c.ID)
+	accepted := slices.ContainsFunc(requests, func(l store.LateRequest) bool { return l.EntryID == e.ID && l.Status == store.LateAccepted })
+	return takesSignoff(c, e.SignedOff(), accepted, p.now()), err
+}
+
 // signOffIndividual records the coach's sign-off (signed=1) or not yet, under
 // their name (coach), with a note.
 func (p *competitionPages) signOffIndividual(w http.ResponseWriter, r *http.Request) {
@@ -400,7 +421,10 @@ func (p *competitionPages) signOffIndividual(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	if !c.SignoffsOpen(p.now()) {
+	if open, err := p.takesIndividualSignoff(r.Context(), c, e); err != nil {
+		failed(w, r, err)
+		return
+	} else if !open {
 		failed(w, r, notOpen(c.Competition, p.now()))
 		return
 	}

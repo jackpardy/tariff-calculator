@@ -76,6 +76,21 @@ type DelayReport struct {
 	ShortRest [2]int   // people with less rest than wanted, before and after
 	Merged    []string // flights merged into bigger ones, e.g. "BUCS L6 Women · flights 1 and 2 on Panel 2 (22)"
 	Breaks    []string // breaks moved, shortened or worked through
+	// PastMidnight are the flights the delay would have finish after midnight,
+	// by name: a timetable with one can't be kept (Keepable).
+	PastMidnight []string
+}
+
+// Keepable says why the timetable after a delay can't be kept as the draft:
+// a flight has to finish on its own day.
+func (r DelayReport) Keepable() error {
+	switch n := len(r.PastMidnight); {
+	case n == 1:
+		return errors.New("a flight would finish after midnight, so this can't be kept. Ease the delay, or first move some flights to another day")
+	case n > 1:
+		return fmt.Errorf("%d flights would finish after midnight, so this can't be kept. Ease the delay, or first move some flights to another day", n)
+	}
+	return nil
 }
 
 // CheckDelay reports what's wrong with a delay for the schedule.
@@ -328,6 +343,9 @@ func (s Schedule) Delayed(d Delay, people map[string][]string) (Schedule, DelayR
 			Flight: f.Name(), Area: was.Area, NewArea: f.Area, Start: was.Start, NewStart: f.Start, End: was.End, NewEnd: f.End,
 			Moved: f.Area != was.Area, PastEnd: why[i][0], Clashes: why[i][1],
 		})
+		if f.End > midnight {
+			r.PastMidnight = append(r.PastMidnight, f.Name())
+		}
 		if !r.Changes[len(r.Changes)-1].Moved {
 			r.Changes[len(r.Changes)-1].After = waited[i]
 		}
@@ -510,17 +528,17 @@ func (s *Schedule) placeAround(d Delay, area string, t, length int, eased map[in
 			switch {
 			case d.Breaks == BreaksThrough:
 				s.Blocks = slices.Delete(s.Blocks, mine, mine+1)
-				r.Breaks = append(r.Breaks, fmt.Sprintf("%s works through %s (%s–%s)", area, b.Name, Clock(b.Start), Clock(b.End)))
+				r.Breaks = append(r.Breaks, fmt.Sprintf("%s works through %s (%s)", area, b.Name, ClockRange(b.Start, b.End)))
 				again = true
 			case d.Breaks == BreaksMove && !eased[mine]:
 				eased[mine] = true
 				start := t + length
 				s.Blocks[mine].Start, s.Blocks[mine].End = start, start+b.End-b.Start
-				r.Breaks = append(r.Breaks, fmt.Sprintf("%s on %s moves to %s–%s", b.Name, area, Clock(start), Clock(start+b.End-b.Start)))
+				r.Breaks = append(r.Breaks, fmt.Sprintf("%s on %s moves to %s", b.Name, area, ClockRange(start, start+b.End-b.Start)))
 			case d.Breaks == BreaksShorten && !eased[mine] && t+length <= b.Start+d.Shorten && t+length < b.End:
 				eased[mine] = true
 				s.Blocks[mine].Start = t + length
-				r.Breaks = append(r.Breaks, fmt.Sprintf("%s on %s starts at %s, %d min shorter", b.Name, area, Clock(t+length), t+length-b.Start))
+				r.Breaks = append(r.Breaks, fmt.Sprintf("%s on %s starts at %s, %d min shorter", b.Name, area, ClockOver(t+length), t+length-b.Start))
 			default:
 				t, waited, again = b.End, b.Name, true
 			}

@@ -208,6 +208,7 @@ type EntryCoachView struct {
 	Action              string // where naming them posts
 	Options             []CoachOption
 	Asked               string // the levels the competition asks for
+	Late                bool   // sign-offs have closed, but the entry is late and still to be signed off
 }
 
 // EnterPage is a competition's individual entry page.
@@ -586,7 +587,7 @@ templ entryBody(p EntryPage) {
 		</div>
 	}
 	if p.Coach != nil {
-		@entryCoachBox(*p.Coach, p.Competition.SignoffsOpen)
+		@entryCoachBox(*p.Coach, p.Competition.SignoffsOpen || p.Coach.Late)
 	}
 	if p.SignoffLink != "" {
 		<div class="mt-4">

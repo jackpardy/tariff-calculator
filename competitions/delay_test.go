@@ -1,6 +1,7 @@
 package competitions
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -235,5 +236,44 @@ func TestDelayThroughKeepsLaterFlights(t *testing.T) {
 				t.Errorf("across breaks %v: flight %d at %v, want %v", across, i+1, got[i], want[i])
 			}
 		}
+	}
+}
+
+// A delay that would have flights finish after midnight says which, and
+// can't be kept; one finishing by midnight can. Its times say they're the
+// next day's.
+func TestDelayPastMidnight(t *testing.T) {
+	people := map[string][]string{"a": {"pa"}, "b": {"pb"}}
+	s := Schedule{
+		Setup: Setup{Areas: []Area{{Name: "P1"}}, Days: []Day{{Name: "Sat", Start: "09:00", End: "18:00"}}},
+		Flights: []ScheduledFlight{
+			{Flight: Flight{Event: "A", Entries: []string{"a"}}, Area: "P1", Start: 16 * 60, End: 17 * 60},
+			{Flight: Flight{Event: "B", Entries: []string{"b"}}, Area: "P1", Start: 17 * 60, End: 18 * 60},
+		},
+	}
+	// From 15:00: A and B start when it's over.
+	for _, c := range []struct {
+		minutes      int
+		end          string
+		pastMidnight []string
+		keepable     string
+	}{
+		{7 * 60, "24:00", nil, ""},
+		{7*60 + 1, "00:01 the next day", []string{"B"}, "a flight would finish after midnight"},
+		{10 * 60, "03:00 the next day", []string{"A", "B"}, "2 flights would finish after midnight"},
+	} {
+		_, r := delayed(t, s, Delay{From: 15 * 60, Minutes: c.minutes}, people)
+		if r.After[0].FlightsEnd != c.end || !slices.Equal(r.PastMidnight, c.pastMidnight) {
+			t.Errorf("%d minutes: flights end %s, past midnight %v; want %s, %v", c.minutes, r.After[0].FlightsEnd, r.PastMidnight, c.end, c.pastMidnight)
+		}
+		switch err := r.Keepable(); {
+		case c.keepable == "" && err != nil:
+			t.Errorf("%d minutes can be kept: %v", c.minutes, err)
+		case c.keepable != "" && (err == nil || !strings.HasPrefix(err.Error(), c.keepable)):
+			t.Errorf("%d minutes can't be kept: %v", c.minutes, err)
+		}
+	}
+	if got := ClockRange(23*60+30, 24*60+15) + ", " + ClockRange(25*60, 26*60) + ", " + ClockRange(9*60, 10*60); got != "23:30–00:15 the next day, 01:00–02:00 the next day, 09:00–10:00" {
+		t.Errorf("times past midnight: %s", got)
 	}
 }

@@ -22,6 +22,7 @@ type DelayPage struct {
 	Problems           []string
 	Result             *DelayResult
 	Keep               string // where keeping the result posts
+	NoKeep             string // why it can't be kept, if it can't
 	Version            string // the draft timetable's version, which keeping it posts back
 }
 
@@ -188,11 +189,15 @@ templ Delay(p DelayPage) {
 				}
 			</div>
 			// Kept once it's been read, so below what happens.
-			<form method="post" action={ templ.SafeURL(p.Keep) } class="mb-4">
-				@versionField(p.Version)
-				<button class="button is-small is-primary" type="submit">Keep this in the draft timetable</button>
-				<span class="help is-inline ml-2">Attendees see it once you publish the timetable again.</span>
-			</form>
+			if p.NoKeep != "" {
+				<p class="mb-4">{ p.NoKeep }</p>
+			} else {
+				<form method="post" action={ templ.SafeURL(p.Keep) } class="mb-4">
+					@versionField(p.Version)
+					<button class="button is-small is-primary" type="submit">Keep this in the draft timetable</button>
+					<span class="help is-inline ml-2">Attendees see it once you publish the timetable again.</span>
+				</form>
+			}
 		} else if !p.Asked {
 			<p class="help">e.g. Panel 2's trampoline needs a spring replaced: Saturday, from 10:30, for 25 minutes, Panel 2.</p>
 		}

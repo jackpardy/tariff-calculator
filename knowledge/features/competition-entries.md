@@ -514,6 +514,14 @@ it doesn't need sending again. The pages say "New entries closed …
 Changes to entries until … Coaches' sign-off until …". Late changes open
 once changes close.
 
+An entry the organiser accepted late (let in, or changed) can still be
+signed off after sign-offs close, until it is (2026-12-23, `takesSignoff`;
+`MemberEntry.LateAccepted`): it's in the coach's **Sign off the 1 waiting**,
+and its page says "Sign-offs have closed, but the organiser accepted this
+late, so it can still be signed off." The rest stay closed. Where the
+competition approves coaches, a gymnast on their own can name their coach
+then too, from when they ask (`Store.LateUnsigned`).
+
 What the club saved but never got to send is not the entry. Once the
 competition no longer takes it from the club (`unsentClosed` in
 `web/unsent.go`: a change after sending, once changes have closed; an entry
@@ -639,7 +647,9 @@ the organiser): then Accept is greyed out with "It can't be accepted until
 a coach signs it off: you can reply, or turn it down.", and a posted
 accept is refused with that. Accepting carries the
 request's sign-off onto the entry (both copies); one not signed off leaves
-the entry needing sign-off. The checks say which. **Ask for these to be
+the entry needing sign-off, which the coach can give though sign-offs have
+closed ([above](#when-entries-changes-and-sign-offs-close)). The checks say
+which. **Ask for these to be
 signed off again** (a removed coach's, below) reaches late requests the
 coach signed too: each waits for another sign-off, with the reason on its
 row, and accepting it doesn't bring the removed coach's sign-off back. A
@@ -1908,7 +1918,11 @@ breaks, the rest of an event's run waits for a break as one, and a flight
 moves to another area with all of its event's flights still to come. No
 flight comes earlier than it was: one already after a break stays where it
 is when the flight before it works through the break. Flights
-that have already run, or are under way when the delay starts, never move. The
+that have already run, or are under way when the delay starts, never move. A
+time past midnight says so ("02:15 the next day", `ClockOver`), and a delay that
+would have a flight finish after midnight can't be kept, as a flight has to
+finish on its own day: the page says how many would, in place of the button
+(`DelayReport.Keepable`, 2026-12-23). The
 page shows each day's flights end and free time before and after, what no
 longer fits, who's needed in two places, short rest before and after, and
 each flight that changes (was, now, why). Above those, **This would break**
@@ -2746,6 +2760,12 @@ Where a competition requires it, each entry needs a coach's **sign-off**
   approved, worked out as entries are read, so nothing is erased. An
   unapproved coach sees why on their page and can't sign off; the
   organiser's entry shows "Signed off by Ann, who isn't an approved coach".
+  The gymnast's, the comp sec's and the coaches' pages say the same, at once
+  (2026-12-23, `memberSignoffCounts`, `MemberEntry.Unapproved`): **Waiting for
+  sign-off** by Ann, with an asterisk explained under the table, and the entry
+  waits for the club's other approved coaches again. Withdrawing an approval
+  once sign-offs have closed, the notice says another coach can sign only the
+  entries accepted late, unless sign-offs are let in later.
   Sign-offs from before this kept only a name: where it's exactly one of
   the club's coaches, it's theirs (migration 18) and counts once they're
   approved; otherwise it doesn't count at a competition that approves

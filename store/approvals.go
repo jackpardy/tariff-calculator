@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -323,8 +324,9 @@ func (c EntryCoach) Approved() bool { return c.Status == CoachApproved }
 
 // SetEntryCoach names the coach of the individual entry a personal link
 // opens, with their qualification and certificate, already checked, until
-// the competition's deadline. A coach named again waits for the organiser
-// again.
+// sign-offs close, or after it on an entry still to be signed off that the
+// organiser accepted late, or is asked to. A coach named again waits for the
+// organiser again.
 func (s *Store) SetEntryCoach(ctx context.Context, token, name, qualification, certType string, certificate []byte) error {
 	now := s.stamp()
 	return s.tx(ctx, func(tx *sql.Tx) error {
@@ -336,7 +338,14 @@ func (s *Store) SetEntryCoach(ctx context.Context, token, name, qualification, c
 		if err := tx.QueryRowContext(ctx, `SELECT competition_id FROM entries WHERE id = $1`, entryID).Scan(&competitionID); err != nil {
 			return notFound(err)
 		}
-		if err := s.open(ctx, tx, competitionID, signing); err != nil {
+		if err := s.open(ctx, tx, competitionID, signing); errors.Is(err, ErrClosed) {
+			late, lateErr := lateUnsigned(ctx, tx, entryID)
+			if lateErr != nil {
+				return lateErr
+			} else if !late {
+				return err
+			}
+		} else if err != nil {
 			return err
 		}
 		used, err := competitionCertificateBytes(ctx, tx, competitionID, entryID) // the certificate replaced doesn't count
@@ -352,6 +361,22 @@ func (s *Store) SetEntryCoach(ctx context.Context, token, name, qualification, c
 			entryID, name, qualification, certType, certificate, now)
 		return err
 	})
+}
+
+// lateUnsigned says whether an entry has a late request, accepted or still to
+// be decided, and no sign-off that counts: its coach has yet to sign it off,
+// though sign-offs have closed.
+func lateUnsigned(ctx context.Context, q querier, entryID string) (bool, error) {
+	var late bool
+	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM late_requests WHERE entry_id = $1 AND status IN ('', 'accepted'))
+		AND NOT EXISTS (SELECT 1 FROM entries WHERE id = $1 AND COALESCE(signed_at, '') <> '' AND `+signoffCounts+`)`, entryID).Scan(&late)
+	return late, err
+}
+
+// LateUnsigned is whether an individual can still name their coach for an
+// entry once sign-offs have closed (lateUnsigned).
+func (s *Store) LateUnsigned(ctx context.Context, entryID string) (bool, error) {
+	return lateUnsigned(ctx, s.db, entryID)
 }
 
 const entryCoachColumns = `ec.entry_id, e.competition_id, e.gymnast, ec.name, ec.qualification, ec.cert_type, ec.sent_at, ec.status, ec.note, COALESCE(ec.decided_at, ''), ec.counts_from`

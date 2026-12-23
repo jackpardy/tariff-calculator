@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"tariffCalculator/views"
 )
 
 func TestCoachApprovalPages(t *testing.T) {
@@ -264,5 +266,68 @@ func TestIndividualCoachPages(t *testing.T) {
 	}
 	if page := do(t, h, http.MethodGet, own, nil).Body.String(); !strings.Contains(page, "Wrong certificate") {
 		t.Error("Mary sees why")
+	}
+}
+
+// Once the organiser withdraws a coach's approval, the gymnast's, the comp
+// sec's and the coaches' pages say what the organiser's do: the sign-off
+// doesn't count, and it's another approved coach's to give.
+func TestWithdrawnApprovalShowsToTheClub(t *testing.T) {
+	h := competitionServer(t)
+	form := newCompetition()
+	form.Set("signoff", "1")
+	admin := created(t, h, form)
+	redirected(t, h, admin+"/approve-coaches", url.Values{"on": {"1"}, "level-trampoline": {"2"}})
+	ucd := aClub(t, h, admin, "UCD", true, "Xan")
+	coach := map[string]string{}
+	for _, name := range []string{"Ann", "Bob"} {
+		coach[name] = pathIn(t, do(t, h, http.MethodPost, ucd.page+"/coaches", url.Values{"name": {name}}).Body.String(), "/clubs/coach/")
+	}
+	ids := regexp.MustCompile(regexp.QuoteMeta(ucd.page)+`/coaches/([^/"]+)/signs-off`).FindAllStringSubmatch(do(t, h, http.MethodGet, ucd.page+"/coaches", nil).Body.String(), -1)
+	ann, bob := ids[0][1], ids[1][1]
+	comp := regexp.MustCompile(regexp.QuoteMeta(ucd.page) + `/competitions/([^/"]+)/coaches`).FindStringSubmatch(clubCompetitionTab(t, h, ucd.page, "/coaches"))[1]
+	redirected(t, h, ucd.page+"/competitions/"+comp+"/coaches", url.Values{"coach": {ann, bob}})
+	for _, id := range []string{ann, bob} {
+		redirected(t, h, admin+"/coaches/"+id, url.Values{"action": {"approve"}, "anyway": {"1"}})
+	}
+	open := func(name string) string {
+		return unescape(regexp.MustCompile(`href="(` + regexp.QuoteMeta(coach[name]) + `/members/[^"]+)"`).FindStringSubmatch(do(t, h, http.MethodGet, coach[name], nil).Body.String())[1])
+	}
+	redirected(t, h, open("Ann"), url.Values{"signed": {"1"}})
+
+	xan := func() string { return memberCompetitionPage(t, h, ucd.members["Xan"]) }
+	pages := func() map[string]string {
+		return map[string]string{
+			"Xan's page": xan(), "the comp sec's": clubEntriesPage(t, h, ucd.page), "Bob's": do(t, h, http.MethodGet, coach["Bob"], nil).Body.String(),
+			"the entry, for Bob": do(t, h, http.MethodGet, open("Bob"), nil).Body.String(),
+		}
+	}
+	for where, page := range pages() {
+		if !signedOffBy(t, page, "Ann") {
+			t.Errorf("approved, %s says it's signed off", where)
+		}
+	}
+
+	redirected(t, h, admin+"/coaches/"+ann, url.Values{"action": {"withdraw"}})
+	for where, page := range pages() {
+		if signedOffBy(t, page, "Ann") || !strings.Contains(page, `<abbr class="comp-unapproved"`) || !said(page, "so it doesn't count") && !said(page, "so their sign-off doesn't count") {
+			t.Errorf("withdrawn, %s says it doesn't count: %s", where, page)
+		}
+	}
+	if !said(xan(), "Signed off by Ann, who isn't an approved coach") {
+		t.Error("it's among Xan's problems, as when no one has signed")
+	}
+	if page := do(t, h, http.MethodGet, coach["Ann"], nil).Body.String(); strings.Contains(page, chip(t, views.Done, "Signed off")) || strings.Contains(page, "waiting →") {
+		t.Error("Ann sees hers doesn't count, and isn't asked to sign")
+	}
+	if page := do(t, h, http.MethodGet, coach["Bob"], nil).Body.String(); !said(page, "Sign off the 1 waiting →") {
+		t.Error("it's Bob's to sign off now")
+	}
+	redirected(t, h, open("Bob"), url.Values{"signed": {"1"}})
+	for where, page := range pages() {
+		// His own list leaves out that it was him.
+		if !signedOffBy(t, page, "Bob") && !(where == "Bob's" && strings.Contains(page, chip(t, views.Done, "Signed off"))) {
+			t.Errorf("signed off by Bob, %s says so", where)
+		}
 	}
 }
