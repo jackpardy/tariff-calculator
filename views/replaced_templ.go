@@ -26,7 +26,7 @@ type ReplacedPage struct {
 }
 
 // ReplacedLink is the page. The browser keeps the link, so whoever is locked
-// out can come back to it, until they take it off (data-forget-link,
+// out can come back to it, until they remove it (data-forget-link,
 // static/js/competitions.js).
 func ReplacedLink(p ReplacedPage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -260,7 +260,7 @@ func ReplacedLink(p ReplacedPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " <p class=\"mt-4\" data-forget-link hidden><button class=\"button is-small\" type=\"button\">Take this link off this browser's list</button> <span class=\"is-size-7 ml-2\" role=\"status\"></span></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " <p class=\"mt-4\" data-forget-link hidden><button class=\"button is-small\" type=\"button\">Remove this link from this device</button> <span class=\"is-size-7\" role=\"status\"></span></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

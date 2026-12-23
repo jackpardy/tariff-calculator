@@ -1140,15 +1140,17 @@ templ ClubSettings(c ClubPage) {
 		@memberSendsLine(c.Base, c.MemberSends)
 		@clubHistoryBox(c.History, c.MoreHistory, c.AllHistory)
 		if ClubAccessOf(ctx).Admin {
-			@opens("Club admin link", "If it's been shared too widely, replace it: the old one stops working. Links with a role keep working.", "Replace", false) {
-				<form method="post" action={ templ.SafeURL(c.Base + "/replace-link") }>
-					<button class="button is-small" type="submit">Replace the club admin link</button>
-				</form>
-			}
+			<div id="admin-link">
+				@opens("Club admin link", "If it's been shared too widely, replace it: the old one stops working. Links with a role keep working.", "Replace", false) {
+					<form method="post" action={ templ.SafeURL(c.Base + "/replace-link") }>
+						<button class="button is-small" type="submit">Replace the club admin link</button>
+					</form>
+				}
+			</div>
 			// Deleting the whole club looks unlike any other remove.
 			<div class="comp-danger-zone">
-				@opens("Delete the club", "closed at once, for everyone; you can put it back until "+c.DeleteUntil, "Delete", false) {
-					<p class="is-size-7 mb-2">Nobody can open its pages: not its members or coaches either. The club admin link opens a page to put it back, as it was. After { c.DeleteUntil } it's deleted for good, with its members and their entries. What it already sent stays in each competition until then, and is then marked removed by the club.</p>
+				@opens("Delete the club", "Closed at once, for everyone. You can put it back until "+c.DeleteUntil+".", "Delete", false) {
+					<p class="is-size-7 mb-2">Its members and coaches can't open their pages either. The club admin link then opens a page to put it back, as it was. After { c.DeleteUntil } it's deleted for good, with its members and their entries. What it already sent stays in each competition until then, and is then marked removed by the club.</p>
 					@typeToDelete(c.Base+"/delete", "delete-club", "the club, its members and their entries", "Delete the club")
 				}
 			</div>

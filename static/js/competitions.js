@@ -54,37 +54,32 @@
     // competition's admin link just deleted (".../delete").
     function forgetDeadLink() {
         if (!document.querySelector('[data-dead-link]')) { return; }
-        forget(location.pathname.replace(/\/delete$/, ''));
-    }
-
-    // isAt says whether a saved link is the one at a path.
-    function isAt(link, path) {
-        try { return new URL(link.url, location.href).pathname === path; } catch (e) { return false; }
-    }
-
-    // forget drops the link at a path from every list saved in this browser.
-    function forget(path) {
+        const here = location.pathname.replace(/\/delete$/, '');
         for (const key of Object.values(linkKeys)) {
             const links = loadLinks(key);
-            const kept = links.filter((l) => !isAt(l, path));
+            const kept = links.filter((l) => {
+                try { return new URL(l.url, location.href).pathname !== here; } catch (e) { return true; }
+            });
             if (kept.length !== links.length) {
                 try { localStorage.setItem(key, JSON.stringify(kept)); } catch (e) { /* nothing saved to change */ }
             }
         }
     }
 
-    // replacedLink offers, on a replaced admin link's page, to take it off this
-    // browser's list, if it's there. It isn't dropped by itself: someone
+    // replacedLink offers, on a replaced admin link's page, to remove it from
+    // this device, if it's saved here. It isn't dropped by itself: someone
     // locked out needs to find the page again.
     function replacedLink() {
         const box = document.querySelector('[data-forget-link]');
         const path = location.pathname.split('/').slice(0, 4).join('/');
-        if (!box || !Object.values(linkKeys).some((key) => loadLinks(key).some((l) => isAt(l, path)))) { return; }
+        if (!box || !Object.values(linkKeys).some((key) => loadLinks(key).some((l) => linkPath(l.url) === path))) { return; }
         box.hidden = false;
-        box.querySelector('button').addEventListener('click', (e) => {
-            forget(path);
-            e.target.hidden = true;
-            box.querySelector('[role=status]').textContent = "Taken off this browser's list.";
+        const button = box.querySelector('button');
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            await removeLink(path);
+            button.hidden = true;
+            box.querySelector('[role=status]').textContent = 'Removed from this device.';
         });
     }
 
@@ -1777,6 +1772,7 @@
         openToAnchor();
         reveal(decodeURIComponent(location.hash.slice(1)));
         forgetDeadLink();
+        replacedLink();
         videoChoices();
         entryForms();
         keepRoutines();

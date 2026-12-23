@@ -1842,7 +1842,8 @@ everyone else who has it, its owner too. So **a replaced admin link says so**,
 a competition's or a club's, whatever address under it is asked for: what it
 was for, when it was replaced and with which link, and to ask whoever replaced
 it for the new one. It opens nothing else (410), and the browser keeps it,
-with a button to take it off the list. Links added to someone's own page say
+with **Remove this link from this device**
+([as on the list](#removing-a-saved-link-from-a-device)). Links added to someone's own page say
 the same.
 
 **Locked out?** on that page tells whoever runs the app: what happened, and a
@@ -3782,7 +3783,7 @@ phrases.
 ## Removing a saved link from a device
 
 **Competitions and clubs** (`/competitions`) lists the links the browser has
-saved, each with **Remove from this device** (2026-12-22). It asks in place
+saved, each with **Remove this link from this device** (2026-12-22). It asks in place
 ("The link keeps working elsewhere. If it's saved nowhere else, copy it
 first." **Copy the link**, **Remove**, **Keep it**). Removing takes that link
 out of every list the browser keeps (`removeLink` in

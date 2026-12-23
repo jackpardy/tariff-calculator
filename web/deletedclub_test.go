@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/chromedp"
+
 	"tariffCalculator/store"
 )
 
@@ -124,8 +126,11 @@ func TestDeletedClubClosesEveryRoute(t *testing.T) {
 			t.Errorf("%s after: %d", path, rec.Code)
 		}
 	}
-	if page := do(t, h, http.MethodGet, ucd.page, nil).Body.String(); !strings.Contains(page, "This club was deleted, and put back on") {
+	if page := do(t, h, http.MethodGet, ucd.page, nil).Body.String(); !strings.Contains(page, "This club was deleted, and put back on") || !strings.Contains(page, `/settings#admin-link"`) {
 		t.Error("its admin is told how to stop it happening again")
+	}
+	if page := do(t, h, http.MethodGet, ucd.page+"/settings", nil).Body.String(); !strings.Contains(page, `id="admin-link"`) {
+		t.Error("the notice's link goes to the row that replaces it")
 	}
 	if page := do(t, h, http.MethodGet, role, nil).Body.String(); strings.Contains(page, "This club was deleted") {
 		t.Error("a role can't replace the link, so isn't told to")
@@ -300,6 +305,35 @@ func TestReplacedLinkSaysSo(t *testing.T) {
 	}
 	if rec := do(t, h, http.MethodPost, adminPath("nope")+lockedOutRoute, url.Values{"text": {"x"}, "reply": {"y"}}); rec.Code != http.StatusNotFound {
 		t.Errorf("no such link says it's locked out: %d", rec.Code)
+	}
+}
+
+// The browser keeps a replaced link until it's removed from the device there.
+func TestReplacedLinkInABrowser(t *testing.T) {
+	ctx := browser(t)
+	s := newTestServer(t)
+	srv := browserServer(t, s.h)
+	defer srv.Close()
+	admin := created(t, s.h, newCompetition())
+	const saved = `localStorage.getItem('trampolineCompetitions') || ''`
+	var before, during, after, said string
+	step(t, ctx, "saving the link",
+		chromedp.Navigate(srv.URL+admin),
+		chromedp.WaitVisible(`.comp-menu`, chromedp.ByQuery),
+		chromedp.Evaluate(saved, &before),
+	)
+	redirected(t, s.h, admin+"/replace-link", url.Values{"anyway": {"1"}})
+	step(t, ctx, "opening it once it's replaced",
+		chromedp.Navigate(srv.URL+admin+"/settings"),
+		chromedp.WaitVisible(`[data-forget-link] button`, chromedp.ByQuery),
+		chromedp.Evaluate(saved, &during),
+		chromedp.Click(`[data-forget-link] button`, chromedp.ByQuery),
+		chromedp.WaitNotVisible(`[data-forget-link] button`, chromedp.ByQuery),
+		chromedp.Evaluate(saved, &after),
+		chromedp.Text(`[data-forget-link] [role=status]`, &said, chromedp.ByQuery),
+	)
+	if !strings.Contains(before, admin) || !strings.Contains(during, admin) || strings.Contains(after, admin) || said != "Removed from this device." {
+		t.Errorf("saved %q, kept %q, removed %q: %q", before, during, after, said)
 	}
 }
 

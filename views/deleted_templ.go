@@ -223,7 +223,7 @@ func Deleted(p DeletedPage) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, ". Nobody can open its pages: not its members or coaches either.</p><p class=\"mb-3\">What it had already sent stays in each competition until the club goes for good, then is marked removed by the club.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, ". Its members and coaches can't open their pages either.</p><p class=\"mb-3\">What it had already sent stays in each competition until the club goes for good, then is marked removed by the club.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
