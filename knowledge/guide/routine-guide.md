@@ -10,8 +10,8 @@ generated: { by: claude-code/cli, at: 2026-10-06T15:00:00Z }
 Open <https://tariff.pardy.ie> on your phone or computer. There's nothing to
 install and no account. Everything you make in the Routine Builder is saved in
 that browser on that device. For an overview of what the app can do, see
-[features](features.md). Running or entering a competition is in the
-[competitions guide](competition-guide.md). This guide is also a
+[features](features.md). For entering or running a competition, start with
+[How it works](how-it-works.md). This guide is also a
 [PDF](routine-guide.pdf).
 
 # 1. Add a skill
@@ -279,8 +279,8 @@ another phone, share your routines and requirements to yourself by link, or
 export your requirements. A club member can keep routines on their club
 page (**More → Save to my page**), and members, coaches and gymnasts entering
 on their own can keep requirements on their page (**Save to my page** on the
-requirements page): they then open on any phone (see the [competitions
-guide](competition-guide.md#keep-your-routines-on-your-page)).
+requirements page): they then open on any phone (see the [gymnast's
+guide](gymnast-guide.md#keep-your-routines-on-your-page)).
 
 Running a competition or a club, or entering one? **Competitions and clubs**
 in the banner at the top opens the pages for that. Once this browser has

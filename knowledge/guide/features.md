@@ -207,5 +207,5 @@ copy full of made-up clubs and gymnasts, with a link for each role.
   current rules.
 - The app tells you when it has been updated, with a Refresh button.
 
-See the [routine builder guide](routine-guide.md) and the
-[competitions guide](competition-guide.md) for how to do each of these.
+New here? Start with [How it works](how-it-works.md). It leads to a guide for
+each role.

@@ -32,9 +32,8 @@ stored about people). See [competitions and clubs](features/competitions/index.m
 for the whole of it, and the [sandbox](features/sandbox.md), a copy full of
 made-up people to try it in.
 
-For users, start with the [features](guide/features.md), the
-[routine builder guide](guide/routine-guide.md) and the
-[competitions guide](guide/competition-guide.md).
+For users, start with [How it works](guide/how-it-works.md): a few steps for
+each role, leading to [a guide for each](guide/index.md).
 
 Live at <https://tariff.pardy.ie>, on the self-hosted server (see
 [deploy](operations/deploy.md)). The name may change later; it stays for now.
