@@ -3,7 +3,7 @@
 Running a competition from entries to the day itself, at
 [tariff.pardy.ie/competitions](https://tariff.pardy.ie/competitions) since
 2026-10-06. How each part works and why; for how to use it, read the
-[competitions guide](../../guide/competition-guide.md).
+[guides](../../guide/index.md).
 
 There are no accounts: each person has a secret link to their own page
 ([ADR 0004](../../../docs/adr/0004-server-storage-secret-links.md)). An

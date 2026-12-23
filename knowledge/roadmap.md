@@ -148,8 +148,8 @@ As of 2026-12-23. The steps are in [deploy](operations/deploy.md).
   deploy (the app itself waits at most 35).
 - **The referrer policy** pull request in the server's repository, to try on
   the server and merge.
-- **Before sending anything out**: reset the sandbox and rebuild the guide
-  PDFs (`scripts/guide-pdfs.py`).
+- **Before sending anything out**: reset the sandbox, if what visitors have done
+  to it shows (its dates look after themselves).
 
 # Not planned
 

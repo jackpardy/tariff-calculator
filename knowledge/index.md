@@ -10,9 +10,8 @@ implements, the requirements it checks routines against, its features, how it is
 built and how it is deployed. Start with the [overview](overview.md).
 
 * [Overview](overview.md) - What the app is, who uses it, and how the pieces fit together.
-* [Features](guide/features.md) - Everything the app can do, in plain language, for gymnasts, coaches, clubs and organisers.
-* [Routine builder guide](guide/routine-guide.md) - Step by step: build a routine, check it against a competition, work on a level, write requirements, share, view and print. Also as a [PDF](guide/routine-guide.pdf).
-* [Competitions guide](guide/competition-guide.md) - Step by step: run a competition, run a club, enter, and sign off routines. Also as a [PDF](guide/competition-guide.pdf).
+* [How it works](guide/how-it-works.md) - A short start for anyone who has never used the site: a few steps for each role, with pictures.
+* [Guides](guide/index.md) - Step by step for each role (gymnast, coach, club, organiser, on the day) and the routine builder, with everything the site can do as a list. Each is also a PDF.
 * [Glossary](glossary.md) - Trampolining and app terms, including why requirement lists are never called "sets".
 * [Roadmap](roadmap.md) - Where the project stands: what is left before the dry run and ISTO 2027, what waits on others, what is not planned, standing decisions and what is built.
 * [Open questions](open-questions.md) - Rules, documents and checks still waiting on someone.

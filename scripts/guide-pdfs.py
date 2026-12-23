@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build the guides' PDFs: knowledge/guide/<name>.pdf from <name>.md, for the
-routine builder guide, the competitions guide and the features list.
+"""Build the guides' PDFs: knowledge/guide/<name>.pdf from <name>.md, for each
+guide and the features list.
 
 Renders the Markdown to HTML and prints it to A4 with headless Chrome or
 Chromium. For the PDF: the front matter goes; so does "This guide is also a
 PDF" (it is one); a link to another of these points at its PDF beside it
-(competition-guide.pdf); and a link to any other page of the bundle, which
+(routine-guide.pdf); and a link to any other page of the bundle, which
 has no PDF, is plain text, or dropped where it's only an aside in brackets.
 
     pip install markdown pypdf
@@ -28,7 +28,8 @@ from pypdf.generic import NameObject, TextStringObject
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "knowledge/guide"
-GUIDES = ["routine-guide", "competition-guide", "features"]
+GUIDES = ["how-it-works", "routine-guide", "gymnast-guide", "coach-guide", "club-guide", "organiser-guide",
+          "timetable-guide", "day-guide", "links-guide", "features"]
 
 STYLE = """
 @page { size: A4; margin: 18mm 16mm; }
@@ -39,9 +40,19 @@ header p { margin: 0.2rem 0 0; color: #555; }
 h1 { font-size: 15pt; margin: 1.6rem 0 0.5rem; color: #2b3a8c; break-after: avoid; }
 h2 { font-size: 12pt; margin: 1.2rem 0 0.4rem; break-after: avoid; }
 li { margin: 0.15rem 0; }
+li > p { margin: 0.25rem 0; }
+ul, ol { margin: 0.5rem 0; }
 li, p { break-inside: avoid; }
 a { color: #2b3a8c; text-decoration: none; }
 code { font-size: 0.95em; }
+table { border-collapse: collapse; margin: 0.6rem 0; }
+th, td { border: 1px solid #d5d5d5; padding: 0.25rem 0.6rem; text-align: left; vertical-align: top; }
+tr { break-inside: avoid; }
+img { border: 1px solid #d5d5d5; border-radius: 6px; }
+/* A phone's picture sits beside the steps it goes with; a laptop's over them. */
+img[width] { float: right; margin: 0 0 0.8rem 1.2rem; width: 55mm; }
+img:not([width]) { width: 100%; }
+.pictures h1 { clear: both; }
 """
 
 
@@ -86,7 +97,7 @@ def for_pdf(body):
         guide = page.endswith(".md") and "/" not in page and page[:-3] in GUIDES
         return m.group(0) if guide else ""
     body = re.sub(r"\s*\(\[[^\]]+\]\((?!https?:|#)([^)]+)\)\)", aside, body)
-    return re.sub(r"\[([^\]]+)\]\((?!https?:|#|mailto:)([^)]+)\)", link, body)
+    return re.sub(r"(?<!!)\[([^\]]+)\]\((?!https?:|#|mailto:)([^)]+)\)", link, body)
 
 
 def build(name):
@@ -95,9 +106,10 @@ def build(name):
     front, body = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S).groups()
     title = re.search(r"^title: (.*)$", front, re.M).group(1)
     body = for_pdf(body)
-    html = markdown.markdown(four_space_lists(body), extensions=["toc", "sane_lists"])
+    html = markdown.markdown(four_space_lists(body), extensions=["toc", "sane_lists", "tables"])
+    html = html.replace('src="pictures/', f'src="{GUIDE.as_uri()}/pictures/')
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>
-<style>{STYLE}</style></head><body>
+<style>{STYLE}</style></head><body{' class="pictures"' if "<img" in html else ""}>
 <header><h1>{title}</h1><p>Trampoline Tariff Calculator · https://tariff.pardy.ie</p></header>
 {html}</body></html>"""
     with tempfile.TemporaryDirectory() as tmp:

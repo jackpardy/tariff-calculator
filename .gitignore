@@ -7,9 +7,7 @@
 # Reference material (FIG Code of Points; not ours to redistribute)
 *.pdf
 # ...except the guides, built by scripts/guide-pdfs.py.
-!/knowledge/guide/routine-guide.pdf
-!/knowledge/guide/competition-guide.pdf
-!/knowledge/guide/features.pdf
+!/knowledge/guide/*.pdf
 
 # Local Claude Code settings
 .claude/settings.local.json

@@ -154,6 +154,10 @@ What they can't show is how Safari behaves, or a real phone: those are tried by
 hand, and some still haven't been
 ([open questions](../open-questions.md#not-yet-tested-on-a-real-phone)).
 
+One test is a tool rather than a check: `GUIDE_PICTURES=1 go test ./web -run
+TestGuidePictures` takes the [guides'](../guide/index.md) pictures again, from the
+sandbox's made-up people. It's skipped otherwise.
+
 # The clock
 
 Never assert on text the real clock can put on a page (a weekday or month name, "today", the `page-time` meta): a test passes on most days and fails on one. Run the server on the test kit's fixed clock where the page uses it, and where it doesn't (`views.pageTime`), compare the page or its data with that text left out.
