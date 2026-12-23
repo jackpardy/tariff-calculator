@@ -17,8 +17,8 @@ sources:
 Student trampoline rules change from season to season and from one
 competition to the next. So a coach must be able to write or adjust
 requirements in the app, without code changes, and share them. Built-in
-requirements are a convenience, not the main path.[^adr-0003] ADR 0003 is still
-marked *Proposed*, although everything below is implemented.
+requirements are a convenience, not the main path.[^adr-0003] Everything below is
+built.
 
 In the app these are always called **requirements**. "Set" means a set
 (compulsory) routine. The Go type is still `requirements.Set` (see the
@@ -79,11 +79,12 @@ detail such as "found 0", and the element numbers involved.
 | Kind | Stored | Referenced as |
 |---|---|---|
 | Built-in | JSON embedded in the binary, `requirements/sets/<group>/<id>.json` | `builtin:<id>` |
-| Custom | The browser, `localStorage['trampolineRequirementSets']` | the saved id; the server is sent the JSON |
+| Custom | The browser, `localStorage['trampolineRequirementSets']`, and the person's page if they [keep it there](../features/competitions/members.md#requirements-on-your-page) (ADR 0013) | the saved id; the server is sent the JSON |
+| A club's levels | The club's page, in the database ([club levels](../features/competitions/clubs.md#club-levels)) | the level's id |
 
 A routine stores which requirements it is checked against. The page posts the
-built-in reference or the custom JSON with every render, so the server stays
-stateless. When accounts arrive, the same JSON moves into a database.
+built-in reference or the custom JSON with every render, so the routine tools
+need nothing from the server.
 
 ## Built-in requirements
 

@@ -14,7 +14,7 @@ of competition rules is always called **requirements**, never a "set" or
 identifiers. That's fine internally, but it should not leak into text users
 see. See [requirements framework](requirements/framework.md).
 
-# Terms
+# Skills and routines
 
 | Term | Meaning |
 |---|---|
@@ -42,3 +42,30 @@ see. See [requirements framework](requirements/framework.md).
 | **BUCS** | British Universities & Colleges Sport (student championships). |
 | **ISTO** | Irish Student Trampoline Open, the app's main audience. |
 | **AG1/AG2/AG3** | FIG age groups 11–12, 13–14 and 17–21; Junior is 15–16. |
+
+# Competitions and clubs
+
+| Term | Meaning |
+|---|---|
+| **Organiser** | Whoever runs a competition, with its **admin link**. A **co-organiser** has a helper's link that does everything but links and deleting. See [links](features/competitions/links.md). |
+| **Secret link** | The address that opens one person's page: there are no accounts, so whoever has the link has the page ([ADR 0004](../docs/adr/0004-server-storage-secret-links.md)). |
+| **Helper's link** | A link the organiser makes that does less: checking cards, marshals, chairs of judges, timetable and officials, or the venue screen. |
+| **Comp sec** | A club's competition secretary, who sends the members' entries. |
+| **Club admin** | Whoever has the **club admin link**, which does everything for a club and makes its roles and links. |
+| **Member** / **gymnast on their own** | Someone entering through their club / without one, each with a personal link. |
+| **Entry** | One gymnast (or synchro pair) in one event, with the routine and its **card**. |
+| **Discipline** / **event** | Trampoline, synchro, tumbling or DMT (double mini trampoline) / a discipline at one level, such as "Synchro BUCS L3". |
+| **Sign-off** | A coach saying a routine is safe and ready. Where coaches must be **approved**, only an approved coach's counts. |
+| **Held** / **removed** / **withdrawn** | Taken out by the organiser until it's changed / taken out by the organiser / taken out by the gymnast or their club. |
+| **Late request** | Asking, once entries have closed, to enter late or change the level or routine. |
+| **Flight** | A group of an event's gymnasts who warm up together, then compete in **running order**. |
+| **Area** | A trampoline panel, tumbling track or DMT bed at the venue. |
+| **Panel** | The officials judging together: a **chair**, **execution** (E), **difficulty** (D), **HD** (horizontal displacement) and **synchronisation** judges, with a **recorder** and a **marshal**. A trampoline area is called a panel too ("Panel 1"). |
+| **Rota** | Who sits in each seat of each panel ([officials](features/competitions/officials.md#officials-rota)). |
+| **Changeover** | Clearing the area between flights, before the next warm-up. |
+| **Draft** / **published** | The timetable the organiser is working on / the one everyone sees. |
+| **Scratched** | Didn't turn up, or dropped out on the day. |
+| **Desk** | The organisers' desk at the venue, and the messages sent from it. |
+| **Maintainer** | Whoever runs the app, with a page of their own for feedback and links to put right. |
+| **Rehearsal copy** | A private copy of a competition with its entries, to practise the day. |
+| **Sandbox** | A second copy of the app full of made-up people ([sandbox](features/sandbox.md)). |

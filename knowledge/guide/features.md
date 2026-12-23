@@ -96,7 +96,7 @@ copy full of made-up clubs and gymnasts, with a link for each role.
 
 - **Collect every card before the day.** Organisers create a competition, and
   every entry arrives already checked against its level, with its problems
-  listed ([competition entries](../features/competitions/index.md)).
+  listed ([competitions and clubs](../features/competitions/index.md)).
 - **Clubs gather their members' entries.** Members join with a link and keep
   their own entries; the comp sec sees them all and sends them, then re-sends
   what's changed. The club admin gives each helper a link with a role
@@ -134,9 +134,10 @@ copy full of made-up clubs and gymnasts, with a link for each role.
   club and individual.
 - **Limits and waiting lists**: cap an event, and later entries wait their
   turn, moving up as places free.
-- **Late changes**: the organiser chooses what may change after entries
-  close (a level change, a routine change, or both), each with its own fee
-  charged only if accepted, and whether a coach must sign it off first.
+- **Late requests**: the organiser chooses what can be asked for after entries
+  close (a late entry, a level change, a routine change), each with its own
+  fee charged only if accepted, and whether a coach must sign it off first.
+  They can reply before deciding.
   Entries, changes and sign-offs can each close at their own time.
 - **Links for helpers**: give those checking cards, marshals, chairs of
   judges, the timetable team, a venue screen or a co-organiser a link of their
@@ -185,6 +186,11 @@ copy full of made-up clubs and gymnasts, with a link for each role.
   the day, and **Simulate** numbers before the entries come in.
 - **People**: everyone at the competition in one list, each person once,
   with all they're doing.
+- **Mistakes put right**: a deleted competition or club is kept for 14 days to
+  put back, and an admin link someone replaced says so and helps whoever is
+  locked out.
+- **Copy a competition**: its set-up for next year's, or with its entries as a
+  private rehearsal that sends nothing.
 - **No accounts**: everyone gets a private link, saved in their browser.
 - **One link for all your roles**: a member who coaches, a comp sec, a
   gymnast entering on their own: add your other links to your page and one

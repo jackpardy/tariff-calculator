@@ -232,8 +232,8 @@ clash, a day running over). **Accept** (with an optional note) replaces
 the entry on the competition's copy and the club's, needing checking and
 signing off again; a level change joins the new level's waiting list if
 it's full, or moves into that flight in the draft timetable, to publish;
-and the fee goes on the club's or individual's invoice. **Not accepted**
-(now **Turn down**) needs a reason, which whoever asked sees. Both show on
+and the fee goes on the club's or individual's invoice. **Turn down**
+needs a reason, which whoever asked sees. Both show on
 their pages, and notifications (cards) tell them.
 
 **Replies.** Each request carries a thread (migration 54): a message to the

@@ -246,7 +246,7 @@ keeps the old link's hash until its competition or club goes, and `gate` and
 # Removing a saved link from a device
 
 **Competitions and clubs** (`/competitions`) lists the links the browser has
-saved, each with **Remove this link from this device** (2026-12-22). It asks in place
+saved, each with **Remove from this device** (2026-12-22). It asks in place
 ("The link keeps working elsewhere. If it's saved nowhere else, copy it
 first." **Copy the link**, **Remove**, **Keep it**). Removing takes that link
 out of every list the browser keeps (`removeLink` in

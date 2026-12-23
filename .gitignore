@@ -15,5 +15,8 @@
 .claude/settings.local.json
 .claude/worktrees/
 
+# A local copy's data (DATA_DIR=./data)
+/data/
+
 # Python caches (scripts/)
 __pycache__/

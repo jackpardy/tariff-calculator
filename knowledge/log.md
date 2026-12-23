@@ -310,7 +310,7 @@ New lines start as files in [log/](log/), one per change, and are moved here, un
   Elite-Pro (two voluntaries), and Disability Levels 1–4. A new
   [`linked` rule](requirements/rule-types.md) counts skills one straight
   after another, for "no linked somersaults". Questions on the document are
-  in [open questions](open-questions.md#istos-routines-to-confirm); synchro,
+  answered in [ISTO](requirements/isto.md); synchro,
   DMT and tumbling gaps on the [roadmap](roadmap.md).
   An ISTO organiser answered the questions the same day: set routines don't
   score difficulty, a 2.0 penalty outside the tariff band, and Disability
@@ -481,8 +481,8 @@ New lines start as files in [log/](log/), one per change, and are moved here, un
   parent's. Notifications wait for a grace period after a change goes live,
   then go out one per person told (a club's covers all its members, a
   gymnast's all their events), summarising what changed; the organiser can
-  notify now or turn the wait off on the competition's days; questions left in
-  [open questions](open-questions.md#notifications).
+  notify now or turn the wait off on the competition's days; what's left is
+  [on the server](roadmap.md#the-owners-on-the-server).
 * **Update**: Decided on the [roadmap](roadmap.md): a kept "what if" is a
   draft the organiser publishes, as is every change to a published
   timetable; and a competition is set up in private, its links showing

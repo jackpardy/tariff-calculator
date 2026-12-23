@@ -25,7 +25,7 @@ Calculator**, **Requirements** and **Competitions** (or **Your competitions**).
 every width, as before the look-and-feel pass (the owner kept that layout,
 2026-10-22; the layout is being redesigned separately). The page uses
 Bulma's container width (1,152 px at 1,216 px, 1,344 px at 1,408 px); the
-Requirements and compare pages are the competition pages' 60rem.
+Requirements and compare pages are 60rem.
 
 # Adding a skill
 

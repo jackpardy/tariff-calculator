@@ -8,7 +8,6 @@ generated: { by: claude-code/cli, at: 2026-12-23T12:00:00Z }
 
 **On this page**
 
-- [The organiser](#the-organiser)
 - [The menu and the Settings page](#the-menu-and-the-settings-page)
 - [Dashboard](#dashboard)
 - [States and roles on the pages](#states-and-roles-on-the-pages)
@@ -21,20 +20,15 @@ generated: { by: claude-code/cli, at: 2026-12-23T12:00:00Z }
 - [All people](#all-people)
 - [Searching lists of people](#searching-lists-of-people)
 
-# The organiser
-
-The tariff sheet is only one of the organiser's views: the printable one. The
-organiser's first need is an **overview of every entry with its problems**.
-
 # The menu and the Settings page
 
 Every page of the organiser's section has a **menu** under its title (the
 shared `pageMenu` in `views/menu.templ`, built by `orgMenu` in
-`web/menus.go`): **Entries** (Entries, People, Late requests, Coaches when coaches are
-approved, Fees), **Timetable** (Timetable, Officials, Simulate, and once the
-timetable is planned the two "what if" pages), **On the day** (once the
-timetable is published: On the day, Desk messages, Venue screen) and
-**Settings** (Settings, History). Late requests and Coaches show a count of
+`web/menus.go`): **Entries** (All entries, People, Late requests, Coaches when coaches are
+approved, Fees), **Timetable** (Flights, Setup, Officials, Simulate, and once
+the timetable is planned the Panel timeline and the two "what if" pages),
+**On the day** (once the timetable is published: Areas, Desk messages, Venue
+screen) and **Settings** (Competition, History). Late requests and Coaches show a count of
 what waits; the menu works that out on every page. It shows only what the
 admin link may open (ADR 0009): a cards link sees Entries (with People); a
 chair of judges adds the day's pages, and finds the printed sheets in the
@@ -66,6 +60,7 @@ already made, **Paused: nobody can send or change entries**.
 
 # Dashboard
 
+The organiser's first need is an overview of every entry with its problems.
 The entries come first: the search and filters, then one table per level
 (event), each folding away under its heading, which says how many are shown
 ("12 of 96"); no list jumps to them, as they fold and the search finds
@@ -453,7 +448,7 @@ A competition offers **events**: a discipline at a level.
   **Synchro as a partner** on the partner's page (member or individual),
   their coach's (unless they already see the entrant) and their club's comp
   sec's (unless the entrant is their own member), whether or not that club
-  is entered (`PairEntries`): as checked, with its sign-off, sent or not,
+  is entered (`MemberPairEntries` and the rest in `store/partners.go`): as checked, with its sign-off, sent or not,
   and once published, the flight. Only the entrant's side changes it. Both
   gymnasts' entries carry the pair-level warning the dashboard gives
   ("… compete individually, so as a pair they do BUCS L4 in synchro").

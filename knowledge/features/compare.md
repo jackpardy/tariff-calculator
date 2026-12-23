@@ -16,8 +16,8 @@ the next one. Whenever either choice changes, it posts both routines to
 ([routine validation](../domain/routine-validation.md)) and renders them side by
 side.
 
-The page has the routine tools' slim banner (views/tool.templ) and the
-competition pages' width. Each routine's problems are listed in the tariff
+The page has the routine tools' slim banner (`views/tool.templ`) and the
+Requirements page's width. Each routine's problems are listed in the tariff
 sheet's words; one with none shows a "No problems" state chip.
 
 Requirements aren't applied here. To compare while editing, with requirements

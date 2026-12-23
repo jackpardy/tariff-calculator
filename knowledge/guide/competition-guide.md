@@ -20,8 +20,9 @@ in a group chat. Every link you get is saved in that browser, and
 **tariff.pardy.ie/competitions** lists them all (competitions you run, clubs you
 run, your clubs, clubs you coach, your own entries). Two competitions or clubs
 with the same name are both kept; a link that turns out to lead nowhere (a
-competition gone for good, a link replaced) is dropped from the list when you open
-it, and its page has a way back to the list. On another phone, open the
+competition gone for good, a member's or coach's link replaced) is dropped from
+the list when you open it, and its page has a way back to the list. A replaced
+admin link stays, and says when it was replaced. On another phone, open the
 link itself; copy it somewhere safe with **Copy** when you get it.
 
 **To try it first**, there's a sandbox at
@@ -106,7 +107,7 @@ timetable is published) and **Settings**. Tap a section to open it; its own
 pages are listed under the bar, with the page you're on marked. **Entries** has
 All entries, People, Late requests, Coaches (when you approve coaches) and Fees, with a count beside
 Late requests and Coaches when something waits for you. **Timetable** has
-Flights (the timetable itself), Setup, Officials, Simulate and the two "what if" pages. **On the day** has
+Flights (the timetable itself), Setup, Officials, Simulate and, once it's planned, the Panel timeline and the two "what if" pages. **On the day** has
 Areas (the day's page), Desk messages and the Venue screen. **Settings** has
 Competition (the settings themselves) and History.
 On a phone the bar scrolls sideways: its edge fades, with a small arrow, where there's more. A helper's link shows only the sections
@@ -806,8 +807,8 @@ open them, so **tariff.pardy.ie/competitions** lists the club.
   its event, problems and status (**Not sent**, **Sent**, **Changed since
   sent**, or withdrawn), plus any note from the organiser, and missing
   videos and coach sign-off. Its problems are the ones the organiser sees:
-  the card's, a missing coach sign-off where the competition needs one, and
-  a synchro pair at the wrong level for their individual ones. Find a member
+  the card's, and a synchro pair at the wrong level for their individual ones.
+  A coach's sign-off still to come isn't a problem: the row says it's waiting. Find a member
   with the search above the entries, or show only those with problems or
   still to send. If a change, or a whole entry, wasn't sent before it closed,
   the row shows what the competition holds, with a line under the level
@@ -1173,7 +1174,7 @@ Your comp sec adds you and sends you your **coach link** (**Your details**
 shows it again, with your other links). Your page's **Entries** lists each
 competition with the entries you see: the members who chose you, those who
 haven't chosen a coach, or everyone if the club says so, each with the
-problems the organiser sees (a missing sign-off among them). If the club hasn't
+problems the organiser sees, and whether it still needs your sign-off. If the club hasn't
 set you to sign off routines, you see the entries but can't sign them off. A
 competition that approves coaches says if you're waiting for its organiser
 to approve you (or why they haven't): until they do, you can't sign off its
@@ -1345,7 +1346,8 @@ A competition's people (entries, officials, messages, check-ins, the history)
 are deleted 120 days after its first day; its set-up, with no names, stays 3
 years so it can be copied. If the organiser deletes it, it's closed at once
 and all of it is gone 14 days later, or sooner if they ask. A club is
-deleted 13 months after anyone last used it. A rehearsal copy goes after 30
+deleted 13 months after anyone last used it, or 14 days after its club admin
+deletes it. A rehearsal copy goes after 30
 days. A backup may hold something a little longer.
 
 Feedback sent with the **Feedback** tab goes to the people who make the

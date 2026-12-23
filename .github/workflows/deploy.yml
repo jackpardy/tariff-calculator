@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   # Only documents changed (knowledge/, docs/, Markdown, the guide's PDFs),
-  # or files nothing builds or tests from (.claude/, the guide's PDF script):
+  # or files nothing builds or tests from (.claude/, the documents' scripts):
   # nothing to build, test or deploy.
   changes:
     runs-on: ubuntu-latest
@@ -32,6 +32,9 @@ jobs:
       # into knowledge/log.md after merging): checked here, for documents too.
       - name: Check the log's new lines
         run: python3 scripts/log-entries.py --check
+      # Links between the documents, to a page and heading that are there.
+      - name: Check the documents' links
+        run: python3 scripts/check-docs.py
       - name: What changed
         id: changes
         env:
@@ -41,7 +44,7 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$BASE...HEAD")
-          code=$(printf '%s\n' "$files" | grep -vE '^(knowledge/|docs/|\.claude/)|^scripts/guide-pdfs\.py$|\.md$|\.pdf$' | grep -c . || true)
+          code=$(printf '%s\n' "$files" | grep -vE '^(knowledge/|docs/|\.claude/)|^scripts/(guide-pdfs|check-docs)\.py$|\.md$|\.pdf$' | grep -c . || true)
           if [ "$code" = "0" ]; then
             echo "::notice::Only documents (or files nothing builds from) changed; skipping the build, tests and deploy."
             echo "code=false" >> "$GITHUB_OUTPUT"

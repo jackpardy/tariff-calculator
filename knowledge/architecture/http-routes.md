@@ -35,11 +35,13 @@ the competition and club routes are registered by each page file in `web/`
 | `POST /requirements/level-editor` | `level` (JSON) and `custom`, or the editor's own fields and `action` | The [level](../requirements/levels.md) editor |
 | `GET /tariff-sheet`, `POST /tariff-sheet` | as `/routine` | The [tariff sheet](../features/tariff-sheet.md) page and card |
 | `GET /view`, `POST /view` | as `/routine`, plus `routineName`, `optionRef`, `pairOptionRef`, `tabNames`, `optionSets` | The [view screen](../features/view.md) page, and a routine or level pair to fill it |
+| `GET /requirements/pick-search` | `q` | JSON list of the picks a search finds, for the editors' skill lists (**Add a skill** and each rule's), as [the builder's search](../domain/skill-catalog.md#search) finds skills |
+| `GET /healthz` | — | 200 while the app is fit to serve; 503 when `DATA_DIR` is set but the database didn't open or isn't answering ([deploy](../operations/deploy.md#image)) |
 | `GET /static/...` | — | [Static assets](static-assets.md) |
 
 ## Competition pages
 
-[Competition entries](../features/competitions/index.md) (`web/comppages.go`
+[Competitions and clubs](../features/competitions/index.md) (`web/comppages.go`
 and the files beside it, `web/clubpages.go`), reached at `/competitions`, which the routine tools link to. `{token}` is a secret link (ADR 0004). These
 pages send `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
 `X-Robots-Tag: noindex`. A wrong or replaced link gets 404, and without storage
@@ -190,6 +192,7 @@ transaction, and marks their club used (once a day) only when it's due.
 | `GET /site/{token}` | `all=1` for those dealt with too | The maintainer's page: the feedback about the app, newest first, with its picture, copy and details; the button and Full or Light as settings lines; the competitions made, newest first (name, day, when made). Only the maintainer's link (`tariffCalculator maintainer-link`); anything else under `/site/` is a 404 |
 | `POST /site/{token}/settings` | `button` (`on`, `off`) or `capture` (`full`, `light`) | Turns the Feedback button on or off everywhere, or chooses what goes with it |
 | `POST /site/{token}/feedback/{id}/done` | `done` (`1` or `0`), `all` | Marks feedback dealt with, or not |
+| `POST /site/{token}/feedback/{id}/delete` | `all` | Deletes one piece of feedback with its picture and copy |
 | `POST /site/{token}/captures/delete` | — | Deletes every picture and copy of a page kept; the words stay |
 | `GET /site/{token}/feedback/{id}/picture`, `/site/{token}/feedback/{id}/page` | — | The picture of their screen; the copy of the page, cleaned, served `sandbox` with `default-src 'none'` (`snapshotPolicy`), framed only by the maintainer's page |
 | `POST /site/{token}/deleted/{id}/put-back` | — | Puts a deleted competition back |
@@ -379,11 +382,12 @@ check rather than failing the request.
 
 # Limits and hardening
 
-- Request bodies are capped at **64 KB** (`http.MaxBytesReader`), as are headers,
-  except the two certificate uploads, which take a 3 MB certificate and the
-  form around it (ADR 0007).
-  A full routine is a few kilobytes.
-- Timeouts: read header 5 s, read 10 s, write 10 s, idle 60 s. A request that
+- Request bodies are capped at **64 KB** (`http.MaxBytesReader`), as are headers.
+  A full routine is a few kilobytes. Three kinds of post may be bigger: a
+  certificate (3 MB and the form around it, ADR 0007), feedback with its
+  picture and copy of the page ([its limits](../features/competitions/site-feedback.md#feedback-about-the-app)),
+  and keeping routines on a page (512 KB, `keepsRoutines`).
+- Timeouts: read header 5 s, read 10 s, write 30 s, idle 60 s. A request that
   uploads (certificates, feedback with its picture) gets 90 s to send its body
   (`allowSlowBody`, set per request in `Handler`); if it's cut short the page
   says the connection was too slow or dropped, not that the file was too big.
