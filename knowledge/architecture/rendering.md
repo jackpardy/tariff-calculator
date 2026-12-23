@@ -55,8 +55,9 @@ pointing right when closed and down when open, from one rule in
 the summary carries (`label`, `title`, `is-size-7`, a `<strong>` inside), so a
 new dropdown needs no extra markup or CSS. Don't set `cursor`, `list-style` or
 the marker on a summary: the rule does. A summary that is deliberately
-something else opts out by `content: none` on its `::before`, in the same block:
-`summary.button`, the routine menu (`.routine-menu`), or any summary given the class `no-arrow`. The tariff sheet and
+something else opts out by `content: none` on its `::before`: a
+`summary.button`, the routine menu (`.routine-menu`), a pop-up menu
+(`.comp-popup`) and a line with its own button (`.comp-opens`). The tariff sheet and
 the view page have their own stylesheets and menus, so the rule doesn't reach them.
 A button that opens something has the same triangle after its words,
 pointing down (`.comp-opens-button`; [the shared look](ui.md#things-that-open)).
@@ -236,7 +237,7 @@ in turn (the audit's rollout). On the day, the dashboard, the club's pages,
 the timetable's rota, Officials, a coach's entries, My competition, Tell me
 about changes, every entry card's sign-off, late changes and an individual's
 pages have moved
-([what each shows](../features/competition-entries.md#states-and-roles-on-the-pages-one-palette-step-2)),
+([what each shows](../features/competitions/entries.md#states-and-roles-on-the-pages)),
 and `TestStatesUseChips` (`views/status_test.go`) fails if one of their
 templates shows a state in Bulma's colours again: add a page to its list
 once it moves over. Buttons have a look by role ([the shared look](ui.md#buttons-by-role)):
@@ -259,7 +260,9 @@ landing or equality.
 # Consequences
 
 - Each interaction is a round trip. This is accepted because the engine answers
-  in milliseconds and offline isn't needed.
+  in milliseconds and the routine tools aren't needed offline. (The
+  competition pages keep the pages already opened, and the day's taps, for
+  when a venue's signal drops: [offline](../features/competitions/the-day.md#offline).)
 - The whole UI is testable from Go: handler tests assert on rendered HTML
   ([testing](testing.md)).
 - Template mistakes are compile errors.

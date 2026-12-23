@@ -9,7 +9,7 @@ generated: { by: claude-code/cli, at: 2026-10-05T15:30:00Z }
 
 # Common skills
 
-`skills.CommonSkills` is a map of 61 named skills, from Shape Jump and
+`skills.CommonSkills` is a map of 62 named skills, from Shape Jump and
 Seat Drop through Barani, Rudi, Randi, Ball-Out and Cody, to the twisting
 doubles (Full-In Back, Full-Out Back, Half-Out, Rudi-Out, Randi-Out, Half
 Half, Half-In Rudi-Out, Full Full, Full Rudi, Miller…) and triples (Triple

@@ -4,8 +4,8 @@ title: Roadmap
 description: Where the project stands and what is left before the dry run, before ISTO 2027's entries open and before the day itself, with what waits on others, what is not planned, the standing decisions and a one-line list of what is built.
 tags: [roadmap, competitions, clubs, planning]
 status: current
-generated: { by: claude-code/cli, at: 2026-11-13T12:00:00Z }
-stale_after: 2026-12-15T00:00:00Z
+generated: { by: claude-code/cli, at: 2026-12-23T12:00:00Z }
+stale_after: 2027-02-01T00:00:00Z
 sources:
   - id: tramponline
     resource: https://www.tramponline.org/
@@ -38,10 +38,9 @@ phone first, plainly worded and built on one engine, so rules live only in Go
 
 | When | What |
 |---|---|
-| Not fixed yet | The dry run (planned for late 2026; no date or pass mark set) |
+| Not fixed yet | The dry run (first planned for late 2026; no date or pass mark set) |
 | 2027-01-01 | BUCS and BG national rule sets due for review ([BUCS](requirements/bucs.md), [BG national](requirements/bg-national.md)) |
 | Early 2027 | ISTO's entries open (exact date not confirmed) |
-| 2027-02-01 | ISTO 2025 levels due for review: 2027's routines expected ([ISTO](requirements/isto.md)) |
 | February 2027 | ISTO's timetable drafted |
 | March 2027 | A full rehearsal of the day (date not confirmed) |
 | Last two weeks before ISTO | Fixes only |
@@ -54,67 +53,40 @@ phone first, plainly worded and built on one engine, so rules live only in Go
 # Now: before the dry run
 
 The dry run tries the core tools with about 20 people from 3 clubs: entries
-first, then a half day on the tools. It has no date and no pass mark yet.
-What is left is mostly the owner's, on the server (see
-[the owner's, on the server](#the-owners-on-the-server)), and trying on real
-phones what hasn't been: push notifications, pages working offline, drag to
-reorder, printing the tariff sheet, the share sheet and QR scanning, the
-keyboard with the skill card open, Levels mode's tabs on a narrow screen and
-the view screen held either way
+first, then a half day on the tools. It has no date and no pass mark yet, and
+setting them is the next thing. What else is left is mostly the owner's, on the
+server (see [the owner's, on the server](#the-owners-on-the-server)), and trying
+on real phones what hasn't been
 ([open questions](open-questions.md#not-yet-tested-on-a-real-phone)).
 
 # Next: before ISTO's entries open
 
-1. **Feedback made safe for real entries**: built 2026-11-13: a capture no
-   longer keeps other people's working links (`data-private` blurred and
-   blanked, secret-link paths cleaned, on the server too), a copy can't load
-   from elsewhere, feedback is deleted at 90 days with a Delete for each, and
-   there's a limit per address and per link
-   ([feedback](features/competition-entries.md#feedback-about-the-app)). Left
-   to the owner: **switch capture from Full to Light** on the maintainer's page
-   before real entries open
-   ([deploy](operations/deploy.md#notifications)).
-2. **Tell someone let in from a waiting list** when another withdraws.
-   Built 2026-11-13: every action that moves entries on or off a waiting
-   list opens the notification window, and their page says so for a week
-   ([limits and waiting lists](features/competition-entries.md#limits-and-waiting-lists)).
-3. **Small audit items**: (Built 2026-11-13: the
-   [privacy notes](features/competition-entries.md#whats-kept-and-for-how-long)
-   brought up to what the app keeps, with one public page, What's kept and
-   for how long; [ADR 0018](../docs/adr/0018-site-feedback.md) for feedback
-   and [ADR 0019](../docs/adr/0019-messages-and-late-requests.md) for
-   messages and late requests; indexes on the columns pages and deletes look
-   rows up by (migration 59); the Feedback picture no longer shows a
-   `<noscript>`'s raw tags; an entry let in over a limit
-   no longer stays let in after it moves level; the public individual-entry
-   link is limited per address; two blocks with the same name on a day are
-   refused; an event longer than a day is offered men and women apart and a
-   longer day; built 2026-11-13: a consistent copy of the database is
-   written before a migration runs, the newest two kept and deleted after
-   14 days, and a migration is refused if the copy can't be
-   [written](operations/deploy.md#a-copy-before-migrating).)
-4. **Know when it breaks**: the email on panics, unexpected 500s, failed
-   background jobs and a store that won't open, grouped and capped, with the
-   last 20 listed on the maintainer's page, is built 2026-11-13
-   ([deploy](operations/deploy.md#knowing-when-it-breaks)). Still the
-   owner's: an outside uptime check, and a restore drill.
-5. **ISTO's 2027 routines**, swapped in when the document arrives, saying
-   what happens to routines already checked against 2025's.
-6. **Hand-off to scoring: to be decided.** Clubs used to enter by hand on
+1. **ISTO's 2027 levels.** Its routines arrived on 2026-12-23. How they've been
+   read is with the owner to check, with [three questions](open-questions.md#istos-2027-levels);
+   then they're built in as the first group, and 2025's stay as an archive,
+   labelled by year. The demo, the sandbox and the guides move to 2027's.
+2. **Switch feedback from Full to Light** on the maintainer's page, before real
+   entries open ([deploy](operations/deploy.md#notifications)): the owner's.
+3. **BUCS's and British Gymnastics' rules** reviewed for the new season, from
+   2027-01-01 ([BUCS](requirements/bucs.md), [BG national](requirements/bg-national.md)).
+4. **Hand-off to scoring: to be decided.** Clubs used to enter by hand on
    TrampOnline and ISTO exported a CSV of the entries; TrampOnline has a bulk
    upload tool, but how it works isn't known yet (the owner, 2026-11-13).
    Waiting on a sample of that format.
-7. **Timings learnt from the day**: the Warm-up over tap measures warm-up
-    and competing apart and **Real times today** sets them beside Setup's
-    ([flight times](features/competition-entries.md#flight-times-roadmap-15));
-    better defaults for tumbling, DMT and rest between turns follow from the
-    dry run ([open questions](open-questions.md)).
+5. **Timings learnt from the day**: **Real times today** sets each
+   discipline's real minutes beside Setup's
+   ([flight times](features/competitions/timetable.md#flight-times)); better
+   defaults for tumbling, DMT and rest between turns follow from the dry run.
+6. **Two small faults** (found 2026-12-23): once sign-offs have closed, an
+   unsigned entry's page still says a coach signs it off on their page; and
+   moving flights by hand can show times past midnight, like 24:30.
 
 # Then: before the rehearsal and ISTO
 
-- **The March rehearsal** on a [rehearsal copy](features/competition-entries.md#copying-a-competition)
-  of the real competition with its entries (built 2026-11-13), at the venue if possible, a script standing in for the crowd, and
-  15 minutes with the app switched off to practise the paper fallback.
+- **The March rehearsal** on a [rehearsal copy](features/competitions/copying-and-deleting.md#copying-a-competition)
+  of the real competition with its entries, at the venue if possible, with a
+  script standing in for the crowd, and 15 minutes with the app switched off to
+  practise the paper fallback.
 - **A page for the day's runbook**: restart, restore, roll back, hold
   deploys.
 - **A way to hold deploys** over a competition weekend.
@@ -128,9 +100,8 @@ the view screen held either way
 # After ISTO
 
 - **Results history**: import TrampOnline and TScore results CSVs for
-  personal bests, progression and next year's levels; for Elite and
-  Elite-Pro, two voluntaries with the higher score ranking and both tariffs
-  kept for ties.
+  personal bests, progression and next year's levels; where a level does two
+  voluntaries, the higher score ranks and both tariffs are kept for ties.
 - **Club tools not yet built**: a session planner (trampolines, gymnasts and
   time give a turn rotation with spotters, needing no storage), and judge and
   coach practice (tariff and notation quizzes, card checking with planted
@@ -140,12 +111,25 @@ the view screen held either way
 - **Archive a competition** once it's over: kept, read only, out of the way
   (noted 2026-10-19; not designed).
 
+# Ideas, not decided
+
+Raised in the reviews of November and December 2026, or by people trying the
+app. None is promised.
+
+- **A new link by email** for someone who has lost theirs, where they've given
+  an email.
+- **A club adding a member** who has no phone, without a link.
+- **Marking a skill to be left out** of the builder's checks.
+- **On the day**: a marshal changing the running order; one tap for a flight
+  that's done.
+- **Long lists on a phone**, and the venue screen with five or more busy areas.
+- **A sandbox of your own** ([ADR 0016](../docs/adr/0016-sandbox.md) Decision 7).
+
 # Waiting on others
 
 - A past ISTO timetable with flight sizes and run times.
 - TrampOnline's entry and bulk-upload formats.
 - ISTO's score sheets.
-- ISTO's 2027 routines.
 - The coaching and judging qualification lists.
 - ISTO 2027's venue, fees and closing dates.
 
@@ -153,16 +137,19 @@ See [open questions](open-questions.md) for the detail.
 
 # The owner's, on the server
 
+As of 2026-12-23. The steps are in [deploy](operations/deploy.md).
+
 - **Email**: Amazon SES, with DKIM, SPF and DMARC
-  ([steps](operations/deploy.md#notifications)); the owner said on
-  2026-11-13 they will do it this weekend, 14 to 15 November 2026.
-- **The stop timeout** set to 40 seconds, so the emails and pushes being
-  sent are written down and the database closes cleanly on a deploy (the app
-  itself waits at most 35 seconds: 15 for requests, 20 for the sending).
-- **The backup restore drill.**
-- **An uptime check.**
+  ([steps](operations/deploy.md#notifications)). Until then nobody is told of
+  changes by email, nor the maintainer of a problem.
+- **Backups**: a copy kept off the server, and a practice restore.
+- **An uptime check** from outside, on `/healthz`.
+- **The stop timeout** set to 40 seconds, so the database closes cleanly on a
+  deploy (the app itself waits at most 35).
+- **The referrer policy** pull request in the server's repository, to try on
+  the server and merge.
 - **Before sending anything out**: reset the sandbox and rebuild the guide
-  PDFs.
+  PDFs (`scripts/guide-pdfs.py`).
 
 # Not planned
 
@@ -192,6 +179,8 @@ See [open questions](open-questions.md) for the detail.
   ([ADR 0006](../docs/adr/0006-one-panel-per-event.md)).
 - **Coaches aren't checked for being in two places** (2026-10-19: their
   lines flooded the list).
+- **An approved coach may sign off any discipline**, and their own entry
+  (2026-12-22).
 - **A gymnast may be in two synchro pairs** in one event, with different
   partners; never flagged.
 - **A synchro pair does one routine** on the day.
@@ -218,72 +207,75 @@ Dates are when built, where known.
 ## Requirements and levels
 
 - [A skill picked in the rule editor, and rule kinds named by what they mean](requirements/framework.md#the-editor) (2026-10-15).
-- [Requirements and levels kept with the person](features/competition-entries.md#requirements-on-your-page-adr-0013) ([ADR 0013](../docs/adr/0013-requirements-with-the-person.md), 2026-10-15).
-- [Club levels](features/competition-entries.md#club-levels-adr-0011) edited on the club page, starting from a set routine (2026-10-15, 2026-10-16).
-- [Club skills](features/competition-entries.md#club-skills-adr-0011) and [sharing club levels](features/competition-entries.md#sharing-club-levels-adr-0011) (2026-10-15).
-- [Changing the trampoline levels](features/competition-entries.md#events-and-synchro-adr-0005-step-2) after creating, with the latest copy of an own level (2026-11-30); the timetable follows a rename and reports flights of a level taken away (2026-12-05).
+- [Requirements and levels kept with the person](features/competitions/members.md#requirements-on-your-page) ([ADR 0013](../docs/adr/0013-requirements-with-the-person.md), 2026-10-15).
+- [Club levels](features/competitions/clubs.md#club-levels) edited on the club page, starting from a set routine (2026-10-15, 2026-10-16).
+- [Club skills](features/competitions/clubs.md#club-skills) and [sharing club levels](features/competitions/clubs.md#sharing-club-levels) (2026-10-15).
+- [Changing the trampoline levels](features/competitions/entries.md#events-and-synchro) after creating, with the latest copy of an own level (2026-11-30); the timetable follows a rename and reports flights of a level taken away (2026-12-05).
 
 ## Entries and clubs
 
-- [Card collection and checking](features/competition-entries.md#dashboard), live at `/competitions` (2026-10-06).
-- [Synchro events](features/competition-entries.md#events-and-synchro-adr-0005-step-2): paired levels, a pair at the wrong level flagged (2026-10-07).
-- [Going live](features/competition-entries.md#going-live) (2026-10-08).
-- [Approved coaches](features/competition-entries.md#coaches-coach-link) ([ADR 0007](../docs/adr/0007-approved-coaches.md), 2026-10-08).
-- [Removing and holding entries](features/competition-entries.md#removing-and-holding-entries) (2026-10-08).
-- Finding your way round the [dashboard](features/competition-entries.md#dashboard): levels folded, search, filters, sort (2026-10-08); synchro partners see the pair's entry (2026-10-08).
-- [Helpers' links, history and concerns](features/competition-entries.md#helpers-links-history-and-concerns-adr-0009) ([ADR 0009](../docs/adr/0009-helper-links.md), 2026-10-08).
-- [Video proof](features/competition-entries.md#video-proof) by link.
-- [Menus and the Settings page](features/competition-entries.md#the-menu-and-the-settings-page-roadmap-2026-10-14) and [All people](features/competition-entries.md#all-people-roadmap-2026-10-14) (2026-10-14).
-- [One link, several roles](features/competition-entries.md#one-link-several-roles-adr-0010) and [entering on your own](features/competition-entries.md#entering-on-your-own-one-page) ([ADR 0010](../docs/adr/0010-one-link-several-roles.md), 2026-10-14).
-- [Search and filters on every list of people](features/competition-entries.md#searching-lists-of-people-roadmap-item-6) (2026-10-14; counts and chips 2026-10-19).
-- [Routines on your page](features/competition-entries.md#routines-on-your-page-adr-0011) and [skills](features/competition-entries.md#skills-adr-0011) ([ADR 0011](../docs/adr/0011-club-routines-and-skill-tracking.md), 2026-10-15).
-- [Club roles and links](features/competition-entries.md#club-roles-and-links-adr-0015) (2026-10-21).
+- [Card collection and checking](features/competitions/entries.md#dashboard), live at `/competitions` (2026-10-06).
+- [Synchro events](features/competitions/entries.md#events-and-synchro): paired levels, a pair at the wrong level flagged (2026-10-07).
+- [Going live](features/competitions/opening-and-closing.md#going-live) (2026-10-08).
+- [Approved coaches](features/competitions/clubs.md#coaches) ([ADR 0007](../docs/adr/0007-approved-coaches.md), 2026-10-08).
+- [Removing and holding entries](features/competitions/entries.md#removing-and-holding-entries) (2026-10-08).
+- Finding your way round the [dashboard](features/competitions/entries.md#dashboard): levels folded, search, filters, sort (2026-10-08); synchro partners see the pair's entry (2026-10-08).
+- [Helpers' links, history and concerns](features/competitions/links.md#helpers-links-history-and-concerns) ([ADR 0009](../docs/adr/0009-helper-links.md), 2026-10-08).
+- [Video proof](features/competitions/entries.md#video-proof) by link.
+- [Menus and the Settings page](features/competitions/entries.md#the-menu-and-the-settings-page) and [All people](features/competitions/entries.md#all-people) (2026-10-14).
+- [One link, several roles](features/competitions/links.md#one-link-several-roles) and [entering on your own](features/competitions/members.md#entering-on-your-own) ([ADR 0010](../docs/adr/0010-one-link-several-roles.md), 2026-10-14).
+- [Search and filters on every list of people](features/competitions/entries.md#searching-lists-of-people) (2026-10-14; counts and chips 2026-10-19).
+- [Routines on your page](features/competitions/members.md#routines-on-your-page) and [skills](features/competitions/members.md#skills) ([ADR 0011](../docs/adr/0011-club-routines-and-skill-tracking.md), 2026-10-15).
+- [Club roles and links](features/competitions/links.md#club-roles-and-links) (2026-10-21).
 - Joining with several people on one phone: the join page lists the phone's pages at the club, a known name asks first (2026-11-11).
-- Who sends: four club settings for members sending their own, and the organiser taking only what clubs send ([late changes](features/competition-entries.md#late-changes), 2026-11-11).
-- [Removed by the club](features/competition-entries.md#removed-by-the-club): removed members and coaches stay visible to the organiser, sign-offs can be asked for again, a pair whose partner has gone is flagged, a member can be taken out of one competition (entries, offer to judge, or both), and fees for removal after entries close (2026-11-13).
-- [Copying a competition](features/competition-entries.md#copying-a-competition): its set-up for another, or with its entries as a private rehearsal copy that sends nothing and is deleted after 30 days; a finished competition's set-up kept for 3 years (2026-11-13).
-- [Deleting a competition, and putting it back](features/competition-entries.md#deleting-a-competition-and-putting-it-back): kept 14 days, closed to everyone; the organiser or the maintainer puts it back, and only the maintainer can delete it sooner, when asked (2026-12-22).
-- [Deleting a club](features/competition-entries.md#deleting-a-club) kept 14 days the same way, and [a replaced admin link](features/competition-entries.md#a-replaced-admin-link) that says so and lets whoever is locked out tell the maintainer (2026-12-23).
-- The organiser's [entries page](features/competition-entries.md#dashboard) leads with what needs doing; a sign-off still to come isn't a problem, and concerns show on the entry they're about (2026-12-22).
-- [Entering made easier](features/competition-entries.md#a-member-personal-link): the Routine Builder and back without losing the entry, an Enter button, and set routines' skills on the form (2026-12-22).
-- Clubs, coaches and saved links made easier: [sign off the waiting](features/competition-entries.md#coaches-coach-link) one after another, [a new club from a competition's club link](features/competition-entries.md#club-roles-and-links-adr-0015), Copy my link on joining, [Remove from this device](features/competition-entries.md#removing-a-saved-link-from-a-device), Tick all levels, and Take a member out beside Enter a member (2026-12-22).
+- Who sends: four club settings for members sending their own, and the organiser taking only what clubs send ([late changes](features/competitions/opening-and-closing.md#late-changes), 2026-11-11).
+- [Removed by the club](features/competitions/entries.md#removed-by-the-club): removed members and coaches stay visible to the organiser, sign-offs can be asked for again, a pair whose partner has gone is flagged, a member can be taken out of one competition (entries, offer to judge, or both), and fees for removal after entries close (2026-11-13).
+- [Copying a competition](features/competitions/copying-and-deleting.md#copying-a-competition): its set-up for another, or with its entries as a private rehearsal copy that sends nothing and is deleted after 30 days; a finished competition's set-up kept for 3 years (2026-11-13).
+- [Deleting a competition, and putting it back](features/competitions/copying-and-deleting.md#deleting-a-competition-and-putting-it-back): kept 14 days, closed to everyone; the organiser or the maintainer puts it back, and only the maintainer can delete it sooner, when asked (2026-12-22).
+- [Deleting a club](features/competitions/copying-and-deleting.md#deleting-a-club) kept 14 days the same way, and [a replaced admin link](features/competitions/links.md#a-replaced-admin-link) that says so and lets whoever is locked out tell the maintainer (2026-12-23).
+- The organiser's [entries page](features/competitions/entries.md#dashboard) leads with what needs doing; a sign-off still to come isn't a problem, and concerns show on the entry they're about (2026-12-22).
+- [Entering made easier](features/competitions/members.md#a-member): the Routine Builder and back without losing the entry, an Enter button, and set routines' skills on the form (2026-12-22).
+- Clubs, coaches and saved links made easier: [sign off the waiting](features/competitions/clubs.md#coaches) one after another, [a new club from a competition's club link](features/competitions/links.md#club-roles-and-links), Copy my link on joining, [Remove from this device](features/competitions/links.md#removing-a-saved-link-from-a-device), Tick all levels, and Take a member out beside Enter a member (2026-12-22).
 
 ## Fees, limits, late requests
 
-- [Entry fees](features/competition-entries.md#entry-fees) (2026-10-08).
-- [Limits and waiting lists](features/competition-entries.md#limits-and-waiting-lists) (2026-10-08).
-- [Late changes](features/competition-entries.md#late-changes) (2026-10-08), [closing later than new entries](features/competition-entries.md#when-entries-changes-and-sign-offs-close) (2026-10-09).
-- [Late requests](features/competition-entries.md#late-changes) to enter, with replies and the coach's sign-off showing (2026-11-11); an unsent change after closing shows what the competition holds (2026-11-11).
+- [Entry fees](features/competitions/opening-and-closing.md#entry-fees) (2026-10-08).
+- [Limits and waiting lists](features/competitions/opening-and-closing.md#limits-and-waiting-lists) (2026-10-08).
+- [Late changes](features/competitions/opening-and-closing.md#late-changes) (2026-10-08), [closing later than new entries](features/competitions/opening-and-closing.md#when-entries-changes-and-sign-offs-close) (2026-10-09).
+- Someone let in from a waiting list is told, whoever's change made the place (2026-11-13).
+- [Late requests](features/competitions/opening-and-closing.md#late-changes) to enter, with replies and the coach's sign-off showing (2026-11-11); an unsent change after closing shows what the competition holds (2026-11-11).
 
 ## Timetable and officials
 
-- [Officials](features/competition-entries.md#officials-adr-0005-step-3), [the rota](features/competition-entries.md#officials-rota-adr-0005-step-5), [the timetable](features/competition-entries.md#timetable-adr-0005-step-4) and [simulation](features/competition-entries.md#simulation-adr-0005-step-6): every step of ADR 0005 (2026-10-07), the panel timeline (2026-10-07).
+- [Officials](features/competitions/officials.md#officials), [the rota](features/competitions/officials.md#officials-rota), [the timetable](features/competitions/timetable.md#the-timetable) and [simulation](features/competitions/timetable.md#simulation): every step of ADR 0005 (2026-10-07), the panel timeline (2026-10-07).
 - One panel per event ([ADR 0006](../docs/adr/0006-one-panel-per-event.md), 2026-10-08); drafts and publishing (2026-10-08).
-- [Personal and club timetables](features/competition-entries.md#personal-and-club-timetables) and [My competition](features/competition-entries.md#my-competition-roadmap-competitions-5) (2026-10-08).
-- [What if there's a delay](features/competition-entries.md#what-if-theres-a-delay) and [what if an official has to leave](features/competition-entries.md#what-if-an-official-has-to-leave), with their missing checks (2026-10-16); an official leaving puts no one in two places (2026-11-11).
+- [Personal and club timetables](features/competitions/members.md#personal-and-club-timetables) and [My competition](features/competitions/members.md#my-competition) (2026-10-08).
+- [What if there's a delay](features/competitions/timetable.md#what-if-theres-a-delay) and [what if an official has to leave](features/competitions/officials.md#what-if-an-official-has-to-leave), with their missing checks (2026-10-16); an official leaving puts no one in two places (2026-11-11).
 - Saying what a manual change breaks, with fixes (2026-10-16); re-planning keeps what's marked on the day (2026-10-19).
 - Judges' qualifications ([ADR 0014](../docs/adr/0014-judges-qualifications.md), 2026-10-16) and levels by role ([ADR 0017](../docs/adr/0017-judge-levels-by-role.md), 2026-10-22); seat problems and who's free for a seat (2026-10-22).
 - A judge's level that has gone: the offer takes that role at no level and says so (2026-11-11); renaming a level can carry judges' levels over, if the organiser chooses (2026-11-13).
-- [Flight times of their own](features/competition-entries.md#flight-times-roadmap-15): warm-up and competing apart, an event's own, a flight's own (2026-11-11).
+- [Flight times of their own](features/competitions/timetable.md#flight-times): warm-up and competing apart, an event's own, a flight's own (2026-11-11).
 - Recorders' score sheets (2026-10-08).
 
 ## The day
 
-- [Flights started and finished, check-in, scratches and panel check-in](features/competition-entries.md#on-the-day-flights-started-and-finished) (2026-10-09); check-in keeps the flight open (2026-10-14).
+- [Flights started and finished, check-in, scratches and panel check-in](features/competitions/the-day.md#on-the-day-flights-started-and-finished) (2026-10-09); check-in keeps the flight open (2026-10-14).
 - Taps without signal and Correct the times (2026-10-15); kept across a restart (2026-11-11).
 - The Warm-up over tap and Real times today (2026-11-11).
-- [The venue screen](features/competition-entries.md#the-venue-screen) (2026-10-09), its changes and who's up (2026-10-14); a synchro pair does one routine (2026-11-11).
-- [Offline pages](features/competition-entries.md#offline) and add to calendar (2026-10-09).
-- Easier to run: check-in buttons that don't move, [the marshals' link](features/competition-entries.md#the-marshals-link), [a message to everyone](features/competition-entries.md#a-message-to-everyone), bigger names on [the venue screen](features/competition-entries.md#the-venue-screen) and the timetable's forms kept in their cards (2026-12-22).
-- [States and roles in one palette](features/competition-entries.md#states-and-roles-on-the-pages-one-palette-step-2) (2026-10-15).
+- [The venue screen](features/competitions/the-day.md#the-venue-screen) (2026-10-09), its changes and who's up (2026-10-14); a synchro pair does one routine (2026-11-11).
+- [Offline pages](features/competitions/the-day.md#offline) and add to calendar (2026-10-09).
+- Easier to run: check-in buttons that don't move, [the marshals' link](features/competitions/links.md#the-marshals-link), [a message to everyone](features/competitions/messages.md#a-message-to-everyone), bigger names on [the venue screen](features/competitions/the-day.md#the-venue-screen) and the timetable's forms kept in their cards (2026-12-22).
+- [States and roles in one palette](features/competitions/entries.md#states-and-roles-on-the-pages) (2026-10-15).
 
 ## Notifications, feedback and messages
 
-- [Notifications](features/competition-entries.md#notifications-adr-0008) by push and email ([ADR 0008](../docs/adr/0008-notifications.md), 2026-10-08); email waits on SES.
-- [Messages from the organisers' desk](features/competition-entries.md#messages-from-the-organisers-desk) (2026-10-09).
+- [Notifications](features/competitions/messages.md#notifications) by push and email ([ADR 0008](../docs/adr/0008-notifications.md), 2026-10-08); email waits on the server's set-up.
+- [Messages from the organisers' desk](features/competitions/messages.md#messages-from-the-organisers-desk) (2026-10-09).
 - Sending in the background ([ADR 0012](../docs/adr/0012-sending-in-the-background.md), 2026-10-15); emails and pushes kept in the database until sent, tried again for an hour, with time limits and counts on the dashboard (2026-11-13).
-- [Feedback about the app](features/competition-entries.md#feedback-about-the-app) (2026-10-15; split from messages 2026-10-20; competitions made 2026-10-22).
-- [Messages to the organiser](features/competition-entries.md#messages-to-the-organiser) with threads (2026-10-21); shown only to the organiser's links (2026-11-11).
+- [Feedback about the app](features/competitions/site-feedback.md#feedback-about-the-app) (2026-10-15; split from messages 2026-10-20; competitions made 2026-10-22).
+- Feedback made safe for real entries: other people's links and emails left out of its pictures and copies, deleted after 90 days (2026-11-13).
+- [What's kept and for how long](features/competitions/copying-and-deleting.md#whats-kept-and-for-how-long), one public page that every page asking for names links to (2026-11-13).
+- [Messages to the organiser](features/competitions/messages.md#messages-to-the-organiser) with threads (2026-10-21); shown only to the organiser's links (2026-11-11).
 
 ## Operations
 
@@ -294,11 +286,13 @@ Dates are when built, where known.
 - [CI building the image](operations/deploy.md#ci) the server loads (2026-10-23).
 - The November audit's fixes: the vulnerability check, stopping and panics, uploads given 90 seconds, history leaving out refusals, requirements following the person (2026-11-11).
 - [Browser tests made reliable](architecture/testing.md#browser-tests-how-to-wait) (2026-11-11).
+- [An email when it breaks](operations/deploy.md#knowing-when-it-breaks) (once email is set up), and [a copy of the database before each migration](operations/deploy.md#a-copy-before-migrating) (2026-11-13).
 - [A lost organiser or club admin link](operations/deploy.md#a-lost-organiser-or-club-admin-link): the maintainer's `find` and `new-admin-link` commands (2026-11-13).
 - [Tests started from a migrated copy](architecture/testing.md#the-test-kit): the race job went from about 13 minutes to about 4 on a laptop (2026-12-06).
 - [Every page usable on a phone](architecture/ui.md#fields-and-taps-on-an-iphone), the organiser's too, with what only Safari on an iPhone does (2026-12-22).
-- Small faults found by the November and December reviews: [publishing](features/competition-entries.md#timetable-adr-0005-step-4) that asks about someone in two places, club links after closing, and nine smaller (2026-12-22).
-- Three more of the November audit's faults: [signing off what's accepted late](features/competition-entries.md#when-entries-changes-and-sign-offs-close), delays past midnight, and clubs seeing a withdrawn approval (2026-12-23).
-- The server's access log no longer keeps secret links, and the load test passes there with 800 people (2026-12-06).
+- Small faults found by the November and December reviews: [publishing](features/competitions/timetable.md#the-timetable) that asks about someone in two places, club links after closing, and nine smaller (2026-12-22).
+- Three more of the November audit's faults: [signing off what's accepted late](features/competitions/opening-and-closing.md#when-entries-changes-and-sign-offs-close), delays past midnight, and clubs seeing a withdrawn approval (2026-12-23).
+- The server's access log no longer keeps secret links; pages take turns so memory stays level in a burst, and the [load test](operations/deploy.md#memory-in-a-burst-6-december-2026) passes there with 800 people (2026-12-06).
+- The documents gone through: the competitions page split into eleven, and their links checked in CI (2026-12-23).
 
 [^tramponline]: TrampOnline (online entries and scoring)

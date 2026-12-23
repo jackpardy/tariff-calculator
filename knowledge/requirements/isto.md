@@ -16,9 +16,14 @@ sources:
 # Summary
 
 22 files in `requirements/sets/isto/`, all citing ISTO's 2025 routines
-document.[^isto-2025] They are the levels for ISTO 2027 until its 2027
-document arrives (hence `stale_after`). The group is listed first, as ISTO is
-the app's main audience.
+document.[^isto-2025] The group is listed first, as ISTO is the app's main
+audience.
+
+**ISTO 2027 uses different levels** (Levels 1 to 7 and Disability 1 to 3). Its
+routines arrived on 2026-12-23 and will be built in once the maintainer has
+checked how they've been read ([open questions](../open-questions.md#istos-2027-levels)).
+These then stay as an archive, labelled by their year, so whatever uses them
+keeps working.
 
 | Level | First exercise | Second exercise (voluntary) |
 |---|---|---|
@@ -58,7 +63,7 @@ information, and a level's Set A and B are the same
 # Not built in
 
 - **Synchro** (Levels 1–3 pairing Novice/Intermediate, Intervanced/Advanced,
-  Elite/Elite-Pro) is set up as [paired synchro levels](../features/competition-entries.md#events-and-synchro-adr-0005-step-2)
+  Elite/Elite-Pro) is set up as [paired synchro levels](../features/competitions/entries.md#events-and-synchro)
   on a competition, not as requirements.
 - **DMT** (Levels 1–6) and **tumbling** (Levels 1–4): the app checks
   trampoline only. Their levels are names on a competition.

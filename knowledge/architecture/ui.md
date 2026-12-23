@@ -203,8 +203,9 @@ but use the same words and the same main-action colour.
   link home and the page has its own `h1.title.is-4`, as a competition page
   has. White on `#485fc7` (checked by `TestToolBannerContrast`). No hero and
   no footer.
-- **Width.** The Requirements and compare pages are the competition pages'
-  60rem (`.container.is-narrow-tool`). The builder keeps Bulma's container
+- **Width.** The Requirements and compare pages are narrower than the
+  competition pages (60rem, `.container.is-narrow-tool`), as they're mostly
+  text. The builder keeps Bulma's container
   (1,152 px at a 1,300 px window), for two routines side by side.
 - **Headings.** Sections are `h2.title.is-5` with no box around them, a list
   with its count in grey after a dot ("Your levels · 2") and its one button at

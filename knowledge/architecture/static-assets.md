@@ -21,7 +21,7 @@ An unknown path panics, so a bad link fails the tests.
 
 Vendored libraries (htmx, Alpine, SortableJS, Bulma, and modern-screenshot
 4.7.0, MIT, which draws the picture sent with
-[feedback](../features/competition-entries.md#feedback-about-the-app) and is
+[feedback](../features/competitions/site-feedback.md#feedback-about-the-app) and is
 loaded only when the Feedback form opens) live alongside the app's own files.
 Nothing loads from a CDN.
 

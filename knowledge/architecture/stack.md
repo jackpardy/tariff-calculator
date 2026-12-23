@@ -28,7 +28,7 @@ generated: { by: claude-code/cli, at: 2026-10-04T17:45:00Z }
 | `skills` | The engine: [skill model](../domain/skill-model.md), [tariff](../domain/tariff.md), [routine validation](../domain/routine-validation.md). Framework-free. |
 | `catalog` | [Picker and search](../domain/skill-catalog.md) over the common skills. |
 | `requirements` | [Requirements framework](../requirements/framework.md) and built-ins, and checking a routine or a level's two exercises (`Check`, `CheckPair`). Framework-free. |
-| `competitions` | [Competition entries](../features/competition-entries.md): competitions, the levels they offer, entries, and checking an entry with `CheckPair`; the timetable, its planner and rota, delays, lateness and who's up. Framework-free. |
+| `competitions` | [Competitions and clubs](../features/competitions/index.md): competitions, the levels they offer, entries, and checking an entry with `CheckPair`; the timetable, its planner and rota, delays, lateness and who's up. Framework-free. |
 | `judging` | [Execution judging](../domain/execution.md): how a skill is judged, for the calculator's pop-up. Framework-free. |
 | `demo` | The seeded demo competition (`tariffCalculator demo`), made through the app's own routes. |
 | `store` | SQLite storage for competitions, clubs, members and entries, reached by secret links (ADR 0004). Plain `database/sql`, numbered migrations, at most four connections; each change counted for the competition it touches (`Store.Writes`), for the pages' cache. |

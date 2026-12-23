@@ -1,7 +1,7 @@
 ---
 type: Practice
 title: Testing and checks
-description: What the Go tests cover (the 139 CoP examples, the engine, requirements, catalog and rendered HTML) and the checks to run before every commit.
+description: What the Go and browser tests cover, how to write one (migrations, the test kit, waiting in a browser) and the checks to run before every commit.
 resource: https://github.com/jackpardy/tariff-calculator/blob/master/web/main_test.go
 tags: [testing, ci, practice]
 generated: { by: claude-code/cli, at: 2026-10-05T14:20:00Z }
@@ -14,6 +14,8 @@ go tool templ generate   # regenerate *_templ.go; CI fails if they're stale
 gofmt -l .               # must print nothing
 go vet ./...
 go test ./...
+python3 scripts/check-docs.py          # the documents' links and headings
+python3 scripts/log-entries.py --check # this change's line in knowledge/log/
 ```
 
 Commit only if all of these pass. Work happens on a feature branch, and merging
@@ -21,6 +23,9 @@ to `master` deploys ([deploy](../operations/deploy.md)), so each merge is
 approved by the maintainer first.
 
 # What the tests cover
+
+The main ones. A feature's own tests are in the file named for it (`web/fees_test.go`,
+`store/deliveries_test.go`).
 
 | File | Covers |
 |---|---|
@@ -46,8 +51,7 @@ approved by the maintainer first.
 | `web/comppages_test.go` (`TestOrganiserTools`) | Printing cards (filled in, filtered), the CSV (with formulas made harmless), marking checked with a note the gymnast sees, a change unchecking it, and closing and reopening entries |
 | `web/comppages_test.go` (`TestVideoProof`), `competitions/video_test.go` | Video proof: the organiser's choice, which skills need video, links checked against known hosts, never embedded, missing, provided, "need more" and OK, and changing what's asked |
 | `web/coachpages_test.go` | Coach sign-off end to end: coaches added and removed, members choosing a coach, who sees whom (and see-all), signing off, the organiser's flag and CSV, a change clearing it, and an individual's sign-off link |
-| `competitions/timetable_test.go`, `competitions/schedule_test.go`, `web/timetablepages_test.go` | Flights (even splits, mixed flights for a split level, the soft club spread) and the scheduler: areas and days, a person never in two places, rest, the end time, blocks within a day's hours, must and prefer rules, the setup check, the report and the fixes it suggests (an entry cap among them), names that look alike, running orders bent
-for short rest (early in the first flight, late in the next), and edits (moves, redraws, retiming, problems); the timetable pages end to end: setup, planning, moving, late entries, individuals matched by name across disciplines, publishing to gymnasts and clubs, and the sheets |
+| `competitions/timetable_test.go`, `competitions/schedule_test.go`, `web/timetablepages_test.go` | Flights (even splits, mixed flights for a split level, the soft club spread) and the scheduler: areas and days, a person never in two places, rest, the end time, blocks within a day's hours, must and prefer rules, the setup check, the report and the fixes it suggests (an entry cap among them), names that look alike, running orders bent for short rest (early in the first flight, late in the next), and edits (moves, redraws, retiming, problems); the timetable pages end to end: setup, planning, moving, late entries, individuals matched by name across disciplines, publishing to gymnasts and clubs, and the sheets |
 | `web/partnerpages_test.go` | Events end to end: synchro, tumbling and DMT on the dashboard and timetable, individuals choosing a discipline, partner links confirmed by an entry or a member link, a member with three entries, withdrawing one, and the comp sec editing a synchro entry; store tests cover entries per discipline and migration 6 keeping existing entries |
 | `web/mypages_test.go` | My competition: linked from a member's page and an individual's entry, nothing sent yet, problems listed, not yet published, then flight, place in the order, routine times, the panel and the person picked out in the timetable |
 | `competitions/rota_test.go`, `web/rotapages_test.go` | The officials rota: panels filled, no one in two places or judging while competing, only who may take each role, seats left short and reported, rules about people (must role, off, hours; broken by hand), own-club judging shared, flights placed where their judges are free, blocked time staffed; on the pages: planning fills panels, a rule and assigning again, setting a seat, the sheets and rota, and duties shown once published |
@@ -141,10 +145,15 @@ those will fail in CI.
 
 # Not covered
 
-Apart from the tariff sheet loading (`web/browser_test.go`), the browser JavaScript
-has no automated tests. UI changes were checked by hand in a desktop browser,
-and some phone behaviour is still untested
-([open questions](../open-questions.md)). More pages can be added to
-`web/browser_test.go` the same way.
+The browser tests (about 55, named `Test…InABrowser`) run the pages' JavaScript in
+headless Chrome: the builder and its card editing, lists and filters, the entry
+form and back, On the day's taps with and without signal, the venue screen's fit,
+and every competition page at a phone's width. The service worker, the taps'
+queue and the saved links are also run on their own in Node (`web/testdata/`).
+What they can't show is how Safari behaves, or a real phone: those are tried by
+hand, and some still haven't been
+([open questions](../open-questions.md#not-yet-tested-on-a-real-phone)).
+
+# The clock
 
 Never assert on text the real clock can put on a page (a weekday or month name, "today", the `page-time` meta): a test passes on most days and fails on one. Run the server on the test kit's fixed clock where the page uses it, and where it doesn't (`views.pageTime`), compare the page or its data with that text left out.

@@ -33,8 +33,8 @@ is stateless and needs no secrets; competition entries need a data directory
 # CI
 
 `.github/workflows/deploy.yml` runs on every push to `master`, on every pull
-request, and on demand. A pull request runs the **test** job only, so its
-checks show on the PR before merging; nothing deploys from it. A newer push to
+request, and on demand. A pull request runs everything but the deploy, so its
+checks show before merging. A newer push to
 a PR cancels its older run.
 
 `master` requires the **test** check to pass before a pull request merges
@@ -46,8 +46,11 @@ The jobs (2026-10-23): **changes** looks at what changed; then **test** and
 **image** run side by side; then, on `master`, **deploy**.
 
 **changes**: checks the log's new lines (`scripts/log-entries.py --check`,
-[the log](../log/README.md)); if only documents changed (`knowledge/`,
-`docs/`, any `.md` or `.pdf`, `.claude/` and `scripts/guide-pdfs.py`), the rest is skipped: **test** still runs and passes in seconds (it's
+[the log](../log/README.md)) and the documents' links
+(`scripts/check-docs.py`: every link leads to a page and heading that's there,
+and each folder's `index.md` lists its pages); if only documents changed
+(`knowledge/`, `docs/`, any `.md` or `.pdf`, `.claude/`, `scripts/guide-pdfs.py`
+and `scripts/check-docs.py`), the rest is skipped: **test** still runs and passes in seconds (it's
 the required check), so docs-only PRs can still merge, and nothing deploys
 (2026-10-08).
 
@@ -62,7 +65,7 @@ the required check), so docs-only PRs can still merge, and nothing deploys
 **race** job, beside the tests: `go test -race` over everything but the
 sandbox's tests (`-skip`; the headless-browser tests skip themselves under
 `-race`, `web/race_on_test.go`), so a data race shows
-on the pull request (about 13 minutes, so with a 25-minute timeout). The deploy doesn't wait for it, and it isn't a required
+on the pull request (about 6½ minutes since 2026-12-06, from 13). The deploy doesn't wait for it, and it isn't a required
 check (2026-12-06).
 
 **image** job, beside the tests: builds the Docker image (buildx, its layers
@@ -88,16 +91,15 @@ the image's revision label is the commit it pulled, loads it and restarts
 `tariff` and `tariff-sandbox` without building (a few seconds; building on
 the 2-CPU server beside the live app took about 5 minutes). Any other image,
 or none, and it builds there as before (server repo, `scripts/deploy.sh`,
-2026-10-23).
+2026-10-23). It then checks `https://tariff.pardy.ie/healthz` for up to two
+minutes, and fails if the app isn't healthy by then. Its secrets are
+`DEPLOY_HOST` (empty, and the job skips itself with a notice), `DEPLOY_USER`,
+`DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`; all are set, so every push to
+`master` that changes code deploys.
 
 **Update log** (`.github/workflows/log.yml`), after a merge to `master` that
 added log lines: moves them from `knowledge/log/` into `knowledge/log.md` and
 pushes, with the `LOG_TOKEN` secret ([the log](../log/README.md)).
-If the `DEPLOY_HOST` secret is empty, the job **skips itself** with a notice.
-After deploying it checks `https://tariff.pardy.ie/healthz` for up to two
-minutes, and fails if the app isn't healthy by then.
-The secrets are set, so every push to `master` deploys. The others are
-`DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`.
 
 # The self-hosted server
 
@@ -124,7 +126,7 @@ See the server bundle (private repository):
 at `/competitions`, and the nightly backup includes the database (checked the
 same day). The routine tools link to the pages.
 
-[Competition entries](../features/competition-entries.md) are stored in one
+[Competitions and clubs](../features/competitions/index.md) are stored in one
 SQLite file, `tariff.db`, in `DATA_DIR`. Unset, storage is off: the
 calculator works as ever and the competition pages answer "Not available
 yet". Set (and writable), they work at `/competitions`, and the app deletes
@@ -202,12 +204,12 @@ The maintainer's page lists the last 20 problems, from memory (a restart
 forgets them), under **Problems lately**. Emails failing (more than 10 in an
 hour, usually the mail server) can't be emailed about: that is logged
 (`EMAILS ARE FAILING`) and shown at the top of that page for as long as it
-lasts. Still the owner's: the outside uptime check and the restore drill
-([roadmap](../roadmap.md)).
+lasts. Still to do on the server: an outside uptime check and a restore drill
+([roadmap](../roadmap.md#the-owners-on-the-server)).
 
 # Notifications
 
-[Notifications](../features/competition-entries.md#notifications-adr-0008)
+[Notifications](../features/competitions/messages.md#notifications)
 send email by SMTP with STARTTLS (ADR 0008 Decision 7), set by:
 
 - `SMTP_HOST`, and `SMTP_PORT` (default 587);
@@ -245,7 +247,7 @@ can still take 35 seconds, so give the `tariff` service a
 save the queue any more, but so the database is closed cleanly (Docker's
 default of 10 seconds kills it first) and fewer emails go twice.
 
-[Feedback about the app](../features/competition-entries.md#feedback-about-the-app)
+[Feedback about the app](../features/competitions/site-feedback.md#feedback-about-the-app)
 goes to the maintainer's own page. Make its link on the server, once and
 whenever it needs replacing (the last one stops working), and keep it to
 yourself:
@@ -274,8 +276,8 @@ after 90 days.
 Without `SMTP_HOST` and `MAIL_FROM`, email isn't offered. Phone push needs
 nothing set: the app makes its push (VAPID) keys on first use and keeps them
 in the database, so the nightly backup covers them (losing them stops push
-to every phone already subscribed). **Not set up on
-the server yet.** The provider is Amazon SES in its Ireland region
+to every phone already subscribed). **Email isn't set up on the server yet**
+(2026-12-23). The provider is Amazon SES in its Ireland region
 (decided 2026-10-09; Postmark if SES refuses). To set it up:
 
 1. In SES (eu-west-1), add the domain `tariff.pardy.ie` as an identity.
@@ -334,7 +336,7 @@ caches holds the link, so the new link opens and the old one stops on the
 next request, without a restart (`TestAdminLinkReplacedFromAnotherProcess`).
 
 **Someone says they're locked out.** The old link's page lets them tell you
-([how it works](../features/competition-entries.md#a-replaced-admin-link)):
+([how it works](../features/competitions/links.md#a-replaced-admin-link)):
 you're emailed, and what they wrote is on your page, marked "Locked out". You're
 emailed when any admin link is replaced, too, and your page lists them under
 **Admin links replaced** with the command to run. A link is also replaced to
@@ -344,11 +346,11 @@ details you already have rather than the ones they gave.
 # Someone deleted a competition
 
 A deleted competition is closed to everyone but kept for 14 days
-([how it works](../features/competition-entries.md#deleting-a-competition-and-putting-it-back)),
+([how it works](../features/competitions/copying-and-deleting.md#deleting-a-competition-and-putting-it-back)),
 so no backup is needed. You're emailed when it happens (`FEEDBACK_EMAIL`),
 and it's on your page (`/site/…`) under **Deleted competitions and clubs**. A
 club its club admin deletes is kept the same way
-([deleting a club](../features/competition-entries.md#deleting-a-club)): do the
+([deleting a club](../features/competitions/copying-and-deleting.md#deleting-a-club)): do the
 same, with `new-admin-link club <id>`.
 
 1. Speak to the organiser, using contact details you already have, not any
@@ -376,14 +378,14 @@ collector ran 14 times a second under load. The app sets its own defaults
 kept before a collection) and `GOMEMLIMIT=400MiB` (it collects sooner rather
 than grow past that), or half the container's memory limit where that's
 less (read from `/sys/fs/cgroup/memory.max`, or cgroup v1's
-`memory.limit_in_bytes`): 64 MiB under Compose's `mem_limit: 128m`. Half,
+`memory.limit_in_bytes`): 64 MiB in a 128 MB container. Half,
 as SQLite's memory, the program itself and the like are outside the
 collector's count (about 35 MB in the load test). Before
 6 December 2026 the app didn't know of the container's limit, so in a burst
 the heap grew past 128 MB and the container was killed. The reviewer
 measured these cutting each page's processor time by a third or more.
-Setting `GOGC` or `GOMEMLIMIT` in the environment overrides them; nothing
-needs setting otherwise.
+Setting `GOGC` or `GOMEMLIMIT` in the environment overrides them. The live
+service has `mem_limit: 512m` and sets `GOMEMLIMIT=400MiB` (since 2026-12-06).
 
 A limit is only safe if what the app holds stays well under it, and in a
 burst that's set by how many pages are being worked out at once: each holds
@@ -576,7 +578,20 @@ without the turns, was worse than neither: 800 people with
 `GOMEMLIMIT=96MiB` on the old app peaked at 476 MB, the burst's median 2.3
 s, as the collector ran without end while the queue grew.
 
-The server is slower per processor than the laptop and shared with other
-services, so run it there too before the dry run, on a test copy: the steps
-above in a second container or on a spare port, with `-base` pointing at it
-from a laptop (through Caddy if it's to count the network and compression).
+**On the server**, the same day, with that version and the live settings
+(512 MB, `GOMEMLIMIT=400MiB`), a test copy in a container of its own and the
+load test run beside it:
+
+| | 400 people | 800 people | 1600 people |
+|---|---|---|---|
+| Memory at most | 121 MB | 154 MB | 245 MB |
+| Pages in the burst, median | 0.27 s | 1.1 s | 2.2 s |
+| Failed | none | none | none |
+
+At 1,600 no card tap was answered before the run ended. ISTO is a few hundred
+people, so there's room. Held to 128 MB it survived 800
+people too, but took about 0.8 s a page as the collector ran so often, which is
+why the limit stays at 512 MB. Run it again after a change to what the day's
+pages work out: the steps above in a second container or on a spare port, never
+the live one, with `-base` pointing at it from a laptop if it's to count the
+network and compression.

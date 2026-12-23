@@ -3,20 +3,34 @@ type: Open Questions
 title: Open questions
 description: Rule documents, wording questions and device checks the project is waiting on, and who or what each one waits for.
 tags: [todo, requirements, testing]
-generated: { by: claude-code/cli, at: 2026-10-05T16:00:00Z }
+generated: { by: claude-code/cli, at: 2026-12-23T12:00:00Z }
 ---
 
 # Waiting on documents
 
 - **ISTO's score sheets.** Example paper score sheets for each event
   (trampoline, synchro, tumbling, DMT), to be got from ISTO (2026-10-08).
-  The [recorders' score sheets](features/competition-entries.md) are built
+  The [recorders' score sheets](features/competitions/officials.md#officials-rota) are built
   to a general layout; their format may change to match ISTO's.
-
-- **ISTO's 2027 routines.** The [ISTO levels](requirements/isto.md) are built
-  in from the 2025 document (2026-10-08); swap in 2027's when it comes.
+- **A past ISTO timetable**, with flight sizes and how long they really took.
+- **TrampOnline's entry and bulk-upload formats**, for handing entries to
+  scoring.
+- **ISTO 2027's venue, fees and closing dates.**
 - **Gymnastics Ireland levels.** Not published; the development plan goes to
   club secretaries on request.
+
+# ISTO's 2027 levels
+
+ISTO's 2027 routines arrived on 2026-12-23. Every set routine adds up to the
+tariff printed with it. Before they're built in, the owner is checking how
+they've been read, and three things the pages don't settle:
+
+- Is there a most a somersault can turn in Level 6's voluntary? (720°, as in
+  its set, unless told otherwise.)
+- At Levels 5 to 7, can the two set skills that score be repeated in the
+  voluntary? (No, unless told otherwise.)
+- Do Disability routines need 10 skills, and can Levels 2 and 3 repeat any?
+  (10, and a repeat doesn't count, unless told otherwise.)
 
 # Rule wording to confirm
 
@@ -27,57 +41,16 @@ From the [British Gymnastics requirements](requirements/bg-national.md):
 - Are the national qualifying scores (difficulty and total) in the set
   descriptions current?
 
-# ISTO's routines to confirm
-
-Answered 2026-10-08 by an ISTO organiser (see [ISTO](requirements/isto.md)):
-set A or B then a voluntary; set routines don't score difficulty; 2.0
-penalty outside the tariff band; linked somersaults as built; Elite's full
-twist is exactly a full; Disability L4's set is 2.0. Disability Level 5 is an old routine and
-is left out.
-
-# For ISTO's timetable (ADR 0005)
-
-Answered 2026-10-07: ISTO runs over 2½–3 days; panels default to the Code of
-Points' and can be changed; minutes per competitor and who may judge what are
-settings (ADR 0005 Decisions 6 and 13). Still to learn:
+# For ISTO's timetable
 
 - Better default minutes per competitor for tumbling and DMT (2 is a guess),
   and the usual rest between a person's turns (20 minutes is a guess).
 
-# Notifications
-
-Decided 2026-10-07 ([ADR 0008](../docs/adr/0008-notifications.md)):
-opt-in notifications by phone push and email. Push stores nothing
-personal. An email is given with a tick box, "I'm 18 or over, or this is a
-parent's email"; anyone younger can still use push (decided 2026-10-07).
-Designed in [ADR 0008](../docs/adr/0008-notifications.md) (2026-10-08):
-opting in per competition, emails confirmed, a ten-minute grace period by
-default, no quiet hours, and email by SMTP (Amazon SES in its Ireland
-region, decided 2026-10-09). Still to do on the server: setting up SES,
-with DKIM, SPF and DMARC for `tariff.pardy.ie` (steps in
-[deploy](operations/deploy.md#notifications)).
-
-# Removing entries
-
-Decided 2026-10-08 ([removing entries](features/competition-entries.md#removing-and-holding-entries)): remove
-(blocked) or put on hold asking for changes, ticked one by one or a club at
-once, with an optional reason for the club, the member or both, and
-restorable; a held entry sent again waits for the organiser to accept it.
-Nothing left to decide.
-
 # Approved coaches
 
-Decided 2026-10-07 and 2026-10-08
-([ADR 0007](../docs/adr/0007-approved-coaches.md)): clubs and individuals send
-coaches with a certificate, and the organiser approves each for their
-competition against a qualification picked from a list (a higher level
-counting for a lower one). No expiry date is asked for. A club's
-certificate is kept with the club for its next competitions. Still to
-decide:
-
-- **The list itself:** which British Gymnastics and Gymnastics Ireland
-  coaching levels, by discipline, and their names.
-- **Uploads:** largest file, and which types (photo, PDF).
+- **The list itself** ([ADR 0007](../docs/adr/0007-approved-coaches.md)): which
+  British Gymnastics and Gymnastics Ireland coaching levels, by discipline, and
+  their names. The same for [judges](../docs/adr/0014-judges-qualifications.md).
 
 # Code to restructure
 
@@ -91,17 +64,16 @@ decide:
   place; a second copy of the rule was written and taken out the same day.
   Worth doing if club levels make the comparisons many.
 
-# Decisions pending
-
-- Whether to mark [ADR 0003](../docs/adr/0003-requirements-framework.md)
-  Accepted.
-
 # Not yet tested on a real phone
 
-Push notifications (on Android, and on an iPhone from the home screen), pages working offline, drag to reorder, printing the [tariff sheet](features/tariff-sheet.md), the
-share sheet and QR scanning ([sharing](features/sharing.md)), the keyboard
-appearing with the skill card open, Levels mode's tabs on a narrow screen, and
-the [view screen](features/view.md) filling a phone or tablet held either way.
+- Push notifications, on Android and on an iPhone from the home screen.
+- Pages working offline.
+- Dragging to reorder, the keyboard with the skill card open, and Levels
+  mode's tabs on a narrow screen.
+- Printing the [tariff sheet](features/tariff-sheet.md).
+- The share sheet and QR scanning ([sharing](features/sharing.md)).
+- The [view screen](features/view.md) filling a phone or tablet held either way.
+- The [venue screen](features/competitions/the-day.md#the-venue-screen) on a TV.
 
 Tried in the iPhone simulator (2026-12-22, Safari on iOS 27.3), so not a real
 phone either: every page, check-in and its taps without signal, entering, the
