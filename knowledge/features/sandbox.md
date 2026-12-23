@@ -38,7 +38,7 @@ maintainer's page.
   here. Its practice copy is reset from time to time; anything else you add,
   and any feedback, is kept as on the live site." (only the seeded copy is
   reset: clubs, competitions and feedback visitors make stay for the normal
-  times), with links to [What's kept](competition-entries.md#whats-kept-and-for-how-long)
+  times), with links to [What's kept](competitions/copying-and-deleting.md#whats-kept-and-for-how-long)
   and to the start page: the
   competition and club pages, the calculator's pages, the venue screen and
   the printouts (on screen only). It comes from the request's context

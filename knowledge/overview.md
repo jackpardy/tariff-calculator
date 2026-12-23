@@ -28,7 +28,7 @@ coach sign-off, officials and judges, the timetable and rota, late requests and
 messages, then check-in, who's up and the venue screen on the day. There are
 no accounts: each person has a secret link, and a link can open several roles
 ([What's kept and for how long](https://tariff.pardy.ie/privacy) says what is
-stored about people). See [competition entries](features/competition-entries.md)
+stored about people). See [competition entries](features/competitions/index.md)
 for the whole of it, and the [sandbox](features/sandbox.md), a copy full of
 made-up people to try it in.
 
@@ -55,8 +55,8 @@ age-group rules. Wording in the app is plain and avoids jargon where it can
 | Routine rules | `skills/` (`ValidateRoutine`) | [Routine validation](domain/routine-validation.md) |
 | Choosing skills | `catalog/` | [Skill catalog](domain/skill-catalog.md) |
 | Competition rules | `requirements/` | [Requirements framework](requirements/framework.md), [Levels](requirements/levels.md) |
-| Competitions, clubs, entries | `competitions/`, `store/` (SQLite) | [Competition entries](features/competition-entries.md) |
-| Judging, timetable, demo data | `judging/`, `demo/` | [Competition entries](features/competition-entries.md) |
+| Competitions, clubs, entries | `competitions/`, `store/` (SQLite) | [Competition entries](features/competitions/index.md) |
+| Judging, timetable, demo data | `judging/`, `demo/` | [Competition entries](features/competitions/index.md) |
 | Pages and fragments | `views/` (templ), `web/` | [Rendering](architecture/rendering.md), [HTTP routes](architecture/http-routes.md), [View screen](features/view.md) |
 | Browser glue | `static/js/` | [Stack](architecture/stack.md) |
 

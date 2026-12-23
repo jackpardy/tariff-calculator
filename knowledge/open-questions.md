@@ -10,7 +10,7 @@ generated: { by: claude-code/cli, at: 2026-10-05T16:00:00Z }
 
 - **ISTO's score sheets.** Example paper score sheets for each event
   (trampoline, synchro, tumbling, DMT), to be got from ISTO (2026-10-08).
-  The [recorders' score sheets](features/competition-entries.md) are built
+  The [recorders' score sheets](features/competitions/index.md) are built
   to a general layout; their format may change to match ISTO's.
 
 - **ISTO's 2027 routines.** The [ISTO levels](requirements/isto.md) are built
@@ -59,7 +59,7 @@ with DKIM, SPF and DMARC for `tariff.pardy.ie` (steps in
 
 # Removing entries
 
-Decided 2026-10-08 ([removing entries](features/competition-entries.md#removing-and-holding-entries)): remove
+Decided 2026-10-08 ([removing entries](features/competitions/entries.md#removing-and-holding-entries)): remove
 (blocked) or put on hold asking for changes, ticked one by one or a club at
 once, with an optional reason for the club, the member or both, and
 restorable; a held entry sent again waits for the organiser to accept it.

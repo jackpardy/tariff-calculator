@@ -124,7 +124,7 @@ See the server bundle (private repository):
 at `/competitions`, and the nightly backup includes the database (checked the
 same day). The routine tools link to the pages.
 
-[Competition entries](../features/competition-entries.md) are stored in one
+[Competition entries](../features/competitions/index.md) are stored in one
 SQLite file, `tariff.db`, in `DATA_DIR`. Unset, storage is off: the
 calculator works as ever and the competition pages answer "Not available
 yet". Set (and writable), they work at `/competitions`, and the app deletes
@@ -207,7 +207,7 @@ lasts. Still the owner's: the outside uptime check and the restore drill
 
 # Notifications
 
-[Notifications](../features/competition-entries.md#notifications-adr-0008)
+[Notifications](../features/competitions/messages.md#notifications)
 send email by SMTP with STARTTLS (ADR 0008 Decision 7), set by:
 
 - `SMTP_HOST`, and `SMTP_PORT` (default 587);
@@ -245,7 +245,7 @@ can still take 35 seconds, so give the `tariff` service a
 save the queue any more, but so the database is closed cleanly (Docker's
 default of 10 seconds kills it first) and fewer emails go twice.
 
-[Feedback about the app](../features/competition-entries.md#feedback-about-the-app)
+[Feedback about the app](../features/competitions/site-feedback.md#feedback-about-the-app)
 goes to the maintainer's own page. Make its link on the server, once and
 whenever it needs replacing (the last one stops working), and keep it to
 yourself:
@@ -334,7 +334,7 @@ caches holds the link, so the new link opens and the old one stops on the
 next request, without a restart (`TestAdminLinkReplacedFromAnotherProcess`).
 
 **Someone says they're locked out.** The old link's page lets them tell you
-([how it works](../features/competition-entries.md#a-replaced-admin-link)):
+([how it works](../features/competitions/links.md#a-replaced-admin-link)):
 you're emailed, and what they wrote is on your page, marked "Locked out". You're
 emailed when any admin link is replaced, too, and your page lists them under
 **Admin links replaced** with the command to run. A link is also replaced to
@@ -344,11 +344,11 @@ details you already have rather than the ones they gave.
 # Someone deleted a competition
 
 A deleted competition is closed to everyone but kept for 14 days
-([how it works](../features/competition-entries.md#deleting-a-competition-and-putting-it-back)),
+([how it works](../features/competitions/copying-and-deleting.md#deleting-a-competition-and-putting-it-back)),
 so no backup is needed. You're emailed when it happens (`FEEDBACK_EMAIL`),
 and it's on your page (`/site/…`) under **Deleted competitions and clubs**. A
 club its club admin deletes is kept the same way
-([deleting a club](../features/competition-entries.md#deleting-a-club)): do the
+([deleting a club](../features/competitions/copying-and-deleting.md#deleting-a-club)): do the
 same, with `new-admin-link club <id>`.
 
 1. Speak to the organiser, using contact details you already have, not any

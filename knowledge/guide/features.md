@@ -96,7 +96,7 @@ copy full of made-up clubs and gymnasts, with a link for each role.
 
 - **Collect every card before the day.** Organisers create a competition, and
   every entry arrives already checked against its level, with its problems
-  listed ([competition entries](../features/competition-entries.md)).
+  listed ([competition entries](../features/competitions/index.md)).
 - **Clubs gather their members' entries.** Members join with a link and keep
   their own entries; the comp sec sees them all and sends them, then re-sends
   what's changed. The club admin gives each helper a link with a role

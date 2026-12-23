@@ -4,11 +4,15 @@ A change doesn't edit [log.md](../log.md): every pull request used to add its
 line at the same place there, so whichever merged second conflicted. It adds
 a file here instead, named for the day and the change:
 
-    knowledge/log/2026-10-23-ci-faster.md
+```
+knowledge/log/2026-10-23-ci-faster.md
+```
 
 holding its line (or lines), just as log.md has them:
 
-    * **Update**: [CI and deploys](operations/deploy.md#ci) are faster ...
+```
+* **Update**: [CI and deploys](operations/deploy.md#ci) are faster ...
+```
 
 Links are as from log.md (`operations/deploy.md`, not `../operations/...`),
 as the line ends up there.

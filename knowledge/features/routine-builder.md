@@ -14,7 +14,7 @@ pages), which share the competition pages' look: their text sizes, light
 buttons with colour only for the main action, notices and state chips, under
 a slim banner (`views/tool.templ`) naming the app, with **Routine Builder**
 and **Requirements** as links, and a third, quieter one to
-[`/competitions`](competition-entries.md): **Competitions and clubs**, which
+[`/competitions`](competitions/index.md): **Competitions and clubs**, which
 reads **Your competitions and clubs** once this browser has saved links
 (`static/js/toollinks.js` reads the same six saved lists the hub shows; no
 count). The Requirements and compare pages have the same banner; on the view
@@ -195,7 +195,7 @@ Opened from an entry form, the builder checks the first column's routine
 against that entry's level instead, for the visit: the requirements and checks
 saved with the routine stay as they were, and choosing others under Check
 against saves them as usual. **Use this routine →** goes back with it chosen
-([to the builder and back](competition-entries.md#a-member-personal-link)).
+([to the builder and back](competitions/members.md#a-member)).
 
 ## Checks
 

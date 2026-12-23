@@ -58,7 +58,7 @@ information, and a level's Set A and B are the same
 # Not built in
 
 - **Synchro** (Levels 1–3 pairing Novice/Intermediate, Intervanced/Advanced,
-  Elite/Elite-Pro) is set up as [paired synchro levels](../features/competition-entries.md#events-and-synchro-adr-0005-step-2)
+  Elite/Elite-Pro) is set up as [paired synchro levels](../features/competitions/entries.md#events-and-synchro)
   on a competition, not as requirements.
 - **DMT** (Levels 1–6) and **tumbling** (Levels 1–4): the app checks
   trampoline only. Their levels are names on a competition.

@@ -236,7 +236,7 @@ in turn (the audit's rollout). On the day, the dashboard, the club's pages,
 the timetable's rota, Officials, a coach's entries, My competition, Tell me
 about changes, every entry card's sign-off, late changes and an individual's
 pages have moved
-([what each shows](../features/competition-entries.md#states-and-roles-on-the-pages-one-palette-step-2)),
+([what each shows](../features/competitions/entries.md#states-and-roles-on-the-pages)),
 and `TestStatesUseChips` (`views/status_test.go`) fails if one of their
 templates shows a state in Bulma's colours again: add a page to its list
 once it moves over. Buttons have a look by role ([the shared look](ui.md#buttons-by-role)):
