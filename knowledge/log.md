@@ -2,6 +2,11 @@
 
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
+## 2026-12-23
+* **Fix**: An entry the organiser [accepts late](features/competition-entries.md#when-entries-changes-and-sign-offs-close) can be signed off after sign-offs close, and a gymnast on their own can still name their coach for it.
+* **Fix**: Once a coach's approval is [withdrawn](features/competition-entries.md#coaches-coach-link), the gymnast, the comp sec and the club's coaches see their sign-offs don't count, as the organiser does, and another approved coach is asked to sign.
+* **Fix**: A [delay](features/competition-entries.md#what-if-theres-a-delay) that runs past midnight says "the next day", and can't be kept in the draft timetable.
+
 ## 2026-12-22
 * **Update**: [Publishing](features/competition-entries.md#timetable-adr-0005-step-4) a timetable that has someone in two places at once says who first.
 * **Update**: Once entries have closed, a [club link](features/competition-entries.md#club-roles-and-links-adr-0015) enters no new club, unless late entries are taken; and its notice says what members can do.
