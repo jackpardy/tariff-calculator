@@ -156,7 +156,9 @@ competitions' or the club's admin link, removing one of its helper or role
 links, or giving its member or coach a new link or removing them
 (`startPageKeeps`). Anything a visitor makes can still be. Deleting a
 competition or the club can be tried, and `rollDay` puts it back a day later
-(`startPageBack`).
+(`startPageBack`). It also has a competition's admin link that was replaced
+before this open it again (`Store.CompetitionAdminBack`); the one it was
+replaced with then says so.
 
 # Not yet
 

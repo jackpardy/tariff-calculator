@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"database/sql"
 	"html"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -451,6 +453,50 @@ func TestSandboxOpensAgain(t *testing.T) {
 	deleteIt(t, s.h, l.Open.Organiser)
 	if did, err := s.p.reopenEntries(ctx, closed.AddDate(0, 2, 0)); did || err != nil {
 		t.Errorf("deleted, it waits: %v, %v", did, err)
+	}
+}
+
+// An admin link the start page gives, replaced before the sandbox refused
+// that, stops nothing: the competition opens for entries again, and the link
+// opens it again.
+func TestSandboxLinkReplacedBefore(t *testing.T) {
+	now := time.Now()
+	for name, forgotten := range map[string]bool{"kept as replaced": false, "replaced before that was kept": true} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestServer(t, atTime(now), inSandbox())
+			ctx := context.Background()
+			l, open, _ := sandboxCopy(t, s)
+			theirs, err := s.st.ReplaceCompetitionAdmin(ctx, open.ID, "with the organiser's link")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if forgotten {
+				db, err := sql.Open("sqlite", "file:"+filepath.Join(s.dir, "tariff.db")+"?_pragma=busy_timeout(5000)")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer db.Close()
+				if _, err := db.Exec(`DELETE FROM replaced_links`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			closed := open.Deadline.Add(time.Minute)
+			s.clock.set(closed)
+			if did, err := s.p.reopenEntries(ctx, closed); !did || err != nil {
+				t.Errorf("open again: %v, %v", did, err)
+			}
+			for range 2 { // the second time there's nothing to do
+				if err := s.p.startPageBack(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if rec := do(t, s.h, http.MethodGet, l.Open.Organiser, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "until entries") {
+				t.Errorf("the start page's link opens it, open for entries: %d", rec.Code)
+			}
+			if page := unescape(do(t, s.h, http.MethodGet, adminPath(theirs), nil).Body.String()); !strings.Contains(page, "by the sandbox, whose start page gives everyone the first one, so it no longer opens the competition") {
+				t.Error("the other one says why it doesn't")
+			}
+		})
 	}
 }
 

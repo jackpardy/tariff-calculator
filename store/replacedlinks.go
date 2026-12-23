@@ -76,6 +76,17 @@ func (s *Store) ReplaceCompetitionAdmin(ctx context.Context, id, by string) (str
 	return s.replaceAdmin(ctx, "competitions", "competition_id", id, by)
 }
 
+// CompetitionAdminBack has an admin link a competition had before open it
+// again, in place of the one it has now, which is kept as replaced.
+func (s *Store) CompetitionAdminBack(ctx context.Context, id, token, by string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM replaced_links WHERE link_hash = $1 AND competition_id = $2`, hash(token), id); err != nil {
+			return err
+		}
+		return s.changeAdmin(ctx, tx, "competitions", "competition_id", id, token, by)
+	})
+}
+
 // ReplaceClubAdmin gives a club a new admin link, as ReplaceCompetitionAdmin
 // does a competition.
 func (s *Store) ReplaceClubAdmin(ctx context.Context, id, by string) (string, error) {
@@ -92,10 +103,15 @@ func (s *Store) ReplaceClubAdmin(ctx context.Context, id, by string) (string, er
 func (s *Store) replaceAdmin(ctx context.Context, table, column, id, by string) (string, error) {
 	admin := newToken()
 	return admin, s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO replaced_links (link_hash, `+column+`, replaced_at, replaced_by)
-			SELECT admin_hash, id, $1, $2 FROM `+table+` WHERE id = $3`, s.stamp(), by, id); err != nil {
-			return fmt.Errorf("keeping that the link was replaced: %w", err)
-		}
-		return affected(tx.ExecContext(ctx, `UPDATE `+table+` SET admin_hash = $1, put_back_at = '' WHERE id = $2`, hash(admin), id))
+		return s.changeAdmin(ctx, tx, table, column, id, admin, by)
 	})
+}
+
+// changeAdmin makes admin the admin link, keeping the one it was as replaced.
+func (s *Store) changeAdmin(ctx context.Context, tx *sql.Tx, table, column, id, admin, by string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO replaced_links (link_hash, `+column+`, replaced_at, replaced_by)
+		SELECT admin_hash, id, $1, $2 FROM `+table+` WHERE id = $3`, s.stamp(), by, id); err != nil {
+		return fmt.Errorf("keeping that the link was replaced: %w", err)
+	}
+	return affected(tx.ExecContext(ctx, `UPDATE `+table+` SET admin_hash = $1, put_back_at = '' WHERE id = $2`, hash(admin), id))
 }

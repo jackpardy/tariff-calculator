@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"tariffCalculator/demo"
 	"tariffCalculator/store"
 	"tariffCalculator/views"
 )
@@ -233,7 +234,8 @@ const startPageDeletedFor = 24 * time.Hour
 
 // startPageBack puts back what the start page opens that someone deleted
 // startPageDeletedFor ago, so its links don't lead to something deleted, or
-// in the end nowhere.
+// in the end nowhere, and has a competition's admin link there open it again
+// if it was replaced (before startPageKeeps refused that).
 func (p *competitionPages) startPageBack(ctx context.Context) error {
 	cp, err := p.st.SharedCopy(ctx)
 	if errors.Is(err, store.ErrNotFound) {
@@ -248,10 +250,13 @@ func (p *competitionPages) startPageBack(ctx context.Context) error {
 	}
 	long := func(at time.Time) bool { return p.now().Sub(at) >= startPageDeletedFor }
 	var errs []error
-	for _, path := range []string{l.Open.Organiser, l.Day.Organiser} {
-		_, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(path, adminPath("")))
+	for _, own := range []demo.Competition{l.Open, l.Day} {
+		token := strings.TrimPrefix(own.Organiser, adminPath(""))
+		_, err := p.st.CompetitionByAdmin(ctx, token)
 		if gone, ok := goneOf(err); ok && long(gone.DeletedAt) {
 			errs = append(errs, p.putBackNow(ctx, gone.ID))
+		} else if errors.Is(err, store.ErrNotFound) {
+			errs = append(errs, p.st.CompetitionAdminBack(ctx, own.ID, token, "by the sandbox, whose start page gives everyone the first one"))
 		}
 	}
 	_, err = p.st.ClubByAdmin(ctx, strings.TrimPrefix(l.CompSec.Link, clubPath("")))
