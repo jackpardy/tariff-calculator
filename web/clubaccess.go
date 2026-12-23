@@ -90,6 +90,9 @@ var clubRoutes = map[string]string{
 	"POST /ties/remove":                                   adminOnly,
 	"POST /replace-link":                                  adminOnly,
 	"POST /delete":                                        adminOnly,
+	"POST /put-back":                                      adminOnly,
+	"POST /ask-delete-now":                                adminOnly,
+	"POST /locked-out":                                    adminOnly,
 }
 
 // clubRoute is a route's key in clubRoutes, by its pattern, e.g. "POST
@@ -163,14 +166,21 @@ func clubAccess(l store.ClubLink) views.ClubAccess {
 
 // clubGate lets a request through to a route under a club link only by a
 // link whose role can use it, and records each change it makes in the
-// club's history. It keeps the route, for the test that every one is in
-// clubRoutes.
+// club's history. A deleted club's links go no further than deletedClubGate,
+// and a replaced club admin link than replacedLink.
+// It keeps the route, for the test that every one is in clubRoutes.
 func (p *competitionPages) clubGate(pattern string, h http.HandlerFunc) http.HandlerFunc {
 	p.clubPatterns = append(p.clubPatterns, pattern)
 	return func(w http.ResponseWriter, r *http.Request) {
 		club, link, err := p.st.ClubByLink(r.Context(), r.PathValue("token"))
+		if gone, ok := goneClubOf(err); ok {
+			p.deletedClubGate(w, r, pattern, h, gone, link)
+			return
+		}
 		if err != nil {
-			failed(w, r, err)
+			if !p.replacedLink(w, r, pattern, err) {
+				failed(w, r, err)
+			}
 			return
 		}
 		if !clubAllowed(link, pattern) {
@@ -183,12 +193,21 @@ func (p *competitionPages) clubGate(pattern string, h http.HandlerFunc) http.Han
 			h(w, r)
 			return
 		}
-		recordPost(w, r, h,
-			func() string { return p.describeClub(r, club, pattern) },
-			[]string{"nothing+was+", "n%27t+sent", "n%27t+changed", "+already."},
-			func(ctx context.Context, what string) { p.st.RecordClub(ctx, club.ID, link.Who(), what) },
-		)
+		if p.startPageKeeps(w, r, pattern, club.ID) {
+			return
+		}
+		p.recordedClub(w, r, pattern, h, club, link)
 	}
+}
+
+// recordedClub runs a change made by a club link, and records it in the
+// club's history.
+func (p *competitionPages) recordedClub(w http.ResponseWriter, r *http.Request, pattern string, h http.HandlerFunc, club store.Club, link store.ClubLink) {
+	recordPost(w, r, h,
+		func() string { return p.describeClub(r, club, pattern) },
+		[]string{"nothing+was+", "n%27t+sent", "n%27t+changed", "+already."},
+		func(ctx context.Context, what string) { p.st.RecordClub(ctx, club.ID, link.Who(), what) },
+	)
 }
 
 // describeClub says what a change through a club link does, for the
@@ -318,7 +337,13 @@ func (p *competitionPages) describeClub(r *http.Request, club store.Club, patter
 	case "/competitions/{id}/notify":
 		return "" // hearing about changes is the person's own
 	case "/delete":
-		return "" // its history goes too
+		return describeClubDeleted
+	case "/put-back":
+		return describeClubPutBack
+	case "/ask-delete-now":
+		return describeClubAskedNow
+	case lockedOutRoute:
+		return "" // for a replaced link; this one works
 	case "/feedback":
 		return "Sent feedback about the app"
 	case "/roles":

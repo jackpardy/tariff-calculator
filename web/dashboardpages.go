@@ -343,10 +343,11 @@ func (p *competitionPages) dashboard(w http.ResponseWriter, r *http.Request) {
 	if !c.NotifyDue.IsZero() {
 		d.NotifyAt = c.NotifyDue.In(local).Format("15:04")
 	}
+	d.ClubsDeleted = deletedClubLines(clubs, all)
 	d.Waiting = waitingLists(c, waiting, d.Base)
 	d.Access = access(r)
 	if d.Access.Organiser {
-		d.PutBack = putBackLine(c, p.now())
+		d.PutBack = putBackLine(c.PutBackAt, p.now())
 	}
 	if d.Access.NotifyNow {
 		if d.Told, err = p.toldRound(r.Context(), c.ID); err != nil {

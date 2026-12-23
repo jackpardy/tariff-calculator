@@ -195,6 +195,7 @@ transaction, and marks their club used (once a day) only when it's due.
 | `POST /site/{token}/deleted/{id}/put-back` | — | Puts a deleted competition back |
 | `POST /site/{token}/deleted/{id}/delete` | `anyway=1` | Deletes it for good; without `anyway`, the page asking first (200). 409 unless the organiser's link asked for it to be deleted now |
 | `GET /sandbox` | — | The [sandbox](../features/sandbox.md)'s start page, "Try it as…": a card for each role with the shared copy's links; "being set up" before the first reset. Sandbox mode (`SANDBOX=1`) only; a 404 otherwise |
+| `POST /site/{token}/deleted-clubs/{id}/put-back`, `/delete` | `anyway=1` to delete | The same for a deleted club |
 | `POST /site/{token}/sandbox/reset` | — | Resets the sandbox in the background (a new copy, then the old deleted), one thing at a time, and comes back to the maintainer's page saying so. Sandbox mode only |
 | `POST /site/{token}/sandbox/restart` | — | Restarts the day of the competition on the day now, in the background: day 1 today, the day's marks cleared, the morning played again. Sandbox mode only |
 
@@ -240,6 +241,8 @@ allow it (`clubRoutes` in `web/clubaccess.go`, ADR 0015); others get 403,
 | `POST /clubs/admin/{token}/members/{member}/new-link` | `anyway=1` | Without `anyway`, Members asking first (the old link stops working), its button posting again with it; with it, the page with the member's new link, shown once |
 | `POST /clubs/admin/{token}/members/{member}/remove` | `anyway=1` | Removes the member and their entries; without `anyway`, Members asking first (200) |
 | `POST /clubs/admin/{token}/replace-link`, `/delete` | `anyway=1` to replace, `confirm` (the word `delete`, typed) to delete | As for a competition, but replacing asks first on Settings without `anyway`. The club admin's only |
+| `POST /clubs/admin/{token}/put-back`, `/ask-delete-now` | `why` (up to 500) to ask | A [deleted club](../features/competition-entries.md#deleting-a-club)'s two changes, by the club admin's link; every other address of the club's is a 410 |
+| `POST /clubs/admin/{token}/locked-out`, `/competitions/admin/{token}/locked-out` | `text` (up to 2,000), `reply` (up to 200), both needed | From a [replaced admin link](../features/competition-entries.md#a-replaced-admin-link)'s page: tells the maintainer. 409 for a link that works, 404 for one that never was |
 | `POST /clubs/admin/{token}/roles` | `name` (up to 40, one role a name), `permission` (repeated: `enter`, `send`, `fees`, `members`, `coaches`, `certificates`, `organiser`, `settings`) | [Club roles](../features/competition-entries.md#club-roles-and-links-adr-0015) (ADR 0015): makes a role; back to Settings `#links`. Refused with a notice for no name, a name taken, or past 10. The club admin's only |
 | `POST /clubs/admin/{token}/roles/{role}` | `name`, `permission` (repeated) | Renames a role and sets its permissions, for every link with it at once; back to Settings `#roles` |
 | `POST /clubs/admin/{token}/roles/{role}/remove` | — | Removes a role with no links; refused with a notice (how many links) while it has some |
@@ -404,5 +407,5 @@ check rather than failing the request.
 - Text responses are gzipped when the browser accepts it ([compression](static-assets.md#compression)).
 - `PORT` sets the port (default 8080). `DATA_DIR` turns on competition
   storage there (SQLite); unset, it's off. With storage on, competitions 120
-  days past their date, those deleted 14 days ago and clubs unused for 13
-  months (ADR 0011) are deleted at start-up and every 6 hours.
+  days past their date, competitions and clubs deleted 14 days ago and clubs
+  unused for 13 months (ADR 0011) are deleted at start-up and every 6 hours.

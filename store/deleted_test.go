@@ -193,7 +193,7 @@ func TestDeletedAndPutBack(t *testing.T) {
 	if err := s.AskDeleteNow(ctx, c.ID, "x"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("only a deleted one can be asked about: %v", err)
 	}
-	must2(s.ReplaceCompetitionAdmin(ctx, c.ID))
+	must2(s.ReplaceCompetitionAdmin(ctx, c.ID, "with the organiser's link"))
 	if got, _ := s.Competition(ctx, c.ID); !got.PutBackAt.IsZero() {
 		t.Error("a new admin link ends the notice")
 	}

@@ -82,22 +82,26 @@ func (s *Store) Coaches(ctx context.Context, clubID string) ([]Coach, error) {
 }
 
 // CoachByLink is the coach a link belongs to, or a personal link's Via to
-// them opens (ADR 0010). It marks their club used (markUsed).
+// them opens (ADR 0010). It marks their club used (markUsed); a deleted
+// club's coach is a DeletedClubError.
 func (s *Store) CoachByLink(ctx context.Context, token string) (Coach, error) {
 	var c Coach
-	var created, used string
+	var created, used, deleted string
 	where, args, err := recordWhere(ctx, s.db, token)
 	if err != nil {
 		return Coach{}, err
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT id, club_id, name, signs_off, created_at, COALESCE(person_id, id),
-		(SELECT last_used FROM clubs WHERE clubs.id = coaches.club_id) FROM coaches WHERE (`+where+`)
+		(SELECT last_used FROM clubs WHERE clubs.id = coaches.club_id), (SELECT deleted_at FROM clubs WHERE clubs.id = coaches.club_id) FROM coaches WHERE (`+where+`)
 		AND NOT EXISTS (SELECT 1 FROM clubs WHERE clubs.id = coaches.club_id AND clubs.rehearsal_id IS NOT NULL)`, args...).
-		Scan(&c.ID, &c.ClubID, &c.Name, &c.SignsOff, &created, &c.PersonID, &used)
+		Scan(&c.ID, &c.ClubID, &c.Name, &c.SignsOff, &created, &c.PersonID, &used, &deleted)
 	if err != nil {
 		return Coach{}, notFound(err)
 	}
 	c.CreatedAt = parseTime(created)
+	if deleted != "" {
+		return Coach{}, s.clubGone(ctx, c.ClubID)
+	}
 	if _, err := s.markUsed(ctx, c.ClubID, used); err != nil {
 		return Coach{}, err
 	}
@@ -146,7 +150,8 @@ func (s *Store) RemoveCoach(ctx context.Context, clubID, coachID, who string) er
 		if err != nil {
 			return err
 		}
-		if err := keepCoaches(ctx, tx, s.stamp(), who, club, `cc.coach_id = $3 AND cc.club_id = $4`, coachID, clubID); err != nil {
+		now := s.stamp()
+		if err := keepCoaches(ctx, tx, removing{now, now, who, club}, `cc.coach_id = $3 AND cc.club_id = $4`, coachID, clubID); err != nil {
 			return err
 		}
 		if err := affected(tx.ExecContext(ctx, `DELETE FROM coaches WHERE id = $1 AND club_id = $2`, coachID, clubID)); err != nil {

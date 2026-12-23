@@ -44,7 +44,7 @@ func TestRemovingAPersonDropsTheirSubscriptions(t *testing.T) {
 	if has(c) || !has(b) || !has(k) {
 		t.Error("the coach's go")
 	}
-	must(t, s.DeleteClub(ctx, club.ID, "Club admin"))
+	deleteClub(t, s, club.ID)
 	if has(b) || has(k) {
 		t.Error("the club's, and its members', go")
 	}

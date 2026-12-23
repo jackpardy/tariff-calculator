@@ -32,6 +32,8 @@ type ClubPage struct {
 	Pairs                []PairView    // synchro entries other clubs' gymnasts made with members
 	Menu                 []MenuSection // the sections of the comp sec's pages
 	KeptUntil            string        // when the club is deleted if no one uses it, on Settings (ADR 0011)
+	DeleteUntil          string        // the day until which it could be put back, deleted today, on Settings
+	PutBack              string        // the day it was put back, after its club admin deleted it, on its first page
 	SkillsOpen           bool          // every member sees everyone's skills (ADR 0011)
 	MemberSends          MemberSendsView
 	// MemberOptions are the members who aren't coaches too, to make one;
@@ -456,6 +458,7 @@ templ clubFrame(c ClubPage) {
 		if c.Notice != "" {
 			@notice(c.Notice)
 		}
+		@putBackNotice("club", c.Base, c.PutBack)
 		@askBox(c.Ask)
 		if c.NewLink != nil {
 			<div class="notification is-info is-light">
@@ -1144,14 +1147,15 @@ templ ClubSettings(c ClubPage) {
 			}
 			// Deleting the whole club looks unlike any other remove.
 			<div class="comp-danger-zone">
-				@opens("Delete the club", "Its members and their entries, now. Entries already sent stay with each competition.", "Delete", false) {
-					@typeToDelete(c.Base+"/delete", "delete-club", "the club, its members and their entries, now", "Delete the club")
+				@opens("Delete the club", "closed at once, for everyone; you can put it back until "+c.DeleteUntil, "Delete", false) {
+					<p class="is-size-7 mb-2">Nobody can open its pages: not its members or coaches either. The club admin link opens a page to put it back, as it was. After { c.DeleteUntil } it's deleted for good, with its members and their entries. What it already sent stays in each competition until then, and is then marked removed by the club.</p>
+					@typeToDelete(c.Base+"/delete", "delete-club", "the club, its members and their entries", "Delete the club")
 				}
 			</div>
 		}
 		if c.KeptUntil != "" {
 			<p class="help mb-5">
-				{ "The club is kept until " + c.KeptUntil + ": 13 months after anyone last opened its pages, or a member's or coach's. Each time someone does, that moves on. Deleting the club removes it now; entries already sent stay with each competition until it's deleted." }
+				{ "The club is kept until " + c.KeptUntil + ": 13 months after anyone last opened its pages, or a member's or coach's. Each time someone does, that moves on. Deleting the club closes it now, and it's gone 14 days later; entries already sent stay with each competition until it's deleted." }
 				@keptLink()
 			</p>
 		}

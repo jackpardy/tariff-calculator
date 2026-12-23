@@ -103,9 +103,22 @@ func holderOf(ctx context.Context, q querier, token string) (Holder, error) {
 }
 
 // HolderOf is the record a personal link belongs to, or opens a role
-// through.
+// through; a DeletedClubError for a member's or coach's of a deleted club.
 func (s *Store) HolderOf(ctx context.Context, token string) (Holder, error) {
-	return holderOf(ctx, s.db, Personal(token))
+	h, err := holderOf(ctx, s.db, Personal(token))
+	if err != nil {
+		return h, err
+	}
+	var club string
+	err = s.db.QueryRowContext(ctx, `SELECT id FROM clubs WHERE deleted_at <> ''
+		AND id IN (SELECT club_id FROM members WHERE id = $1 UNION ALL SELECT club_id FROM coaches WHERE id = $1)`, h.ID).Scan(&club)
+	if errors.Is(err, sql.ErrNoRows) {
+		return h, nil
+	}
+	if err != nil {
+		return Holder{}, err
+	}
+	return Holder{}, s.clubGone(ctx, club)
 }
 
 // personRecords selects the ids of a person's records, the person being the
@@ -267,8 +280,8 @@ type Role struct {
 	// person's own records.
 	TieID string
 	Own   bool // the record whose link this is
-	// Deleted is an organiser's or helper's competition its organiser
-	// deleted, still kept to put back.
+	// Deleted is a competition its organiser deleted, or a club its club
+	// admin did, still kept to put back.
 	Deleted bool
 }
 
@@ -276,21 +289,21 @@ type Role struct {
 // belongs to: their own records, then the shared links on their pages that
 // still work.
 func (s *Store) Roles(ctx context.Context, token string) (Holder, []Role, error) {
-	h, err := s.HolderOf(ctx, token)
+	h, err := holderOf(ctx, s.db, Personal(token))
 	if err != nil {
 		return h, nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT 'member', m.id, m.name, c.name, '', FALSE FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.person_id = $1
-		UNION ALL SELECT 'coach', co.id, co.name, c.name, '', FALSE FROM coaches co JOIN clubs c ON c.id = co.club_id WHERE co.person_id = $1
+	rows, err := s.db.QueryContext(ctx, `SELECT 'member', m.id, m.name, c.name, '', c.deleted_at <> '' FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.person_id = $1
+		UNION ALL SELECT 'coach', co.id, co.name, c.name, '', c.deleted_at <> '' FROM coaches co JOIN clubs c ON c.id = co.club_id WHERE co.person_id = $1
 		UNION ALL SELECT 'individual', id, name, '', '', FALSE FROM individuals WHERE person_id = $1
-		UNION ALL SELECT 'club', c.id, '', c.name, t.id, FALSE FROM shared_ties t JOIN clubs c ON c.id = t.target_id AND c.admin_hash = t.link_hash
+		UNION ALL SELECT 'club', c.id, '', c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN clubs c ON c.id = t.target_id AND c.admin_hash = t.link_hash
 			WHERE t.kind = 'club' AND t.record_id IN (`+personRecords("1")+`)
 		UNION ALL SELECT 'organiser', c.id, '', c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN competitions c ON c.id = t.target_id AND c.admin_hash = t.link_hash
 			WHERE t.kind = 'organiser' AND t.record_id IN (`+personRecords("1")+`)
 		UNION ALL SELECT 'helper', l.id, l.name, c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN competition_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
 			JOIN competitions c ON c.id = l.competition_id
 			WHERE t.kind = 'helper' AND t.record_id IN (`+personRecords("1")+`)
-		UNION ALL SELECT 'clublink', l.id, r.name, c.name, t.id, FALSE FROM shared_ties t JOIN club_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
+		UNION ALL SELECT 'clublink', l.id, r.name, c.name, t.id, c.deleted_at <> '' FROM shared_ties t JOIN club_links l ON l.id = t.target_id AND l.token_hash = t.link_hash
 			JOIN club_roles r ON r.id = l.role_id JOIN clubs c ON c.id = l.club_id
 			WHERE t.kind = 'clublink' AND t.record_id IN (`+personRecords("1")+`)`, h.PersonID)
 	if err != nil {

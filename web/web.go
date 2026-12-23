@@ -137,5 +137,5 @@ func (a *App) DeleteExpired() {
 		return
 	}
 	defer a.bgWG.Done()
-	deleteExpired(a.bgCtx, a.pages.st, a.pages.problems)
+	a.pages.deleteExpired(a.bgCtx)
 }

@@ -95,7 +95,7 @@ func TestNothingLeftBehind(t *testing.T) {
 	_, oLink, _ := s.Join(ctx, other.ID, "Cara")
 	must2(s.Tie(ctx, oLink, RoleClub, clubAdmin))
 	_ = co
-	must(t, s.DeleteClub(ctx, club.ID, "Club admin"))
+	deleteClub(t, s, club.ID)
 	noLeftovers(t, s, "a club deleted")
 
 	// A competition deleted: the ties to its admin and helper links.
@@ -128,7 +128,7 @@ func TestNothingLeftBehind(t *testing.T) {
 // mustAdmin is a club's admin link, replaced so it's known.
 func mustAdmin(t *testing.T, s *Store, clubID string) string {
 	t.Helper()
-	admin, err := s.ReplaceClubAdmin(ctx, clubID)
+	admin, err := s.ReplaceClubAdmin(ctx, clubID, "with the organiser's link")
 	must(t, err)
 	return admin
 }

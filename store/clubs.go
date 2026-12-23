@@ -24,6 +24,15 @@ type Club struct {
 	MemberSends   MemberSends
 	CreatedAt     time.Time
 	LastUsed      time.Time
+	// DeletedAt is when its club admin deleted it, zero if they haven't, and
+	// DeletedBy which link did; DeleteAskedAt and DeleteAskedWhy, when and why
+	// they asked for it to be deleted now; PutBackAt, when it was last put
+	// back (clubdeleted.go).
+	DeletedAt      time.Time
+	DeletedBy      string
+	DeleteAskedAt  time.Time
+	DeleteAskedWhy string
+	PutBackAt      time.Time
 }
 
 // MemberSends are what a club's members send to a competition themselves
@@ -56,19 +65,17 @@ func (s *Store) CreateClub(ctx context.Context, name string) (Club, string, erro
 	return c, admin, nil
 }
 
-// clubBy finds a club by a condition on its row and marks it used.
+// clubBy finds a club by a condition on its row and marks it used; a
+// DeletedClubError for a deleted one, which isn't.
 func (s *Store) clubBy(ctx context.Context, where string, args ...any) (Club, error) {
-	var c Club
-	var created, used string
-	ms := &c.MemberSends
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, join_token, coaches_see_all, skills_open, created_at, last_used,
-		member_sends_entries, member_sends_changes, member_asks_late_changes, member_asks_late_entries FROM clubs WHERE rehearsal_id IS NULL AND (`+where+`)`, args...).
-		Scan(&c.ID, &c.Name, &c.JoinLink, &c.CoachesSeeAll, &c.SkillsOpen, &created, &used, &ms.Entries, &ms.Changes, &ms.LateChanges, &ms.LateEntries)
+	c, err := scanClub(s.db.QueryRowContext(ctx, `SELECT `+clubColumns+` FROM clubs WHERE rehearsal_id IS NULL AND (`+where+`)`, args...))
 	if err != nil {
-		return Club{}, notFound(err)
+		return Club{}, err
 	}
-	c.CreatedAt, c.LastUsed = parseTime(created), parseTime(used)
-	if marked, err := s.markUsed(ctx, c.ID, used); err != nil {
+	if c.Deleted() {
+		return Club{}, &DeletedClubError{Club: c}
+	}
+	if marked, err := s.markUsed(ctx, c.ID, formatTime(c.LastUsed)); err != nil {
 		return Club{}, err
 	} else if marked {
 		c.LastUsed = parseTime(formatTime(s.now()))
@@ -125,39 +132,6 @@ func (s *Store) ClubByJoinLink(ctx context.Context, token string) (Club, error) 
 // competition: no club link opens it, or is made for it.
 var ErrRehearsalClub = errors.New("that club belongs to a rehearsal copy, which no club link opens")
 
-// ReplaceClubAdmin gives a club a new admin link, which ends the old one.
-func (s *Store) ReplaceClubAdmin(ctx context.Context, id string) (string, error) {
-	var rehearsal sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT rehearsal_id FROM clubs WHERE id = $1`, id).Scan(&rehearsal); err != nil {
-		return "", notFound(err)
-	}
-	if rehearsal.Valid {
-		return "", ErrRehearsalClub
-	}
-	admin := newToken()
-	return admin, affected(s.db.ExecContext(ctx, `UPDATE clubs SET admin_hash = $1 WHERE id = $2`, hash(admin), id))
-}
-
-// DeleteClub deletes a club, by who (the club link's Who), its members and
-// their entries. Entries it already sent stay with each competition, under
-// the competition's retention, removed by the club, and so do the coaches it
-// sent (keepClubs). The shared links tied to its admin link, or added on its
-// members' and coaches' pages, go with it.
-func (s *Store) DeleteClub(ctx context.Context, id, who string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if err := keepClubs(ctx, tx, s.stamp(), who, `id = $3`, id); err != nil {
-			return err
-		}
-		if err := affected(tx.ExecContext(ctx, `DELETE FROM clubs WHERE id = $1`, id)); err != nil {
-			return err
-		}
-		if err := dropSubscriptions(ctx, tx, s.now()); err != nil {
-			return err
-		}
-		return dropTies(ctx, tx)
-	})
-}
-
 // Member is one of a club's members.
 type Member struct {
 	ID        string
@@ -203,22 +177,26 @@ func touch(ctx context.Context, tx *sql.Tx, clubID, now string) error {
 }
 
 // MemberByLink is the member a personal link belongs to, or a personal
-// link's Via to them opens (ADR 0010). It marks their club used (markUsed).
+// link's Via to them opens (ADR 0010). It marks their club used (markUsed);
+// a deleted club's member is a DeletedClubError.
 func (s *Store) MemberByLink(ctx context.Context, token string) (Member, error) {
 	var m Member
-	var created, used string
+	var created, used, deleted string
 	where, args, err := recordWhere(ctx, s.db, token)
 	if err != nil {
 		return Member{}, err
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT id, club_id, name, COALESCE(coach_id, ''), created_at, COALESCE(person_id, id),
-		(SELECT last_used FROM clubs WHERE clubs.id = members.club_id) FROM members WHERE (`+where+`)
+		(SELECT last_used FROM clubs WHERE clubs.id = members.club_id), (SELECT deleted_at FROM clubs WHERE clubs.id = members.club_id) FROM members WHERE (`+where+`)
 		AND NOT EXISTS (SELECT 1 FROM clubs WHERE clubs.id = members.club_id AND clubs.rehearsal_id IS NOT NULL)`, args...).
-		Scan(&m.ID, &m.ClubID, &m.Name, &m.CoachID, &created, &m.PersonID, &used)
+		Scan(&m.ID, &m.ClubID, &m.Name, &m.CoachID, &created, &m.PersonID, &used, &deleted)
 	if err != nil {
 		return Member{}, notFound(err)
 	}
 	m.CreatedAt = parseTime(created)
+	if deleted != "" {
+		return Member{}, s.clubGone(ctx, m.ClubID)
+	}
 	if _, err := s.markUsed(ctx, m.ClubID, used); err != nil {
 		return Member{}, err
 	}
@@ -308,11 +286,11 @@ func (s *Store) RemoveMember(ctx context.Context, clubID, memberID, who string) 
 			return err
 		}
 		now := s.stamp()
-		if err := keepEntries(ctx, tx, now, who, club, false, false, `member_id = $3 AND club_id = $4`,
+		if err := keepEntries(ctx, tx, removing{now, now, who, club}, false, false, `member_id = $3 AND club_id = $4`,
 			`partner_member = $3 AND (member_id IS NULL OR member_id <> $3)`, memberID, clubID); err != nil {
 			return err
 		}
-		if err := keepOffers(ctx, tx, now, who, club, `member_id = $3`, memberID); err != nil {
+		if err := keepOffers(ctx, tx, removing{now, now, who, club}, `member_id = $3`, memberID); err != nil {
 			return err
 		}
 		if err := affected(tx.ExecContext(ctx, `DELETE FROM members WHERE id = $1 AND club_id = $2`, memberID, clubID)); err != nil {
@@ -375,23 +353,21 @@ func (s *Store) competitionsWhere(ctx context.Context, from string, args ...any)
 	return out, rows.Err()
 }
 
-// CompetitionClubs are the clubs entered in a competition, by name.
+// CompetitionClubs are the clubs entered in a competition, by name, those
+// deleted but still kept too (Club.Deleted).
 func (s *Store) CompetitionClubs(ctx context.Context, competitionID string) ([]Club, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.join_token, c.created_at, c.last_used
-		FROM clubs c JOIN club_competitions cc ON cc.club_id = c.id
-		WHERE cc.competition_id = $1 ORDER BY c.name`, competitionID)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+clubColumns+` FROM clubs JOIN club_competitions cc ON cc.club_id = clubs.id
+		WHERE cc.competition_id = $1 ORDER BY clubs.name`, competitionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []Club
 	for rows.Next() {
-		var c Club
-		var created, used string
-		if err := rows.Scan(&c.ID, &c.Name, &c.JoinLink, &created, &used); err != nil {
+		c, err := scanClub(rows)
+		if err != nil {
 			return nil, err
 		}
-		c.CreatedAt, c.LastUsed = parseTime(created), parseTime(used)
 		out = append(out, c)
 	}
 	slices.SortStableFunc(out, func(a, b Club) int { return competitions.CompareNames(a.Name, b.Name) })

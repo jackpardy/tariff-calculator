@@ -235,13 +235,6 @@ func (s *Store) Competition(ctx context.Context, id string) (Competition, error)
 	return notDeleted(s.CompetitionEvenDeleted(ctx, id))
 }
 
-// ReplaceCompetitionAdmin gives a competition a new admin link, which ends
-// the old one: after it's put back, what the organiser is asked to do.
-func (s *Store) ReplaceCompetitionAdmin(ctx context.Context, id string) (string, error) {
-	admin := newToken()
-	return admin, affected(s.db.ExecContext(ctx, `UPDATE competitions SET admin_hash = $1, put_back_at = '' WHERE id = $2`, hash(admin), id))
-}
-
 // Entry is the competition's copy of an entry, as a club sent it or an
 // individual entered it.
 type Entry struct {
@@ -937,7 +930,7 @@ func (s *Store) DeleteExpired(ctx context.Context) (comps, clubs int64, err erro
 		}
 		comps += kept
 		unusedClubs := now.AddDate(0, -ClubRetentionMonths, 0).Format(timeLayout)
-		if err := keepClubs(ctx, tx, s.stamp(), "", `last_used <= $3`, unusedClubs); err != nil {
+		if err := keepClubs(ctx, tx, s.stamp(), "", `last_used <= $1`, unusedClubs); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM clubs WHERE last_used <= $1`, unusedClubs)

@@ -60,7 +60,8 @@ var clubAllows = map[string][]string{
 		"GET /competitions/{id}/notify", "POST /competitions/{id}/notify"},
 	store.ClubSettings: {"GET /settings", "POST /coaches-see-all", "POST /skills-open", "POST /member-sends"},
 	adminOnly: {"POST /roles", "POST /roles/{role}", "POST /roles/{role}/remove", "POST /links", "POST /links/{link}/role",
-		"POST /links/{link}/remove", "POST /ties/remove", "POST /replace-link", "POST /delete"},
+		"POST /links/{link}/remove", "POST /ties/remove", "POST /replace-link", "POST /delete",
+		"POST /put-back", "POST /ask-delete-now", "POST /locked-out"},
 }
 
 // clubTestRole makes a role with these permissions (through the store) and

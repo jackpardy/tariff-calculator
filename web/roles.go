@@ -110,8 +110,8 @@ func roleHref(personal string, h store.Holder, role store.Role) string {
 	return adminPath(via)
 }
 
-// deletedRole marks a competition its organiser deleted, which stays among a
-// person's links while it can be put back.
+// deletedRole marks a competition its organiser deleted, or a club its club
+// admin did, which stays among a person's links while it can be put back.
 func deletedRole(role store.Role) string {
 	if role.Deleted {
 		return " (deleted)"
@@ -321,6 +321,10 @@ func sameFirstName(a, b string) bool {
 
 // removeOtherLink takes one of the person's other roles off their page.
 func (p *competitionPages) removeOtherLink(w http.ResponseWriter, r *http.Request) {
+	if _, err := p.st.HolderOf(r.Context(), r.PathValue("token")); err != nil {
+		failed(w, r, err) // of a deleted club, say: nothing changes
+		return
+	}
 	notice := "Taken off your page."
 	switch err := p.st.Untie(r.Context(), r.PathValue("token"), r.FormValue("kind"), r.FormValue("id")); {
 	case errors.Is(err, store.ErrOwnLink):

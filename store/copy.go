@@ -252,6 +252,8 @@ var idColumns = map[string]bool{"id": true, "competition_id": true, "club_id": t
 var (
 	hashColumns  = map[string]bool{"admin_hash": true, "join_hash": true, "token_hash": true, "signoff_hash": true, "partner_hash": true}
 	tokenColumns = map[string]bool{"join_token": true, "signoff_token": true, "partner_token": true}
+	// deletedColumns say a club is deleted, or was put back.
+	deletedColumns = map[string]bool{"deleted_at": true, "deleted_by": true, "delete_asked_at": true, "delete_asked_why": true, "put_back_at": true}
 )
 
 // readPeople reads the people of competition fromID to copy as rehearsal's.
@@ -321,6 +323,8 @@ func (c *copier) write(ctx context.Context, tx *sql.Tx) error {
 			for i, col := range t.columns {
 				v := row[i]
 				switch s, ok := v.(string); {
+				case t.name == "clubs" && deletedColumns[col]:
+					v = "" // the copy's club isn't deleted, if the real one is
 				case col == "rehearsal_id":
 					v = c.rehearsal // its clubs and individuals go with it
 				case !ok || s == "":

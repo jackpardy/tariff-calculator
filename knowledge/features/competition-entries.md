@@ -790,7 +790,9 @@ with some clubs paid and some part paid.
 ## A new level from the new-competition form
 
 The form's **Your own levels** group (the levels saved in this browser,
-`static/js/competitions.js` `newCompetition`) is always shown. With no own
+`static/js/competitions.js` `newCompetition`) is always shown, and first of
+the levels, as feedback was that it was missed below the built-in ones
+(2026-12-23). With no own
 levels it says "Levels you make on the Requirements page appear here." and
 has a **+ New level** button after the list; it opens by default when there
 are none or it holds a level ticked.
@@ -981,7 +983,8 @@ member's entry page.
 ### Removed by the club
 
 What a club removes stays with the organiser (2026-11-11, migration 56).
-When a club removes a member (or deletes itself, or its record expires), the
+When a club removes a member (or goes for good, 14 days after its club admin
+[deletes it](#deleting-a-club) or when its record expires), the
 competition's copy of each entry it sent for them is kept, marked **Removed
 by the club** (`entries.club_removed_at`, with who did it, from the club
 link's name, and whether it was after entries closed), before or after the
@@ -1049,7 +1052,7 @@ organiser stay as they are. Copies removed before migration 56 (a member
 removed earlier, `member_id` empty) still read as withdrawn, and live
 entries of a club deleted earlier stay live.
 
-When a club removes a coach (or deletes itself), each competition they were
+When a club removes a coach (or goes for good), each competition they were
 sent to keeps them on its **Coaches** page (`competition_coaches` no longer
 cascades from `coaches`), marked **Removed by the club**, with their name,
 club, approval as it was and the kinds of qualification sent; their
@@ -1134,11 +1137,11 @@ A competition offers **events**: a discipline at a level.
   tumbling and DMT on the Settings page.
 - **Changing the trampoline levels** (2026-11-30): Settings, Events and
   levels, **Trampoline levels** ("4 levels: 3 built-in, 1 your own"), first
-  in the group, opens the creation form's ticks: the built-in levels, with
-  those offered ticked; **Your own levels in this competition**, each own
-  level the competition holds by name, ticked (the competition keeps its own
-  copy, so they show even where the browser no longer has them); and **Your
-  own levels**, the browser's others, filled by `static/js/competitions.js`
+  in the group, opens the creation form's ticks: **Your own levels in this
+  competition**, each own level the competition holds by name, ticked (the
+  competition keeps its own copy, so they show even where the browser no
+  longer has them); **Your own levels**, the browser's others; then the
+  built-in levels, with those offered ticked. The browser's are filled by `static/js/competitions.js`
   (`ownLevels`, which fills the new-competition form too), always shown with
   **+ New level**: as on the new form, the form is kept (`FormDraft`, with
   Settings' own path to come back to), the level made on the Requirements
@@ -1787,7 +1790,7 @@ link to stop emails still works.
 **The maintainer** is emailed when one is deleted and when one is asked to be
 deleted now (`FEEDBACK_EMAIL`; at most 6 an hour for a competition, never a
 link, and never the reason, which is on the page). Their page has **Deleted
-competitions** when there are any: **Put it back**, and **Delete it now**
+competitions and clubs** when there are any: **Put it back**, and **Delete it now**
 only where it's been asked for, asking first
 ([what to do](../operations/deploy.md#someone-deleted-a-competition)).
 
@@ -1801,6 +1804,63 @@ page above, and `gate` answers for admin links (`deletedRoutes` are the two
 it lets through). A query that lists competitions itself uses `notDeleted`,
 and a write that starts from an id checks `there`. Only
 `CompetitionEvenDeleted` reads one regardless.
+
+### Deleting a club
+
+Built 2026-12-23, the same way ([ADR 0004](../../docs/adr/0004-server-storage-secret-links.md)
+Decision 6): **Delete the club** (Settings, the club admin link only, typing
+delete) closes it at once and keeps it for 14 days, then it goes for good,
+with its members, their entries and routines.
+
+- **The club admin link** opens the page to **Put it back**, as it was, or to
+  **Ask for it to be deleted now**, with a reason. A link with a role opens it
+  without the buttons. After it's put back, the club's page says for 14 days,
+  or until the link is replaced, to replace the club admin link if they
+  didn't delete it.
+- **Members', coaches' and join links** say "UCD was deleted by its club admin
+  on 3 March. If that's a mistake, tell them: they can put it back until 17
+  March." (410, and the browser keeps the link.)
+- **What it sent stays in each competition** meanwhile, unchanged, so putting
+  it back loses nobody their place. The organiser's entries page says "1 club
+  deleted", which, and until when, as does the competition's History; to take
+  its entries out sooner, the organiser removes them. When the club goes for
+  good they're marked [removed by the club](#removed-by-the-club), from the day
+  it was deleted: whether that was after entries closed goes by that day too,
+  so the wait never costs a fee. Anyone waiting for a place is offered it then.
+- **The maintainer** is emailed, sees it on their page and can put it back, or
+  delete it now if asked, as for a competition.
+
+In the code (`store/clubdeleted.go`, `web/deletedclub.go`) every lookup of a
+club, member or coach by a link gives a `*store.DeletedClubError`, answered by
+`clubGate` for the club's links and `failed` for the rest. `deleteClubsDue`
+(the expiry job) deletes those whose 14 days are up.
+
+## A replaced admin link
+
+Built 2026-12-23. Whoever has an admin link can replace it, which locks out
+everyone else who has it, its owner too. So **a replaced admin link says so**,
+a competition's or a club's, whatever address under it is asked for: what it
+was for, when it was replaced and with which link, and to ask whoever replaced
+it for the new one. It opens nothing else (410), and the browser keeps it,
+with a button to take it off the list. Links added to someone's own page say
+the same.
+
+**Locked out?** on that page tells whoever runs the app: what happened, and a
+name with an email or phone number, both needed. It's kept as
+[feedback about the app](#feedback-about-the-app) (its limits, its 90 days),
+marked "Locked out". They check whose it really is and make a new link on the
+server ([how](../operations/deploy.md#a-lost-organiser-or-club-admin-link)):
+nothing on a page can make one.
+
+**The maintainer** is emailed each time an admin link is replaced (never a
+rehearsal copy's), and each time someone says they're locked out, at most 6 of
+each an hour for one competition or club; never a link, nor what was written.
+Their page lists the **Admin links replaced** in the last 90 days, each with
+the command that makes a new one.
+
+In the code (`store/replacedlinks.go`, `web/replacedlinks.go`) `replaced_links`
+keeps the old link's hash until its competition or club goes, and `gate` and
+`clubGate` look there for a link they can't find.
 
 ## Flight times (roadmap 15)
 
@@ -3706,7 +3766,7 @@ certificate, Tell me about changes (email and phone), the Feedback form and
 the sandbox's banner. The times are the code's: a competition's people 120
 days after its first day (its set-up, with no names, 3 years), a competition
 its organiser deletes 14 days later at most, a club 13
-months after anyone last used it, a rehearsal copy 30 days, feedback 90 days,
+months after anyone last used it or 14 days after its club admin deletes it, a rehearsal copy 30 days, feedback 90 days,
 a failed delivery's record 7 days. Where the code keeps something longer than
 a note might suggest, the page says so (the emailed copy of feedback; backups,
 about a week, and the copy made before an update, 14 days; the server's log,

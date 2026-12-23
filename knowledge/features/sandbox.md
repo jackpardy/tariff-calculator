@@ -139,6 +139,15 @@ two buttons, one thing at a time (each greyed while one is under way):
 The app does that by itself once the competition's three days are over (on
 its 4th day): when it starts and every hour (`rollDay`).
 
+**The start page's links always work** (2026-12-23, after one had been
+replaced and led nowhere). In the sandbox, a change that would end a link the
+start page gives everyone is refused, saying why: replacing the two
+competitions' or the club's admin link, removing one of its helper or role
+links, or giving its member or coach a new link or removing them
+(`startPageKeeps`). Anything a visitor makes can still be. Deleting a
+competition or the club can be tried, and `rollDay` puts it back a day later
+(`startPageBack`).
+
 # Not yet
 
 **Make me my own sandbox** (ADR 0016 Decision 7): a smaller copy for one
@@ -158,3 +167,4 @@ with the same links, day 1 that day, the morning played again and messages
 kept. `TestSandboxISTOSize` seeds the ISTO size and wants it under a minute
 (left out by `go test -short`). `store/sandbox_test.go`: the migration,
 `DeleteCopy` touching nothing outside, `RestartDay` and the clocked store.
+`web/deletedclub_test.go`: the start page's links kept, and put back.

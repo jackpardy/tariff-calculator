@@ -127,3 +127,38 @@ func TestNewAdminLinkForADeletedCompetition(t *testing.T) {
 		t.Errorf("the new link is the organiser's: %+v %v", link, err)
 	}
 }
+
+// The same for a deleted club.
+func TestNewAdminLinkForADeletedClub(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	st.SetClock(func() time.Time { return time.Date(2027, 3, 3, 14, 0, 0, 0, time.UTC) })
+	club, _, err := st.CreateClub(ctx, "UCD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkClubDeleted(ctx, club.ID, "the club admin's link"); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := findCommand(ctx, st, []string{"ucd"}, &out); err != nil || !strings.Contains(out.String(), "UCD  (deleted 3 Mar, goes 17 Mar)") {
+		t.Errorf("find: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	if err := newAdminLinkCommand(ctx, st, []string{"club", club.ID}, strings.NewReader("UCD\n"), &out, "https://tariff.example"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "The club is still deleted: the new link opens a page to put it back") {
+		t.Errorf("it says what to do: %s", out.String())
+	}
+	_, token, _ := strings.Cut(out.String(), "/clubs/admin/")
+	token, _, _ = strings.Cut(token, "\n")
+	var gone *store.DeletedClubError
+	if _, link, err := st.ClubByLink(ctx, token); !errors.As(err, &gone) || !link.Admin() {
+		t.Errorf("the new link is the club admin's: %+v %v", link, err)
+	}
+}

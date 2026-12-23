@@ -61,7 +61,7 @@ nothing: its skills are listed under it, and it's performed as written.
 
 1. Go to **tariff.pardy.ie/competitions** and tap **New competition**.
 2. Fill in the **Name**, the **Date** and when **Entries close** (Irish and UK
-   time). Tick the **Levels** gymnasts can enter; your own levels are under
+   time). Tick the **Levels** gymnasts can enter; your own levels come first, under
    **Your own levels**. **Tick all** ticks a whole group at once. Missing one? Tap **+ New level** there: what you've
    typed is kept, you make and save the level, and you come back to the form
    with everything as it was and the new level ticked.
@@ -169,13 +169,18 @@ pair's one routine), checked as the Routine Builder checks them.
   120 days after it are nearly over). Your admin link opens a page saying
   when it was deleted, with **Put it back**: everything returns as it was,
   and links work again. If it wasn't you, then **Replace the admin link**,
-  so whoever did it can't again. If your admin link no longer works, ask
-  whoever runs the app for a new one, within the 14 days. Clubs, members,
+  so whoever did it can't again. If your admin link no longer works, see
+  the next point, within the 14 days. Clubs, members,
   coaches and gymnasts see it marked **Deleted**, with the last day you can
   put it back; nothing is sent about it. **Ask for it to be deleted now**
   asks whoever runs the app, with your reason; they check with you before
   deleting it, and putting it back cancels it. After 14 days it's gone for
   good, set-up too.
+- **If your admin link says it was replaced**, someone with the link replaced
+  it: the page says when. Ask your fellow organisers for the new one. If
+  nobody you know has it, tap **Tell whoever runs the app** on that page, say
+  what happened and how to reach you: they check that the competition is
+  yours, then send you a new link. A club admin link works the same way.
 - **Trampoline levels** (under **Events and levels** on the Settings page):
   tick or untick built-in levels, untick one of your own levels to take it
   away, or tick more of your own from this phone, or tap **+ New level** to
@@ -904,8 +909,10 @@ open them, so **tariff.pardy.ie/competitions** lists the club.
   **Club admin link**, **Replace**, and **Delete the club**, **Delete**, open
   to do it; replacing the club admin link asks first, as the old one stops
   working for everyone who has it (links with a role keep working), and
-  deleting the club needs the word **delete** typed in a box. A
-  club is deleted 13 months after anyone last used it (you, a coach or a
+  deleting the club needs the word **delete** typed in a box. A deleted club
+  is closed to everyone at once, and your club admin link can put it back, as
+  it was, for 14 days; what it already sent stays in each competition until
+  then. A club is deleted 13 months after anyone last used it (you, a coach or a
   member opening their page); Settings says when. **Opened from people's own
   links** lists anyone who added the club admin link to their own page (see
   [One link for all your roles](#6-one-link-for-all-your-roles)), with

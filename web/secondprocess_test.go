@@ -50,16 +50,16 @@ func TestAdminLinkReplacedFromAnotherProcess(t *testing.T) {
 		}
 	}
 
-	newComp, err := oneOff.ReplaceCompetitionAdmin(ctx, c.ID)
+	newComp, err := oneOff.ReplaceCompetitionAdmin(ctx, c.ID, "with the organiser's link")
 	if err != nil {
 		t.Fatal(err)
 	}
-	newClub, err := oneOff.ReplaceClubAdmin(ctx, club.ID)
+	newClub, err := oneOff.ReplaceClubAdmin(ctx, club.ID, ByMaintainer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range old {
-		if rec := do(t, h, http.MethodGet, p, nil); rec.Code != http.StatusNotFound {
+		if rec := do(t, h, http.MethodGet, p, nil); rec.Code != http.StatusGone {
 			t.Errorf("the old link %s still answers %d", p, rec.Code)
 		}
 	}

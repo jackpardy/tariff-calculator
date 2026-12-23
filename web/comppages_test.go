@@ -141,7 +141,7 @@ func TestCreateCompetition(t *testing.T) {
 	if page := do(t, h, http.MethodGet, rec.Header().Get("Location"), nil).Body.String(); !strings.Contains(page, "Your new admin link.") {
 		t.Error("the new link is shown")
 	}
-	if do(t, h, http.MethodGet, admin, nil).Code != http.StatusNotFound || do(t, h, http.MethodGet, fresh, nil).Code != http.StatusOK {
+	if do(t, h, http.MethodGet, admin, nil).Code != http.StatusGone || do(t, h, http.MethodGet, fresh, nil).Code != http.StatusOK {
 		t.Error("the replaced admin link stops working; the new one works")
 	}
 

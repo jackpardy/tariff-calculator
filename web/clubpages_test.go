@@ -236,7 +236,7 @@ func TestClubs(t *testing.T) {
 	if got := redirected(t, h, club+"/delete", url.Values{"confirm": {"1"}}); !strings.Contains(got, "Type+delete") || do(t, h, http.MethodGet, club, nil).Code != http.StatusOK {
 		t.Errorf("the old tick box's 1 deletes nothing, and says why: %s", got)
 	}
-	if rec := do(t, h, http.MethodPost, club+"/delete", url.Values{"confirm": {"Delete "}}); rec.Code != http.StatusOK || do(t, h, http.MethodGet, club, nil).Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodPost, club+"/delete", url.Values{"confirm": {"Delete "}}); rec.Code != http.StatusSeeOther || do(t, h, http.MethodGet, club, nil).Code != http.StatusGone {
 		t.Errorf("deleted: %d", rec.Code)
 	}
 }
