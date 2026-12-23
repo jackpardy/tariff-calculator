@@ -1,0 +1,1 @@
+* **Fix**: The sandbox's competition open for entries [opens again](features/sandbox.md#reset-and-the-rolling-day) even where a visitor had replaced its admin link before that was refused, as on the live sandbox, and the start page's link opens it again.

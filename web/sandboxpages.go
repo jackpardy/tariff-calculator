@@ -355,7 +355,9 @@ func (p *competitionPages) reopenEntries(ctx context.Context, now time.Time) (bo
 	if err != nil {
 		return false, err
 	}
-	c, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Open.Organiser, adminPath("")))
+	// By its id: its admin link may have been replaced before the sandbox
+	// refused that.
+	c, err := p.st.Competition(ctx, l.Open.ID)
 	if _, ok := goneOf(err); ok {
 		return false, nil
 	}
