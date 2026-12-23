@@ -708,9 +708,6 @@ templ ClubCompetitionEntries(c ClubPage, comp ClubCompetition) {
 											<span>
 												@signoffLine(row.Signoff)
 												@signoffWaiting(row.Signoff)
-												if row.Signoff.Unapproved {
-													@unapprovedKey()
-												}
 											</span>
 											if row.Signoff.Note != "" {
 												<br/>
@@ -727,6 +724,9 @@ templ ClubCompetitionEntries(c ClubPage, comp ClubCompetition) {
 						</tbody>
 					</table>
 				</div>
+				if slices.ContainsFunc(comp.Rows, func(r ClubEntryRow) bool { return r.Signoff.Unapproved }) {
+					@unapprovedKey()
+				}
 			}
 		}
 		// Synchro entries other clubs' gymnasts made with one of ours as

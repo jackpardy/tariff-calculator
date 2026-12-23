@@ -62,12 +62,18 @@ func (p *competitionPages) delay(w http.ResponseWriter, r *http.Request) {
 				page.Problems = sentences(err)
 			} else if r.Method == http.MethodPost {
 				p.keepWhatIf(w, r, c, func(s competitions.Schedule) (competitions.Schedule, error) {
-					out, _, err := s.Delayed(d, people)
+					out, report, err := s.Delayed(d, people)
+					if err == nil {
+						err = report.Keepable()
+					}
 					return out, err
 				}, "The delay's timetable is now the draft.")
 				return
 			} else {
 				page.Keep, page.Version = r.URL.RequestURI(), s.Version()
+				if err := report.Keepable(); err != nil {
+					page.NoKeep = strings.Join(sentences(err), " ")
+				}
 				page.Result = delayView(report, names)
 				page.Result.Easing = easing
 				page.Result.Breaking = competitions.BreakLines(competitions.NewBreaks(f.whatIfBreaks(s), f.whatIfBreaks(out)))
@@ -192,8 +198,8 @@ func delayView(r competitions.DelayReport, names map[string]string) *views.Delay
 	}
 	for _, c := range r.Changes {
 		ch := views.DelayChangeView{Flight: c.Flight,
-			Was:   fmt.Sprintf("%s %s–%s", c.Area, competitions.Clock(c.Start), competitions.Clock(c.End)),
-			Now:   fmt.Sprintf("%s %s–%s", c.NewArea, competitions.Clock(c.NewStart), competitions.Clock(c.NewEnd)),
+			Was:   c.Area + " " + competitions.ClockRange(c.Start, c.End),
+			Now:   c.NewArea + " " + competitions.ClockRange(c.NewStart, c.NewEnd),
 			Moved: c.Moved}
 		switch {
 		case c.Moved && c.PastEnd:
@@ -218,7 +224,7 @@ func delayView(r competitions.DelayReport, names map[string]string) *views.Delay
 		if name == "" {
 			name = "Someone"
 		}
-		v.Clashes = append(v.Clashes, fmt.Sprintf("%s: %s and %s at %s", name, c.First, c.Second, competitions.Clock(c.At)))
+		v.Clashes = append(v.Clashes, fmt.Sprintf("%s: %s and %s at %s", name, c.First, c.Second, competitions.ClockOver(c.At)))
 	}
 	return v
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"tariffCalculator/competitions"
@@ -131,6 +132,7 @@ type PairEntry struct {
 	CopyID          string // the competition's copy, once it's there; "" before
 	SignedAt        time.Time
 	SignedBy        string
+	Unapproved      bool // the coach who signed isn't approved there: it doesn't count
 }
 
 // pairEntries are confirmed synchro entries whose partner meets cond, a
@@ -140,12 +142,13 @@ type PairEntry struct {
 func (s *Store) pairEntries(ctx context.Context, cond string, args ...any) ([]PairEntry, error) {
 	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`SELECT me.competition_id, me.entry, m.name, c.name, me.member_id, COALESCE(me.partner_member, ''), COALESCE(me.partner_entry, ''),
 			COALESCE((SELECT e.id FROM entries e WHERE e.member_id = me.member_id AND e.competition_id = me.competition_id AND e.discipline = me.discipline), ''),
-			COALESCE(me.signed_at, ''), me.signed_by
+			COALESCE(me.signed_at, ''), me.signed_by, COALESCE(me.signed_at, '') <> '' AND NOT %[3]s
 		FROM member_entries me JOIN members m ON m.id = me.member_id JOIN clubs c ON c.id = m.club_id
 		WHERE me.partner_confirmed AND me.competition_id NOT IN (SELECT id FROM competitions WHERE deleted_at <> '') AND %[1]s
 		UNION ALL
-		SELECT e.competition_id, e.entry, e.gymnast, '', '', COALESCE(e.partner_member, ''), COALESCE(e.partner_entry, ''), e.id, COALESCE(e.signed_at, ''), e.signed_by
-		FROM entries e WHERE e.individual AND e.partner_confirmed AND e.removal <> 'withdrawn' AND e.competition_id NOT IN (SELECT id FROM competitions WHERE deleted_at <> '') AND %[2]s`, fmt.Sprintf(cond, "me"), fmt.Sprintf(cond, "e")), args...)
+		SELECT e.competition_id, e.entry, e.gymnast, '', '', COALESCE(e.partner_member, ''), COALESCE(e.partner_entry, ''), e.id, COALESCE(e.signed_at, ''), e.signed_by, COALESCE(e.signed_at, '') <> '' AND NOT %[4]s
+		FROM entries e WHERE e.individual AND e.partner_confirmed AND e.removal <> 'withdrawn' AND e.competition_id NOT IN (SELECT id FROM competitions WHERE deleted_at <> '') AND %[2]s`, fmt.Sprintf(cond, "me"), fmt.Sprintf(cond, "e"),
+		memberSignoffCounts, strings.ReplaceAll(signoffCounts, "entries.", "e.")), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +157,7 @@ func (s *Store) pairEntries(ctx context.Context, cond string, args ...any) ([]Pa
 	for rows.Next() {
 		var p PairEntry
 		var entry, signed string
-		if err := rows.Scan(&p.CompetitionID, &entry, &p.Entrant, &p.Club, &p.EntrantMemberID, &p.PartnerMemberID, &p.PartnerEntryID, &p.CopyID, &signed, &p.SignedBy); err != nil {
+		if err := rows.Scan(&p.CompetitionID, &entry, &p.Entrant, &p.Club, &p.EntrantMemberID, &p.PartnerMemberID, &p.PartnerEntryID, &p.CopyID, &signed, &p.SignedBy, &p.Unapproved); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(entry), &p.Entry); err != nil {

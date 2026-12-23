@@ -1,0 +1,3 @@
+* **Fix**: An entry the organiser [accepts late](features/competition-entries.md#when-entries-changes-and-sign-offs-close) can be signed off after sign-offs close, and a gymnast on their own can still name their coach for it.
+* **Fix**: Once a coach's approval is [withdrawn](features/competition-entries.md#coaches-coach-link), the gymnast, the comp sec and the club's coaches see their sign-offs don't count, as the organiser does, and another approved coach is asked to sign.
+* **Fix**: A [delay](features/competition-entries.md#what-if-theres-a-delay) that runs past midnight says "the next day", and can't be kept in the draft timetable.

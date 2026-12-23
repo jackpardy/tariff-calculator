@@ -24,7 +24,7 @@ func coachPath(token string) string { return "/clubs/coach/" + token }
 
 // memberSignoff is a member's entry's sign-off, as the pages show it.
 func memberSignoff(c competitions.Competition, e store.MemberEntry) views.SignoffView {
-	return views.SignoffView{Required: c.Signoff, Signed: e.SignedOff(), By: e.SignedBy, Note: e.SignNote, Again: e.SignoffAgain}
+	return views.SignoffView{Required: c.Signoff, Signed: e.SignedOff(), By: e.SignedBy, Note: e.SignNote, Unapproved: e.Unapproved, Again: e.SignoffAgain}
 }
 
 // whoSignsOff says, on a member's entry waiting for a coach's sign-off
@@ -438,12 +438,21 @@ func (p *competitionPages) coachHome(w http.ResponseWriter, r *http.Request) {
 	render(w, r, views.CoachHome(page))
 }
 
+// takesSignoff says whether a coach can sign an entry off now: while
+// sign-offs are open, and after they close, one the organiser accepted late
+// (late: let in, or changed) until it's signed off. Accepting it asked for the
+// sign-off, so it can be given.
+func takesSignoff(c store.Competition, signed, late bool, now time.Time) bool {
+	return c.SignoffsOpen(now) || c.Live(now) && late && !signed
+}
+
 // awaitsCoach says whether an entry waits for this coach's answer now: the
 // competition asks for sign-off and takes it, the coach may give it (cannot
-// is why not), and no coach has said yes or not yet. e is what the coach
-// signs (heldAs); one never sent before entries closed isn't going anywhere.
+// is why not), and no coach has said yes or not yet, or only one who isn't
+// approved. e is what the coach signs (heldAs); one never sent before entries
+// closed isn't going anywhere.
 func awaitsCoach(c store.Competition, coach store.Coach, cannot string, e store.MemberEntry, lost unsent, now time.Time) bool {
-	return coach.SignsOff && c.Signoff && c.SignoffsOpen(now) && cannot == "" && !lost.Never && !e.SignedOff() && e.SignedBy == ""
+	return coach.SignsOff && c.Signoff && takesSignoff(c, e.SignedOff(), e.LateAccepted, now) && cannot == "" && !lost.Never && !e.SignedOff() && e.Unanswered()
 }
 
 // signoffWalk is what's left of a coach's run through the entries waiting at
@@ -551,6 +560,7 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 	page := views.SignoffPage{
 		Frame: &frame, Back: coachPath(r.PathValue("token")), Competition: summary(c, p.now()),
 		Card: shown, Signoff: shown.Signoff, Action: r.URL.Path + "?discipline=" + e.Discipline, Unsent: lost.Line, UnsentFor: e.MemberName,
+		Open: takesSignoff(c, e.SignedOff(), e.LateAccepted, p.now()),
 	}
 	if lost.Line != "" && !lost.Never {
 		page.Held = heldToken(held)
@@ -569,7 +579,7 @@ func (p *competitionPages) coachEntry(w http.ResponseWriter, r *http.Request) {
 	} else if why != "" {
 		page.Cannot = why
 	}
-	if r.URL.Query().Get("walk") == "1" && page.Cannot == "" && c.SignoffsOpen(p.now()) {
+	if r.URL.Query().Get("walk") == "1" && page.Cannot == "" && page.Open {
 		walk, err := p.walkFrom(r.Context(), coach, c, "", own)
 		if err != nil {
 			failed(w, r, err)
@@ -594,7 +604,7 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !c.SignoffsOpen(p.now()) {
+	if !takesSignoff(c, e.SignedOff(), e.LateAccepted, p.now()) {
 		failed(w, r, notOpen(c.Competition, p.now()))
 		return
 	}
@@ -672,7 +682,7 @@ func (p *competitionPages) signOff(w http.ResponseWriter, r *http.Request) {
 	}
 	var waiting []store.MemberEntry
 	for _, o := range entries {
-		if o.CompetitionID == c.ID && !o.SignedOff() && o.SignedBy == "" && (o.MemberID != e.MemberID || o.Discipline != e.Discipline) {
+		if o.CompetitionID == c.ID && takesSignoff(c, o.SignedOff(), o.LateAccepted, p.now()) && !o.SignedOff() && o.Unanswered() && (o.MemberID != e.MemberID || o.Discipline != e.Discipline) {
 			waiting = append(waiting, o)
 		}
 	}

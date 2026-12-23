@@ -237,12 +237,12 @@ func coachEntryFilters(competitionOptions []views.ListOption, levels []string) [
 
 // coachSignoffValue is an entry's value for the sign-off filter, matching
 // what the coach's table says: signed off, not yet (the coach asked for
-// changes) or waiting.
+// changes) or waiting, as one signed by a coach not approved still is.
 func coachSignoffValue(s views.SignoffView) string {
 	switch {
 	case s.Signed:
 		return "signed"
-	case s.By != "":
+	case s.By != "" && !s.Unapproved:
 		return "not-yet"
 	}
 	return "waiting"

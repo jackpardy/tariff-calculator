@@ -311,6 +311,7 @@ func (p *competitionPages) decideCoach(w http.ResponseWriter, r *http.Request) {
 	if status == store.CoachApproved && len(coach.Qualifications) == 0 {
 		notice = "Approved " + coach.Name + ", though their club hasn't sent any qualifications."
 	}
+	notice += p.noneToSign(c, status)
 	// Back to the coach, where it shows.
 	seeOther(w, r, decidedPath(r, "coach-"+coach.CoachID, status), notice)
 }
@@ -361,7 +362,7 @@ func (p *competitionPages) signoffAgain(w http.ResponseWriter, r *http.Request) 
 		text := fmt.Sprintf("%s %s back to waiting for a coach's sign-off: %s. %s, the gymnasts and their coaches see why, and those who asked to hear about changes are told.",
 			views.Count(len(signed), "entry", "entries"), verb, strings.Join(names, "; "), coach.ClubName)
 		if !c.SignoffsOpen(p.now()) {
-			text += " Sign-offs have closed, so no coach can sign these now: they stay waiting unless you let sign-offs in later (Settings, when changes and sign-offs close)."
+			text += " Sign-offs have closed, so no coach can sign these now, except any you accepted late: the rest stay waiting unless you let sign-offs in later (Settings, when changes and sign-offs close)."
 		}
 		noteAsked(w)
 		p.renderApprovals(w, r, c, inPlace(r, views.Ask{
@@ -423,6 +424,15 @@ func decision(r *http.Request, name string) (status string, afresh bool, notice 
 	return "", false, "", false
 }
 
+// noneToSign adds to the notice of a withdrawal made once sign-offs have
+// closed: who can still sign those entries.
+func (p *competitionPages) noneToSign(c store.Competition, status string) string {
+	if status != store.CoachWithdrawn || !c.Live(p.now()) || c.SignoffsOpen(p.now()) {
+		return ""
+	}
+	return " Sign-offs have closed, so another coach can sign only those you accepted late, unless you let sign-offs in later (Settings, when changes and sign-offs close)."
+}
+
 // decideEntryCoach is decideCoach for a coach an individual named.
 func (p *competitionPages) decideEntryCoach(w http.ResponseWriter, r *http.Request) {
 	c, ok := p.admin(w, r)
@@ -444,7 +454,7 @@ func (p *competitionPages) decideEntryCoach(w http.ResponseWriter, r *http.Reque
 		failed(w, r, err)
 		return
 	}
-	seeOther(w, r, decidedPath(r, "named-"+named.EntryID, status), notice)
+	seeOther(w, r, decidedPath(r, "named-"+named.EntryID, status), notice+p.noneToSign(c, status))
 }
 
 // entryCertificate shows the organiser the certificate of a coach an

@@ -417,6 +417,12 @@ type MemberEntry struct {
 	SignedAt         time.Time // when a coach signed it off; zero if not, or changed since
 	SignedBy         string    // the coach who signed it off, or said not yet
 	SignNote         string    // the coach's note
+	// Unapproved is a sign-off by a coach the competition hasn't approved, at
+	// one that approves coaches: it doesn't count, as on Entry.
+	Unapproved bool
+	// LateAccepted says the organiser accepted a late request for the entry,
+	// so a coach can sign it off after sign-offs close.
+	LateAccepted bool
 	// SignoffAgain is why the organiser asked for another coach to sign it
 	// off, until one does: the coach who did was removed by the club.
 	SignoffAgain string
@@ -425,8 +431,13 @@ type MemberEntry struct {
 	PartnerGone *PartnerGone
 }
 
-// SignedOff says whether a coach has signed off the entry as it is now.
-func (e MemberEntry) SignedOff() bool { return !e.SignedAt.IsZero() }
+// SignedOff says whether a coach has signed off the entry as it is now, one
+// the competition approved where it approves coaches.
+func (e MemberEntry) SignedOff() bool { return !e.SignedAt.IsZero() && !e.Unapproved }
+
+// Unanswered says whether an entry waits for a coach: none has said yes or
+// not yet, or the one who signed it off isn't approved.
+func (e MemberEntry) Unanswered() bool { return e.SignedBy == "" || e.Unapproved }
 
 // Sent says whether the club has sent this entry to the competition.
 func (e MemberEntry) Sent() bool { return !e.SentAt.IsZero() }
@@ -516,9 +527,18 @@ func (s *Store) WithdrawMemberEntry(ctx context.Context, memberID, competitionID
 	})
 }
 
+// memberSignoffCounts is signoffCounts on a member's own copy of an entry,
+// a row of member_entries as me, so their club's pages say what the
+// organiser's do.
+const memberSignoffCounts = `(NOT (SELECT approve_coaches FROM competitions WHERE id = me.competition_id)
+	OR EXISTS (SELECT 1 FROM competition_coaches cc WHERE cc.competition_id = me.competition_id
+		AND cc.coach_id = me.signed_coach AND cc.status = 'approved' AND me.signed_at >= cc.counts_from))`
+
 const memberEntrySelect = `SELECT me.member_id, m.name, me.competition_id, me.discipline, me.entry, me.updated_at, COALESCE(e.sent_at, ''),
 		e.checked_at IS NOT NULL, COALESCE(e.note, ''), COALESCE(e.video_review, ''), COALESCE(e.video_note, ''),
-		COALESCE(me.signed_at, ''), me.signed_by, me.sign_note, me.partner_token, me.partner_confirmed, me.signoff_again, me.partner_gone
+		COALESCE(me.signed_at, ''), me.signed_by, me.sign_note, me.partner_token, me.partner_confirmed, me.signoff_again, me.partner_gone,
+		COALESCE(me.signed_at, '') <> '' AND NOT ` + memberSignoffCounts + `,
+		COALESCE(e.removal, '') = '' AND EXISTS (SELECT 1 FROM late_requests l WHERE l.competition_id = me.competition_id AND l.entry_id = e.id AND l.status = 'accepted')
 	FROM member_entries me
 	JOIN members m ON m.id = me.member_id
 	LEFT JOIN entries e ON e.member_id = me.member_id AND e.competition_id = me.competition_id AND e.discipline = me.discipline`
@@ -534,7 +554,7 @@ func (s *Store) memberEntries(ctx context.Context, where string, args ...any) ([
 	for rows.Next() {
 		var e MemberEntry
 		var entry, updated, sent, signed, partnerGone string
-		if err := rows.Scan(&e.MemberID, &e.MemberName, &e.CompetitionID, &e.Discipline, &entry, &updated, &sent, &e.Checked, &e.Note, &e.VideoReview, &e.VideoNote, &signed, &e.SignedBy, &e.SignNote, &e.PartnerLink, &e.PartnerConfirmed, &e.SignoffAgain, &partnerGone); err != nil {
+		if err := rows.Scan(&e.MemberID, &e.MemberName, &e.CompetitionID, &e.Discipline, &entry, &updated, &sent, &e.Checked, &e.Note, &e.VideoReview, &e.VideoNote, &signed, &e.SignedBy, &e.SignNote, &e.PartnerLink, &e.PartnerConfirmed, &e.SignoffAgain, &partnerGone, &e.Unapproved, &e.LateAccepted); err != nil {
 			return nil, err
 		}
 		var err error

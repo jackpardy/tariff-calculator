@@ -61,9 +61,9 @@ func (s Schedule) Report(people map[string][]string) Report {
 				last = max(last, b.End)
 			}
 		}
-		dr := DayReport{Name: d.Name, Finish: Clock(last), End: d.End, SpareMinutes: end - last, FlightsPlaced: n, FreeMinutes: end - flightsEnd}
+		dr := DayReport{Name: d.Name, Finish: ClockOver(last), End: d.End, SpareMinutes: end - last, FlightsPlaced: n, FreeMinutes: end - flightsEnd}
 		if n > 0 {
-			dr.FlightsEnd = Clock(flightsEnd)
+			dr.FlightsEnd = ClockOver(flightsEnd)
 		}
 		for _, b := range s.Blocks {
 			if b.Day == i && s.wholeVenue(d, b) {

@@ -1,6 +1,9 @@
 package views
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 // SignoffView is an entry's coach sign-off (ADR 0004 Decision 11).
 type SignoffView struct {
@@ -57,7 +60,7 @@ templ signoffBox(s SignoffView) {
 		<p class="mb-3">
 			@signoffLine(s)
 			if s.Unapproved {
-				<span class="is-size-7 has-text-grey ml-1">* The competition hasn't approved them as a coach, so it doesn't count.</span>
+				<span class="is-block is-size-7 has-text-grey mt-1">* The competition hasn't approved them as a coach, so it doesn't count.</span>
 			}
 			if s.Note != "" {
 				<span class="is-size-7 ml-1">{ s.Note }</span>
@@ -247,6 +250,9 @@ templ CoachHome(p CoachPage) {
 							</tbody>
 						</table>
 					</div>
+					if slices.ContainsFunc(c.Rows, func(r CoachRow) bool { return r.Signoff.Unapproved }) {
+						@unapprovedKey()
+					}
 				}
 				@tellOrganiser(c.Tell)
 			</div>
@@ -278,6 +284,7 @@ type SignoffPage struct {
 	Name        string // as given before
 	Problems    []string
 	Cannot      string // why they can't sign it off, if they can't
+	Open        bool   // it can be signed off now: sign-offs are open, or it was accepted late
 	Notice      string // what was just done
 	// Skip is set while a coach goes through those waiting (Sign off the 6
 	// waiting): where this one is left for later.
@@ -362,15 +369,18 @@ templ SignoffEntry(p SignoffPage) {
 		}
 		if p.Cannot != "" {
 			<p class="has-text-grey mt-4">{ p.Cannot }</p>
-		} else if p.Competition.SignoffsOpen && p.Signoff.Signed && len(p.Problems) == 0 {
+		} else if p.Open && p.Signoff.Signed && len(p.Problems) == 0 {
 			// Signed off: the form folds away, to change the answer.
 			<div class="mt-4">
 				@opens("", "", "Change the sign-off", false) {
 					@signoffForm(p)
 				}
 			</div>
-		} else if p.Competition.SignoffsOpen {
+		} else if p.Open {
 			<div class="box mt-4">
+				if !p.Competition.SignoffsOpen {
+					<p class="mb-2">Sign-offs have closed, but the organiser accepted this late, so it can still be signed off.</p>
+				}
 				@signoffForm(p)
 			</div>
 		} else {

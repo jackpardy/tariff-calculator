@@ -239,7 +239,8 @@ pair's one routine), checked as the Routine Builder checks them.
   sign-off, tick **A late request can't be accepted until a coach has signed
   it off** to hold Accept back until the coach signs (on their coach page,
   or an individual's coach through the sign-off link); accepting carries
-  that sign-off onto the entry.
+  that sign-off onto the entry. If you accept one no coach has signed off,
+  their coach can still sign it off, even after sign-offs have closed.
 - **Limits and waiting lists** (on the Settings page): give an
   event a limit and, once it's full, later entries go on its waiting list
   in the order they came in. The next one moves up by itself when an entry
@@ -312,7 +313,10 @@ pair's one routine), checked as the Routine Builder checks them.
   an entry signed off by anyone else says so. **Withdraw approval** stops a
   coach's sign-offs counting, at once, with **Undo** in the note that says
   so; approving them again later, choose whether the sign-offs they gave
-  before count again or only those from now on.
+  before count again or only those from now on. The gymnasts, their comp sec
+  and the club's coaches see at once that those entries are waiting for a
+  sign-off again, and another approved coach can give it while sign-offs are
+  open.
   Turning approval on when entries are already signed off asks first,
   saying how many entries it leaves waiting for a coach's sign-off.
   Approving a coach whose club sent no qualifications asks first too, at
@@ -723,7 +727,9 @@ work through lunch on those areas, shorter changeovers, quicker turns (less
 competing time; warm-ups stay as they are), merging an event's flights into bigger ones, or letting the day run
 over; it shows what that buys against the delay alone. Nothing is changed
 unless you tap **Keep this in the draft timetable**, below what happens; then
-publish the changes when you're ready.
+publish the changes when you're ready. A delay so long that a flight would
+finish after midnight can't be kept: ease it, or move some flights to another
+day first.
 
 **What if an official leaves?** (under **Timetable**, once planned):
 choose who, the day and time they go, and whether for good. Each of their
@@ -1187,6 +1193,11 @@ competition has BUCS L3."); **What Gus changed it to, not sent** opens it so
 you can see it, but it isn't what you sign. Where the competition allows late
 changes, the page says they can ask for one, and it comes to you to sign off as
 usual. Where a competition needs sign-off, entries without it are flagged to the organiser.
+
+Once sign-offs have closed you can't sign off or change your answer, except on
+an entry the organiser let in or changed late: it's under **Sign off the 1
+waiting** until you do. If another coach signed an entry off and the organiser
+then withdrew their approval, it's waiting again, for you to sign off.
 
 Your page has two sections: **Entries** (the entries above) and **Gymnasts**:
 the members you see, with how many routines each keeps on their page and how

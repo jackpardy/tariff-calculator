@@ -288,6 +288,28 @@ func clock(s string) (int, error) {
 // Clock writes minutes since midnight as "09:30".
 func Clock(m int) string { return fmt.Sprintf("%02d:%02d", m/60, m%60) }
 
+// midnight is the end of a day, in minutes since its start: a flight has to
+// finish on its own day.
+const midnight = 24 * 60
+
+// ClockOver is Clock for a time that may run past midnight, as after a long
+// delay: "01:30 the next day".
+func ClockOver(m int) string {
+	if m <= midnight {
+		return Clock(m)
+	}
+	return Clock(m-midnight) + " the next day"
+}
+
+// ClockRange is a start and end, "23:30–00:15 the next day" when it runs past
+// midnight.
+func ClockRange(start, end int) string {
+	if start >= midnight {
+		start -= midnight // the end says it's the next day
+	}
+	return Clock(start) + "–" + ClockOver(end)
+}
+
 // Check reports what's wrong with the setup, for a competition's events.
 func (s Setup) Check(events []string) error {
 	var errs []error

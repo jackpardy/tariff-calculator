@@ -68,3 +68,48 @@ func TestDelayPage(t *testing.T) {
 		}
 	}
 }
+
+// A delay that has a flight finish after midnight shows the times as the next
+// day's, and can't be kept, from the page or a form left open.
+func TestDelayPastMidnightIsNotKept(t *testing.T) {
+	h := competitionServer(t)
+	admin := created(t, h, newCompetition())
+	enter := pathIn(t, do(t, h, http.MethodGet, admin+"/settings", nil).Body.String(), "/competitions/enter/")
+	redirected(t, h, enter, bucsEntry("Eve"))
+	tt := admin + "/timetable"
+	redirected(t, h, tt+"/setup/days", url.Values{"day-0-name": {"Saturday"}, "day-0-start": {"16:00"}, "day-0-end": {"23:00"}})
+	redirected(t, h, tt+"/plan", url.Values{})
+	draft := func() string { return do(t, h, http.MethodGet, tt, nil).Body.String() }
+	version := func() string {
+		return regexp.MustCompile(`name="version" value="([^"]+)"`).FindStringSubmatch(draft())[1]
+	}
+	if !strings.Contains(draft(), "16:00") {
+		t.Fatalf("BUCS L3 starts at 16:00: %s", draft())
+	}
+
+	late := tt + "/delay?day=0&from=16:00&minutes=600"
+	page := regexp.MustCompile(`<[^>]+>|\s+`).ReplaceAllString(do(t, h, http.MethodGet, late, nil).Body.String(), " ")
+	page = strings.Join(strings.Fields(page), " ")
+	for _, want := range []string{"Saturday 16:15 → 02:15 the next day", "Panel 1 02:00–02:15 the next day",
+		"A flight would finish after midnight, so this can't be kept. Ease the delay, or first move some flights to another day."} {
+		if !said(page, want) {
+			t.Errorf("the page says %q: %s", want, page)
+		}
+	}
+	if strings.Contains(page, "26:") || strings.Contains(page, "Keep this in the draft timetable Attendees") {
+		t.Errorf("no times past 24:00, and nothing to keep: %s", page)
+	}
+	if notice := noticeOf(t, redirected(t, h, late, url.Values{"version": {version()}})); !strings.HasPrefix(notice, "Nothing was changed: A flight would finish after midnight") {
+		t.Errorf("kept from a form left open: %q", notice)
+	}
+	if !strings.Contains(draft(), "16:00") {
+		t.Error("the draft is as it was")
+	}
+	// Two hours can be kept.
+	if notice := noticeOf(t, redirected(t, h, tt+"/delay?day=0&from=16:00&minutes=120", url.Values{"version": {version()}})); notice != "The delay's timetable is now the draft." {
+		t.Errorf("a shorter one is kept: %q", notice)
+	}
+	if !strings.Contains(draft(), "18:00") {
+		t.Error("BUCS L3 starts at 18:00 in the draft")
+	}
+}

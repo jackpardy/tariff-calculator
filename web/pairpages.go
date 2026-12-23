@@ -98,7 +98,7 @@ func (cs *competitionsSeen) pairViews(pairs []store.PairEntry, skip func(store.P
 		if err != nil {
 			return nil, err
 		}
-		signoff := views.SignoffView{Required: s.c.Signoff, Signed: !pe.SignedAt.IsZero(), By: pe.SignedBy}
+		signoff := views.SignoffView{Required: s.c.Signoff, Signed: !pe.SignedAt.IsZero() && !pe.Unapproved, By: pe.SignedBy, Unapproved: pe.Unapproved}
 		if copy, ok := s.byID[pe.CopyID]; ok {
 			v.Status = "Sent by your club"
 			if copy.Checked() {
