@@ -3,6 +3,7 @@
 New lines start as files in [log/](log/), one per change, and are moved here, under their dates, after they merge ([how](log/README.md)).
 
 ## 2026-12-23
+* **Fix**: The sandbox's competition open for entries [opens again](features/sandbox.md#reset-and-the-rolling-day) even where a visitor had replaced its admin link before that was refused, as on the live sandbox, and the start page's link opens it again.
 * **Update**: [How it works](guide/how-it-works.md), a short start for anyone who has never used the site: a few steps for each role, with pictures. Nothing on the site links to it yet, as the owner asked.
 * **Update**: The competitions guide, grown to 16,000 words, is now [a guide for each role](guide/index.md) at about half the length: gymnast, coach, club, organiser, timetable, on the day, and links and what's kept. Each starts with what to do; the finer behaviour is in [features](features/index.md). Every guide's PDF is rebuilt, and `TestGuidePictures` takes the pictures again.
 * **Update**: [The sandbox's competition open for entries opens again by itself](features/sandbox.md#reset-and-the-rolling-day) once it has closed, so a visitor can always enter it: it had stood closed since 12 November.
