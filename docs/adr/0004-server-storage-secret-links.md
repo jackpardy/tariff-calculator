@@ -19,7 +19,7 @@
   built 2026-10-21 and 2026-11-11), for Decision 6, which each add what's
   kept about a person; and the 2026-11-13 notes under Decisions 2, 3 and 6
   (removed entries kept, which links are stored plain, copying a
-  competition)
+  competition) and those of 2026-12-22 and 2026-12-23 under Decision 6
 
 ## Context
 
@@ -205,6 +205,18 @@ Constraints:
    account wouldn't have helped against a shared or open one; time to put it
    back does, whoever deleted it. While deleted, nobody else reads it, but
    what's in it is held up to 14 days longer than before; `/privacy` says so.
+
+   *Note, 2026-12-23 (a club, and a replaced link):* the same goes for a club:
+   its club admin link closes it, and puts it back for 14 days. What it sent
+   stays in each competition meanwhile, rather than come out and go back in,
+   as places and flights would have been given away; if the club goes for
+   good, that counts from the day it was deleted. Replacing an admin link was
+   the other way to take a competition or club from its owner, and couldn't be
+   seen: the old link now says when and with which link it was replaced, and
+   the maintainer hears of it. The old link's hash is kept for that, until its
+   competition or club goes. A page can't give the owner a new link, as it
+   can't tell the owner from someone shut out on purpose: the maintainer
+   checks, then makes one on the server.
 
 7. **Abuse limits**, as in charades: a cap on competitions and clubs created per
    IP per hour, a cap on members per club, a cap on entries per competition, and the existing 64 KB body limit.

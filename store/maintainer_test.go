@@ -36,7 +36,7 @@ func TestRehearsalClubsAreNotRealClubs(t *testing.T) {
 	must(t, s.db.QueryRowContext(ctx, `SELECT id FROM clubs WHERE rehearsal_id = $1`, c.ID).Scan(&copyClub))
 	must(t, s.db.QueryRowContext(ctx, `SELECT id FROM members WHERE club_id = $1 LIMIT 1`, copyClub).Scan(&copyMember))
 	must(t, s.db.QueryRowContext(ctx, `SELECT id FROM coaches WHERE club_id = $1 LIMIT 1`, copyClub).Scan(&copyCoach))
-	if _, err := s.ReplaceClubAdmin(ctx, copyClub); !errors.Is(err, ErrRehearsalClub) {
+	if _, err := s.ReplaceClubAdmin(ctx, copyClub, "with the organiser's link"); !errors.Is(err, ErrRehearsalClub) {
 		t.Errorf("a new admin link for a rehearsal copy's club: %v", err)
 	}
 	// Whatever link the copy's club were given, none opens it.

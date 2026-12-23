@@ -1085,6 +1085,23 @@ var migrations = []string{
 	ALTER TABLE competitions ADD COLUMN delete_asked_at TEXT NOT NULL DEFAULT '';
 	ALTER TABLE competitions ADD COLUMN delete_asked_why TEXT NOT NULL DEFAULT '';
 	ALTER TABLE competitions ADD COLUMN put_back_at TEXT NOT NULL DEFAULT '';`,
+	// 61: a club its club admin deletes is kept 14 days too (2026-12-23), as
+	// 60 keeps a competition; and the admin links replaced, of competitions
+	// and clubs, by hash, so an old one can say when it was and what to do.
+	`ALTER TABLE clubs ADD COLUMN deleted_at TEXT NOT NULL DEFAULT '';
+	ALTER TABLE clubs ADD COLUMN deleted_by TEXT NOT NULL DEFAULT '';
+	ALTER TABLE clubs ADD COLUMN delete_asked_at TEXT NOT NULL DEFAULT '';
+	ALTER TABLE clubs ADD COLUMN delete_asked_why TEXT NOT NULL DEFAULT '';
+	ALTER TABLE clubs ADD COLUMN put_back_at TEXT NOT NULL DEFAULT '';
+	CREATE TABLE replaced_links (
+		link_hash      TEXT PRIMARY KEY,
+		competition_id TEXT REFERENCES competitions (id) ON DELETE CASCADE,
+		club_id        TEXT REFERENCES clubs (id) ON DELETE CASCADE,
+		replaced_at    TEXT NOT NULL,
+		replaced_by    TEXT NOT NULL
+	);
+	CREATE INDEX replaced_links_competition ON replaced_links (competition_id);
+	CREATE INDEX replaced_links_club ON replaced_links (club_id);`,
 }
 
 // migrationSteps are the parts of migrations that need Go, by version: run

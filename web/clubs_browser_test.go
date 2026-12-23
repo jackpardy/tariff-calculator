@@ -105,7 +105,7 @@ func TestTickAllLevelsInABrowser(t *testing.T) {
 	srv := browserServer(t, newTestServer(t).h)
 	defer srv.Close()
 
-	const group = `document.querySelector('#new-competition > fieldset details.comp-level-group')`
+	const group = `document.querySelector('#new-competition > fieldset details.comp-level-group:not(#own-levels)')`
 	const state = `(() => { const g = ` + group + `; return [g.querySelector('[data-tick-all] button').textContent, g.querySelector('[data-tick-all] span').textContent, g.querySelectorAll('input:checked').length, g.querySelectorAll('input').length, document.querySelectorAll('input[name=level]:checked').length].join('|'); })()`
 	var at, one, all, none string
 	step(t, ctx, "ticking",

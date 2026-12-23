@@ -19,13 +19,19 @@ import (
 // "table.column".
 func competitionRows(t *testing.T, s *testServer, without ...string) map[string][]string {
 	t.Helper()
+	return rowsOf(t, s, `m.name IN ('competitions', 'shared_ties') OR EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'competition_id')`, without...)
+}
+
+// rowsOf are every row of the tables which (a condition on sqlite_master,
+// m) picks, as competitionRows gives them.
+func rowsOf(t *testing.T, s *testServer, which string, without ...string) map[string][]string {
+	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+filepath.Join(s.dir, "tariff.db")+"?mode=ro")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	rows, err := db.Query(`SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND (m.name IN ('competitions', 'shared_ties')
-		OR EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'competition_id'))`)
+	rows, err := db.Query(`SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND (` + which + `)`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +45,7 @@ func competitionRows(t *testing.T, s *testServer, without ...string) map[string]
 	}
 	rows.Close()
 	if len(tables) < 15 {
-		t.Fatalf("the tables about competitions: %v", tables)
+		t.Fatalf("too few tables: %v", tables)
 	}
 	out := map[string][]string{}
 	for _, table := range tables {
@@ -338,7 +344,9 @@ func TestDeletedForEveryoneElse(t *testing.T) {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
 	}
-	if rec := do(t, s.h, http.MethodPost, l.CompSec.Link+"/members/"+m.ID+"/remove", url.Values{}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Remove ") {
+	members, _ := s.st.Members(ctx, m.ClubID)
+	other := members[slices.IndexFunc(members, func(o store.Member) bool { return o.ID != m.ID })] // the start page's own can't be removed
+	if rec := do(t, s.h, http.MethodPost, l.CompSec.Link+"/members/"+other.ID+"/remove", url.Values{}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Remove ") {
 		t.Errorf("removing a member asks as usual: %d", rec.Code)
 	}
 
@@ -359,12 +367,15 @@ func TestDeletedByABadActor(t *testing.T) {
 	admin := created(t, h, newCompetition())
 	aClub(t, h, admin, "UCD", true, "Ann")
 	c, _ := s.st.CompetitionByAdmin(t.Context(), strings.TrimPrefix(admin, adminPath("")))
-	quiet := []string{"competitions.admin_hash", "competitions.put_back_at", "competition_log"}
+	quiet := []string{"replaced_links", "competitions.admin_hash", "competitions.put_back_at", "competition_log"}
 	before := competitionRows(t, s, quiet...)
 	s.p.notify.mail, s.p.notify.base, s.p.feedbackTo = sent, "https://tariff.example", "maintainer@example.com"
 
 	stolen := withoutQuery(redirected(t, h, admin+"/replace-link", url.Values{"anyway": {"1"}}))
 	stolen = strings.TrimSuffix(stolen, "/settings")
+	if e := <-sent; e.subject != "Admin link replaced: Student Open" || strings.Contains(e.body, "/competitions/admin/") {
+		t.Errorf("told of the link first: %+v", e)
+	}
 	deleteIt(t, h, stolen)
 	e := <-sent
 	for _, want := range []string{"Someone deleted a competition on the live site.", "Competition: Student Open", "Deleted: Sun 3 March 2030, 14:05, with the organiser's link", "Deleted for good: Sun 17 March 2030"} {
@@ -396,7 +407,7 @@ func TestDeletedByABadActor(t *testing.T) {
 		t.Errorf("the page says it's been asked: %s", page)
 	}
 	page := unescape(do(t, h, http.MethodGet, site, nil).Body.String())
-	for _, want := range []string{"See https://evil.example", checkFirst, "Delete it now", "1 entry", "Goes for good Sun 17 Mar"} {
+	for _, want := range []string{"See https://evil.example", "Check with the organiser first, using contact details you already have", "Delete it now", "1 entry", "Goes for good Sun 17 Mar"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the maintainer's page says %q", want)
 		}
@@ -409,11 +420,11 @@ func TestDeletedByABadActor(t *testing.T) {
 	}
 
 	// The maintainer makes the organiser a new link (new-admin-link).
-	fresh, err := s.st.ReplaceCompetitionAdmin(t.Context(), c.ID)
+	fresh, err := s.st.ReplaceCompetitionAdmin(t.Context(), c.ID, "with the organiser's link")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := do(t, h, http.MethodPost, stolen+"/put-back", url.Values{}); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodPost, stolen+"/put-back", url.Values{}); rec.Code != http.StatusGone || !strings.Contains(rec.Body.String(), "This link was replaced") {
 		t.Errorf("the stolen link is dead: %d", rec.Code)
 	}
 	redirected(t, h, adminPath(fresh)+"/put-back", url.Values{})

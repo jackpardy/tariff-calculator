@@ -201,14 +201,7 @@ func (s *Store) SetSkillsOpen(ctx context.Context, clubID string, on bool) error
 	return affected(s.db.ExecContext(ctx, `UPDATE clubs SET skills_open = $1 WHERE id = $2`, on, clubID))
 }
 
-// ClubByID is a club by its id, without marking it used.
+// ClubByID is a club by its id, deleted or not, without marking it used.
 func (s *Store) ClubByID(ctx context.Context, id string) (Club, error) {
-	var c Club
-	var created, used string
-	ms := &c.MemberSends
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, join_token, coaches_see_all, skills_open, created_at, last_used,
-		member_sends_entries, member_sends_changes, member_asks_late_changes, member_asks_late_entries FROM clubs WHERE id = $1`, id).
-		Scan(&c.ID, &c.Name, &c.JoinLink, &c.CoachesSeeAll, &c.SkillsOpen, &created, &used, &ms.Entries, &ms.Changes, &ms.LateChanges, &ms.LateEntries)
-	c.CreatedAt, c.LastUsed = parseTime(created), parseTime(used)
-	return c, notFound(err)
+	return scanClub(s.db.QueryRowContext(ctx, `SELECT `+clubColumns+` FROM clubs WHERE id = $1`, id))
 }

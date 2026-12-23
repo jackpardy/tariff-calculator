@@ -403,10 +403,14 @@ func (p *competitionPages) replaceLink(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	admin, err := p.st.ReplaceCompetitionAdmin(r.Context(), c.ID)
+	by := replacedBy("the organiser's link", r.PathValue("token"))
+	admin, err := p.st.ReplaceCompetitionAdmin(r.Context(), c.ID, by)
 	if err != nil {
 		failed(w, r, err)
 		return
+	}
+	if !c.Rehearsal() {
+		p.tellReplaced("competition", c.ID, c.Name, by)
 	}
 	http.Redirect(w, r, settingsPath(admin)+"?new=replaced", http.StatusSeeOther)
 }

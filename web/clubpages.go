@@ -63,6 +63,7 @@ func (p *competitionPages) registerClubs(mux *http.ServeMux) {
 	handle("POST /clubs/admin/{token}/members/{member}/remove", p.removeMember)
 	handle("POST /clubs/admin/{token}/replace-link", p.replaceClubLink)
 	handle("POST /clubs/admin/{token}/delete", p.deleteClub)
+	p.registerDeletedClub(handle)
 	handle("GET /clubs/join/{token}", p.joinForm)
 	handle("POST /clubs/join/{token}", p.join)
 	handle("GET /clubs/member/{token}", p.memberHome)
@@ -303,6 +304,9 @@ func (p *competitionPages) renderClubWith(w http.ResponseWriter, r *http.Request
 	}
 	switch section {
 	case clubCompetitions:
+		if views.ClubAccessOf(r.Context()).Admin {
+			page.PutBack = putBackLine(club.PutBackAt, p.now())
+		}
 		err = p.clubCompetitionsPart(r, club, &page)
 	case clubMembers:
 		err = p.clubMembersPart(r, club, &page)
@@ -563,6 +567,7 @@ func (p *competitionPages) clubCoachesPart(r *http.Request, club store.Club, pag
 // link.
 func (p *competitionPages) clubSettingsPart(r *http.Request, club store.Club, page *views.ClubPage) error {
 	page.KeptUntil = store.KeptUntil(club.LastUsed).In(local).Format("2 January 2006")
+	page.DeleteUntil = deletedDay(p.now().AddDate(0, 0, store.DeletedDays))
 	page.SkillsOpen = club.SkillsOpen
 	page.MemberSends = p.memberSendsView(r.Context(), club)
 	if err := p.clubRolesPart(r, club, page); err != nil {
@@ -1234,38 +1239,14 @@ func (p *competitionPages) replaceClubLink(w http.ResponseWriter, r *http.Reques
 	}) {
 		return
 	}
-	admin, err := p.st.ReplaceClubAdmin(r.Context(), club.ID)
+	by := replacedBy("the club admin's link", r.PathValue("token"))
+	admin, err := p.st.ReplaceClubAdmin(r.Context(), club.ID, by)
 	if err != nil {
 		failed(w, r, err)
 		return
 	}
+	p.tellReplaced("club", club.ID, club.Name, by)
 	http.Redirect(w, r, clubPath(admin)+"?new=replaced", http.StatusSeeOther)
-}
-
-func (p *competitionPages) deleteClub(w http.ResponseWriter, r *http.Request) {
-	club, ok := p.clubAdmin(w, r)
-	if !ok {
-		return
-	}
-	if !deleteTyped(r) {
-		http.Redirect(w, r, clubSettingsPath(r.PathValue("token"))+"?notice="+url.QueryEscape("Type delete in the box to delete the club; nothing was deleted."), http.StatusSeeOther)
-		return
-	}
-	// Every competition the club entered has places free.
-	var came []func(context.Context)
-	if comps, err := p.st.ClubCompetitions(r.Context(), club.ID); err == nil {
-		for _, c := range comps {
-			came = append(came, p.notify.moving(r.Context(), c, cameFree))
-		}
-	}
-	if err := p.st.DeleteClub(r.Context(), club.ID, clubLinkOf(r).Who()); err != nil {
-		failed(w, r, err)
-		return
-	}
-	for _, done := range came {
-		done(r.Context())
-	}
-	message(w, r, http.StatusOK, "Club deleted", club.Name+", its members and their entries have been deleted. Entries and coaches already sent stay with each competition's organiser, marked removed by the club.")
 }
 
 // takeOut takes one of the club's members out of a competition (member),

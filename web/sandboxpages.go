@@ -337,8 +337,9 @@ func (p *competitionPages) restartDay(ctx context.Context, now time.Time, force 
 	return true, demo.Morning(p.sandboxAt, l.Day.Organiser, now)
 }
 
-// rollDay restarts the sandbox's day once its days are over: when the app
-// starts and every hour until ctx is cancelled.
+// rollDay restarts the sandbox's day once its days are over, and puts back
+// what its start page opens that someone deleted (startPageBack): when the
+// app starts and every hour until ctx is cancelled.
 func (p *competitionPages) rollDay(ctx context.Context) {
 	for {
 		if p.sandbox.begin("Restarting the day") {
@@ -351,7 +352,7 @@ func (p *competitionPages) rollDay(ctx context.Context) {
 					p.sandbox.end(err)
 				}()
 				did, rerr := p.restartDay(ctx, time.Now(), false)
-				err = rerr
+				err = errors.Join(rerr, p.startPageBack(ctx))
 				switch {
 				case err != nil && ctx.Err() != nil:
 					return // stopping

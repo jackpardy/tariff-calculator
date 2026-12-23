@@ -159,7 +159,7 @@ func TestSharedTiesOneWay(t *testing.T) {
 	}
 
 	// Replacing the admin link ends what it gave; adding the new one gives it again.
-	newAdmin, err := s.ReplaceClubAdmin(ctx, club.ID)
+	newAdmin, err := s.ReplaceClubAdmin(ctx, club.ID, "with the organiser's link")
 	must(t, err)
 	if _, err := s.ClubByAdmin(ctx, Via(mLink, club.ID)); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a replaced admin link ends the tie: %v", err)
@@ -234,7 +234,7 @@ func TestCompetitionLinkTies(t *testing.T) {
 	if _, _, err := s.AdminLink(ctx, Via(mLink, helper.ID)); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a removed helper link ends: %v", err)
 	}
-	must2(s.ReplaceCompetitionAdmin(ctx, c.ID))
+	must2(s.ReplaceCompetitionAdmin(ctx, c.ID, "with the organiser's link"))
 	if _, _, err := s.AdminLink(ctx, Via(mLink, c.ID)); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a replaced admin link ends: %v", err)
 	}

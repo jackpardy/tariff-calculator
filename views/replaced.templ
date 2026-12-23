@@ -1,0 +1,90 @@
+package views
+
+import "strconv"
+
+// An admin link that was replaced (web/replacedlinks.go): the page it opens,
+// and the maintainer's list of them.
+
+// ReplacedPage is the page a replaced admin link opens.
+type ReplacedPage struct {
+	Base, Name  string
+	Kind        string // "competition" or "club"
+	At, By      string // when it was replaced, e.g. "Sunday 3 March at 14:05", and by whom: "with the organiser's link"
+	Problem     string // why nobody was told, or nothing was changed
+	Told        bool   // whoever runs the app was just told
+	Text, Reply string // what they wrote, kept when it wasn't sent
+	MaxText     int
+	MaxReply    int
+}
+
+// ReplacedLink is the page. The browser keeps the link, so whoever is locked
+// out can come back to it, until they remove it (data-forget-link,
+// static/js/competitions.js).
+templ ReplacedLink(p ReplacedPage) {
+	@competitionLayout("This link was replaced") {
+		<h1 class="title is-4">This link was replaced</h1>
+		if p.Problem != "" {
+			<div class="notification is-warning is-light" role="alert">{ p.Problem }</div>
+		}
+		<p class="mb-3">It was the admin link for <strong>{ p.Name }</strong>. It was replaced on { p.At }, { p.By }, so it no longer opens the { p.Kind }.</p>
+		<p class="mb-4">Whoever replaced it has the new one: ask them to send it to you.</p>
+		if p.Told {
+			<div class="notification is-success is-light" role="status">
+				<p><strong>Whoever runs the app has been told.</strong></p>
+				<p>They check that the { p.Kind } is yours, then send you a new link.</p>
+			</div>
+		} else {
+			@opens("Locked out?", "if nobody you know has the new link", "Tell whoever runs the app", p.Problem != "" && (p.Text != "" || p.Reply != "")) {
+				<form method="post" action={ templ.SafeURL(p.Base + "/locked-out") } class="mb-3">
+					<div class="field">
+						<label class="label is-small" for="text">What happened?</label>
+						<textarea class="textarea is-small" id="text" name="text" rows="3" required maxlength={ strconv.Itoa(p.MaxText) }>{ p.Text }</textarea>
+					</div>
+					<div class="field">
+						<label class="label is-small" for="reply">Your name, and an email or phone number</label>
+						<input class="input is-small" type="text" id="reply" name="reply" required maxlength={ strconv.Itoa(p.MaxReply) } value={ p.Reply }/>
+						<p class="help">They check that the { p.Kind } is yours before sending you a new link. What you send is kept for 90 days, then deleted. <a href="/privacy" target="_blank" rel="noopener">What's kept and for how long</a></p>
+					</div>
+					<button class="button is-small is-primary" type="submit">Send</button>
+				</form>
+			}
+		}
+		<p class="mt-4" data-forget-link hidden>
+			<button class="button is-small" type="button">Remove this link from this device</button>
+			<span class="is-size-7" role="status"></span>
+		</p>
+		@messageOnward()
+	}
+}
+
+// ReplacedItem is a replaced admin link on the maintainer's page: Command
+// makes a new one, on the server.
+type ReplacedItem struct{ Name, Kind, At, By, Command string }
+
+// replacedLine sums up the admin links replaced lately.
+func replacedLine(list []ReplacedItem) string {
+	if len(list) == 0 {
+		return "none in the last 90 days"
+	}
+	return Count(len(list), "link", "links") + " in the last 90 days; the latest, for " + list[0].Name + ", " + list[0].At
+}
+
+// replacedList is the maintainer's Admin links replaced.
+templ replacedList(list []ReplacedItem) {
+	<div class="box mb-5" id="replaced">
+		@opens("Admin links replaced", replacedLine(list), "See them", false) {
+			if len(list) == 0 {
+				@emptyLine("None.")
+			} else {
+				<p class="is-size-7 mb-3">Usually nothing to worry about. If someone says they're locked out, check it's really theirs first, using contact details you already have: a link is also replaced to shut someone out. Then run the command on the server to make a new one.</p>
+				for _, l := range list {
+					<div class="mb-3">
+						<p><strong>{ l.Name }</strong> <span class="has-text-grey is-size-7">{ l.Kind }</span></p>
+						<p class="is-size-7">Replaced { l.At }, { l.By }.</p>
+						<p class="is-size-7"><code class="comp-command">{ l.Command }</code></p>
+					</div>
+				}
+			}
+		}
+	</div>
+}

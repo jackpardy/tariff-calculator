@@ -66,6 +66,23 @@
         }
     }
 
+    // replacedLink offers, on a replaced admin link's page, to remove it from
+    // this device, if it's saved here. It isn't dropped by itself: someone
+    // locked out needs to find the page again.
+    function replacedLink() {
+        const box = document.querySelector('[data-forget-link]');
+        const path = location.pathname.split('/').slice(0, 4).join('/');
+        if (!box || !Object.values(linkKeys).some((key) => loadLinks(key).some((l) => linkPath(l.url) === path))) { return; }
+        box.hidden = false;
+        const button = box.querySelector('button');
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            await removeLink(path);
+            button.hidden = true;
+            box.querySelector('[role=status]').textContent = 'Removed from this device.';
+        });
+    }
+
     // copyButtons copy their link; where the browser won't, the link is
     // shown (if it wasn't) and picked out, to copy by hand.
     function copyButtons(root = document) {
@@ -1755,6 +1772,7 @@
         openToAnchor();
         reveal(decodeURIComponent(location.hash.slice(1)));
         forgetDeadLink();
+        replacedLink();
         videoChoices();
         entryForms();
         keepRoutines();

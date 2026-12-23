@@ -18,8 +18,8 @@ type Found struct {
 	// Note says what a competition is when it isn't a real one: "rehearsal
 	// copy of X" or "set-up kept"; "" otherwise.
 	Note string
-	// DeletedAt is when a competition's organiser deleted it, zero if they
-	// haven't, and GoneAt when it's deleted for good.
+	// DeletedAt is when a competition's organiser, or a club's admin, deleted
+	// it, zero if they haven't, and GoneAt when it's deleted for good.
 	DeletedAt, GoneAt time.Time
 }
 
@@ -68,7 +68,7 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 		return nil, err
 	}
 	rows.Close()
-	rows, err = s.db.QueryContext(ctx, `SELECT c.id, c.name, c.last_used, (SELECT COUNT(*) FROM members m WHERE m.club_id = c.id)
+	rows, err = s.db.QueryContext(ctx, `SELECT c.id, c.name, c.last_used, c.deleted_at, (SELECT COUNT(*) FROM members m WHERE m.club_id = c.id)
 		FROM clubs c WHERE c.rehearsal_id IS NULL ORDER BY c.name`) // a rehearsal copy's clubs aren't real ones
 	if err != nil {
 		return nil, err
@@ -76,11 +76,14 @@ func (s *Store) Find(ctx context.Context, words string) ([]Found, error) {
 	defer rows.Close()
 	for rows.Next() {
 		f := Found{Kind: "club"}
-		var used string
-		if err := rows.Scan(&f.ID, &f.Name, &used, &f.Count); err != nil {
+		var used, deleted string
+		if err := rows.Scan(&f.ID, &f.Name, &used, &deleted, &f.Count); err != nil {
 			return nil, err
 		}
 		f.Used = parseTime(used)
+		if c := (Club{DeletedAt: parseTime(deleted)}); c.Deleted() {
+			f.DeletedAt, f.GoneAt = c.DeletedAt, c.GoneAt()
+		}
 		if match(f.Name) {
 			out = append(out, f)
 		}

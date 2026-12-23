@@ -87,7 +87,7 @@ func (p *competitionPages) deletedPage(w http.ResponseWriter, r *http.Request, c
 		page.Asked = c.DeleteAskedAt.In(local).Format("Monday 2 January at 15:04")
 	}
 	w.WriteHeader(http.StatusGone)
-	render(w, r, views.DeletedCompetition(page))
+	render(w, r, views.Deleted(page))
 }
 
 // deletedTold answers any other link's page about a deleted competition: it
@@ -138,20 +138,11 @@ func (p *competitionPages) deletedLine(c store.Competition, href string) views.D
 	return views.DeletedLine{Name: c.Name, Date: summary(c, p.now()).Date, Href: href, Until: deletedDay(c.GoneAt())}
 }
 
-// deletedBy says which link deleted a competition: never whose page it was
-// opened from, only that it was from one.
-func deletedBy(token string) string {
-	if store.IsVia(token) {
-		return "the organiser's link on someone's own page"
-	}
-	return "the organiser's link"
-}
-
 // markDeleted closes a competition its organiser deletes, to put back for
 // store.DeletedDays, and opens the page saying so.
 func (p *competitionPages) markDeleted(w http.ResponseWriter, r *http.Request, c store.Competition) {
 	token := r.PathValue("token")
-	switch err := p.st.MarkDeleted(r.Context(), c.ID, deletedBy(token)); {
+	switch err := p.st.MarkDeleted(r.Context(), c.ID, linkUsed("the organiser's link", token)); {
 	case errors.Is(err, store.ErrNotFound): // deleted already, by a second tap
 		noteRefused(w)
 	case err != nil:
@@ -159,7 +150,7 @@ func (p *competitionPages) markDeleted(w http.ResponseWriter, r *http.Request, c
 		return
 	default:
 		if c, err := p.st.CompetitionEvenDeleted(r.Context(), c.ID); err == nil {
-			p.emailDeleted(c, false)
+			p.emailDeleted(deletedCompetitionThing(c, 0), false)
 		}
 	}
 	seeOther(w, r, adminPath(token), "")
@@ -198,17 +189,27 @@ func (p *competitionPages) askDeleteNow(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	back := adminPath(r.PathValue("token"))
+	p.askNow(w, r, adminPath(r.PathValue("token")), c.Deleted(), func(why string) error { return p.st.AskDeleteNow(r.Context(), c.ID, why) }, func() {
+		if c, err := p.st.CompetitionEvenDeleted(r.Context(), c.ID); err == nil {
+			p.emailDeleted(deletedCompetitionThing(c, 0), true)
+		}
+	})
+}
+
+// askNow takes the reason a deleted competition or club should be deleted
+// now, keeps it with ask, and tells the maintainer with tell; back is its
+// page.
+func (p *competitionPages) askNow(w http.ResponseWriter, r *http.Request, back string, deleted bool, ask func(why string) error, tell func()) {
 	why := strings.TrimSpace(r.FormValue("why"))
 	switch {
-	case !c.Deleted():
+	case !deleted:
 		refuse(w, r, back, "It isn't deleted.")
 		return
 	case why == "" || len([]rune(why)) > maxWhyDelete:
 		refuse(w, r, back, fmt.Sprintf("Say why it should be deleted now, in up to %d characters. Nothing was asked.", maxWhyDelete))
 		return
 	}
-	switch err := p.st.AskDeleteNow(r.Context(), c.ID, why); {
+	switch err := ask(why); {
 	case errors.Is(err, store.ErrNotFound):
 		refuse(w, r, back, "It's been asked already.")
 		return
@@ -216,82 +217,145 @@ func (p *competitionPages) askDeleteNow(w http.ResponseWriter, r *http.Request) 
 		failed(w, r, err)
 		return
 	}
-	if c, err := p.st.CompetitionEvenDeleted(r.Context(), c.ID); err == nil {
-		p.emailDeleted(c, true)
-	}
+	tell()
 	seeOther(w, r, back, "Asked. Nothing is deleted until whoever runs the app has checked.")
 }
 
-// putBackLine is what the organiser's dashboard says after the competition
-// is put back, until they replace the admin link or as long as it would
-// have been kept: "" for nothing to say.
-func putBackLine(c store.Competition, now time.Time) string {
-	if c.PutBackAt.IsZero() || !now.Before(c.PutBackAt.AddDate(0, 0, store.DeletedDays)) {
+// putBackLine is what the organiser's dashboard, or the club admin's page,
+// says after it's put back (at), until they replace the admin link or as long
+// as it would have been kept: "" for nothing to say.
+func putBackLine(at, now time.Time) string {
+	if at.IsZero() || !now.Before(at.AddDate(0, 0, store.DeletedDays)) {
 		return ""
 	}
-	return deletedDay(c.PutBackAt)
+	return deletedDay(at)
 }
 
 // --- The maintainer's ---
 
-// emailDeleted emails FEEDBACK_EMAIL that a competition was deleted, or
-// that its organiser asks for it to be deleted now, as emailMade does.
-func (p *competitionPages) emailDeleted(c store.Competition, asked bool) {
-	if p.feedbackTo == "" || p.notify == nil || p.notify.mail == nil || !p.deletedLimiter.allow(c.ID, p.now()) {
+// deletedThing is a deleted competition or club, as the maintainer hears of
+// it: its path on their page, what it is (kind, and about: its day and
+// entries, or its members), which link deleted it, when it goes for good, and
+// when and why it was asked to be deleted now.
+type deletedThing struct {
+	id, kind, path, name, about, day, by, why string
+	at, goes, askedAt                         time.Time
+}
+
+func deletedCompetitionThing(c store.Competition, entries int) deletedThing {
+	day := madeDay(c.Date)
+	return deletedThing{id: c.ID, kind: "competition", path: "/deleted/" + c.ID, name: c.Name, about: "On " + day + " · " + views.Count(entries, "entry", "entries"), day: day,
+		by: c.DeletedBy, at: c.DeletedAt, goes: c.GoneAt(), askedAt: c.DeleteAskedAt, why: c.DeleteAskedWhy}
+}
+
+// who is whom the maintainer checks with, and whose link it was.
+func (d deletedThing) who() (checkWith, link string) {
+	if d.kind == "club" {
+		return "the club", "The club admin's link"
+	}
+	return "the organiser", "The organiser's link"
+}
+
+// checkFirst is what the maintainer is told beside a request to delete now.
+func (d deletedThing) checkFirst() string {
+	with, _ := d.who()
+	return "Check with " + with + " first, using contact details you already have: whoever deleted it wrote this."
+}
+
+// emailDeleted emails FEEDBACK_EMAIL that a competition or club was deleted,
+// or asked to be deleted now, as emailMade does.
+func (p *competitionPages) emailDeleted(d deletedThing, asked bool) {
+	subject, body := deletedEmail(d, asked, p.site(), p.siteName())
+	p.emailMaintainer(d.id, "Emailing that a "+d.kind+" was deleted", subject, body)
+}
+
+// emailMaintainer emails FEEDBACK_EMAIL, with no more than maxDeletedEmails
+// an hour for one key: a competition or club, and what happened to it, so
+// replacing a link over and over can't use up the email that it was deleted.
+// about is what the log calls it.
+func (p *competitionPages) emailMaintainer(key, about, subject, body string) {
+	if p.feedbackTo == "" || p.notify == nil || p.notify.mail == nil || !p.deletedLimiter.allow(key, p.now()) {
 		return
 	}
-	subject, body := deletedEmail(c, asked, p.site(), p.notify.base)
-	if err := p.notify.send.add(context.Background(), store.Round{}, []delivery{{about: "Emailing that a competition was deleted", who: "The maintainer",
+	if err := p.notify.send.add(context.Background(), store.Round{}, []delivery{{about: about, who: "The maintainer",
 		email: &email{to: p.feedbackTo, subject: subject, body: body}}}); err != nil {
-		log.Printf("Emailing that a competition was deleted: %v", err)
+		log.Printf("%s: %v", about, err)
 	}
+}
+
+// siteName is the site's address in an email, without its scheme.
+func (p *competitionPages) siteName() string {
+	if p.notify == nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimPrefix(p.notify.base, "https://"), "http://")
 }
 
 // deletedEmail is that email. Never a link: they're secret; nor the reason
 // for deleting it now, which can hold anything.
-func deletedEmail(c store.Competition, asked bool, site, base string) (subject, body string) {
-	name := strings.Join(strings.Fields(c.Name), " ")
+func deletedEmail(d deletedThing, asked bool, site, address string) (subject, body string) {
+	name := oneLine(d.name)
+	kind := strings.ToUpper(d.kind[:1]) + d.kind[1:]
+	_, link := d.who()
 	var b strings.Builder
-	subject = "Competition deleted: " + name
+	subject = kind + " deleted: " + name
 	if asked {
 		subject = "Asked to delete now: " + name
-		b.WriteString("The organiser's link was used to ask for a deleted competition " + site + " to be deleted now.\n\n")
+		b.WriteString(link + " was used to ask for a deleted " + d.kind + " " + site + " to be deleted now.\n\n")
 	} else {
-		b.WriteString("Someone deleted a competition " + site + ".\n\n")
+		b.WriteString("Someone deleted a " + d.kind + " " + site + ".\n\n")
 	}
-	b.WriteString("Competition: " + name + "\n")
-	b.WriteString("Its day: " + madeDay(c.Date) + "\n")
-	b.WriteString("Deleted: " + c.DeletedAt.In(local).Format("Mon 2 January 2006, 15:04") + ", with " + c.DeletedBy + "\n")
-	b.WriteString("Deleted for good: " + c.GoneAt().In(local).Format("Mon 2 January 2006") + ", unless it's put back\n")
-	b.WriteString("Site: " + strings.TrimPrefix(strings.TrimPrefix(base, "https://"), "http://") + "\n")
+	b.WriteString(kind + ": " + name + "\n")
+	if d.day != "" {
+		b.WriteString("Its day: " + d.day + "\n")
+	}
+	b.WriteString("Deleted: " + d.at.In(local).Format("Mon 2 January 2006, 15:04") + ", with " + d.by + "\n")
+	b.WriteString("Deleted for good: " + d.goes.In(local).Format("Mon 2 January 2006") + ", unless it's put back\n")
+	b.WriteString("Site: " + address + "\n")
 	if asked {
-		b.WriteString("\nWhy is on your feedback page, under Deleted competitions, where you can delete it now or put it back. " + checkFirst + "\n")
+		b.WriteString("\nWhy is on your feedback page, under Deleted competitions and clubs, where you can delete it now or put it back. " + d.checkFirst() + "\n")
 	} else {
-		b.WriteString("\nIt's listed on your feedback page, under Deleted competitions, where you can put it back.\n")
+		b.WriteString("\nIt's listed on your feedback page, under Deleted competitions and clubs, where you can put it back.\n")
 	}
 	return subject, b.String()
 }
 
-// checkFirst is what the maintainer is told beside a request to delete now.
-const checkFirst = "Check with the organiser first, using contact details you already have: whoever deleted it wrote this."
-
-// deletedItems are the deleted competitions, as the maintainer's page lists
-// them.
+// deletedItems are the deleted competitions, then clubs, as the maintainer's
+// page lists them; those asked to be deleted now first.
 func (p *competitionPages) deletedItems(ctx context.Context) ([]views.DeletedItem, error) {
-	all, err := p.st.DeletedCompetitions(ctx)
+	comps, err := p.st.DeletedCompetitions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []views.DeletedItem
-	for _, c := range all {
-		item := views.DeletedItem{ID: c.ID, Name: c.Name, Day: madeDay(c.Date), Entries: views.Count(c.Entries, "entry", "entries"),
-			At: c.DeletedAt.In(local).Format("Mon 2 Jan, 15:04"), By: c.DeletedBy, Goes: c.GoneAt().In(local).Format("Mon 2 Jan")}
-		if !c.DeleteAskedAt.IsZero() {
-			item.Asked, item.Why, item.Check = c.DeleteAskedAt.In(local).Format("Mon 2 Jan, 15:04"), c.DeleteAskedWhy, checkFirst
-		}
-		out = append(out, item)
+	clubs, err := p.st.DeletedClubs(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	var all []deletedThing
+	for _, c := range comps {
+		all = append(all, deletedCompetitionThing(c.Competition, c.Entries))
+	}
+	for _, c := range clubs {
+		all = append(all, deletedClubThing(c.Club, c.Members))
+	}
+	var asked, rest []views.DeletedItem
+	for _, d := range all {
+		item := views.DeletedItem{Path: d.path, Name: d.name, About: d.about,
+			At: d.at.In(local).Format("Mon 2 Jan, 15:04"), By: d.by, Goes: d.goes.In(local).Format("Mon 2 Jan")}
+		if d.askedAt.IsZero() {
+			rest = append(rest, item)
+			continue
+		}
+		item.Asked, item.Why, item.Check = d.askedAt.In(local).Format("Mon 2 Jan, 15:04"), d.why, d.checkFirst()
+		asked = append(asked, item)
+	}
+	return append(asked, rest...), nil
+}
+
+// notDeletedNow says a competition or club (what: "competitions") a
+// maintainer's route names isn't deleted, or has gone.
+func notDeletedNow(w http.ResponseWriter, r *http.Request, what string) {
+	message(w, r, http.StatusConflict, "Not deleted, or gone already", "It isn't among the deleted "+what+" now: it was put back, or deleted for good. Nothing was changed.")
 }
 
 // deletedOf is the deleted competition a maintainer's route names.
@@ -304,7 +368,7 @@ func (p *competitionPages) deletedOf(w http.ResponseWriter, r *http.Request) (st
 		failed(w, r, err)
 		return c, false
 	}
-	message(w, r, http.StatusConflict, "Not deleted, or gone already", "It isn't among the deleted competitions now: it was put back, or deleted for good. Nothing was changed.")
+	notDeletedNow(w, r, "competitions")
 	return c, false
 }
 
@@ -331,28 +395,35 @@ func (p *competitionPages) maintainerDeletesNow(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	if c.DeleteAskedAt.IsZero() {
-		message(w, r, http.StatusConflict, "Nobody has asked for that", "Its organiser hasn't asked for "+c.Name+" to be deleted now, so it's kept until "+deletedDay(c.GoneAt())+". Nothing was changed.")
+	p.maintainerDeletes(w, r, deletedCompetitionThing(c, 0), "Its organiser", "It goes for good, with every entry: nobody can put it back. ",
+		func() error { return p.st.DeleteAsked(r.Context(), c.ID) })
+}
+
+// maintainerDeletes deletes a deleted competition or club for good (del), if
+// its admin (who) asked for that, asking the maintainer first, with what goes.
+func (p *competitionPages) maintainerDeletes(w http.ResponseWriter, r *http.Request, d deletedThing, who, what string, del func() error) {
+	if d.askedAt.IsZero() {
+		message(w, r, http.StatusConflict, "Nobody has asked for that", who+" hasn't asked for "+d.name+" to be deleted now, so it's kept until "+deletedDay(d.goes)+". Nothing was changed.")
 		return
 	}
 	if !asked(r) {
 		p.renderMaintainer(w, r, inPlace(r, views.Ask{
 			Remove: true,
-			Title:  "Delete " + c.Name + " now?",
-			Text:   "It goes for good, with every entry: nobody can put it back. " + checkFirst,
+			Title:  "Delete " + d.name + " now?",
+			Text:   what + d.checkFirst(),
 			Button: "Delete it now", Back: maintainerPath(r.PathValue("token")),
 		}))
 		return
 	}
-	if err := p.st.DeleteAsked(r.Context(), c.ID); errors.Is(err, store.ErrNotFound) {
-		message(w, r, http.StatusConflict, "Nothing was deleted", c.Name+" was put back, or deleted already.")
+	if err := del(); errors.Is(err, store.ErrNotFound) {
+		message(w, r, http.StatusConflict, "Nothing was deleted", d.name+" was put back, or deleted already.")
 		return
 	} else if err != nil {
 		failed(w, r, err)
 		return
 	}
-	log.Printf("Deleted competition %s for good, as asked", c.ID)
-	seeOther(w, r, maintainerPath(r.PathValue("token")), c.Name+" is deleted for good.")
+	log.Printf("Deleted %s %s for good, as asked", d.kind, d.id)
+	seeOther(w, r, maintainerPath(r.PathValue("token")), d.name+" is deleted for good.")
 }
 
 // What the history says of deleting, whoever did it.

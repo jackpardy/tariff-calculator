@@ -218,11 +218,19 @@ func TestRemovedCoachStays(t *testing.T) {
 	}
 }
 
+// deleteClub deletes a club for good, as it goes once it can no longer be
+// put back.
+func deleteClub(t *testing.T, s *Store, id string) {
+	t.Helper()
+	must(t, s.MarkClubDeleted(ctx, id, "the club admin's link"))
+	must(t, s.DeleteClub(ctx, id))
+}
+
 func TestDeletedClubStays(t *testing.T) {
 	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
 	s, c, club, a, _, _ := clubWithEntries(t, &now)
 	must(t, s.WithdrawMemberEntry(ctx, a.ID, c.ID, ""))
-	must(t, s.DeleteClub(ctx, club.ID, "Club admin"))
+	deleteClub(t, s, club.ID)
 	got := byGymnast(t, s, c.ID)
 	for _, g := range []string{"A", "B"} {
 		if e := got[g]; !e.ClubRemoved() || !e.Withdrawn || e.ClubName != "UCD" {
@@ -300,5 +308,48 @@ func TestRemovedStayMigrates(t *testing.T) {
 	must(t, s.RemoveCoach(ctx, club.ID, ann.ID, "Club admin"))
 	if sent, _ := s.CompetitionCoaches(ctx, c.ID); len(sent) != 1 || !sent[0].Removed() {
 		t.Errorf("removed, she stays: %+v", sent)
+	}
+}
+
+// What a deleted club sent counts as removed from the day it was deleted,
+// not from when it goes for good: deleted before entries close, no entry of
+// its is late out, however long it's kept to put back.
+func TestDeletedClubCountsFromItsDeletion(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+		s, c, club, _, _, _ := clubWithEntries(t, &now)
+		if late {
+			now = c.Deadline.Add(time.Hour)
+		} else {
+			now = c.Deadline.Add(-time.Hour)
+		}
+		deleted := now
+		must(t, s.MarkClubDeleted(ctx, club.ID, "the club admin's link"))
+		if e := byGymnast(t, s, c.ID)["A"]; e.Withdrawn || e.ClubRemoved() {
+			t.Errorf("while it's kept, its entries stay in: %+v", e)
+		}
+		now = now.AddDate(0, 0, DeletedDays)
+		must(t, s.DeleteClub(ctx, club.ID))
+		e := byGymnast(t, s, c.ID)["A"]
+		if !e.Withdrawn || !e.ClubRemovedAt.Equal(deleted) || e.ClubRemovedLate != late {
+			t.Errorf("late %v: removed at %v, after entries closed %v", late, e.ClubRemovedAt, e.ClubRemovedLate)
+		}
+	}
+}
+
+// Only a deleted club can be deleted for good: not one put back meanwhile.
+func TestDeleteClubOnlyDeleted(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	s, c, club, _, _, _ := clubWithEntries(t, &now)
+	must(t, s.MarkClubDeleted(ctx, club.ID, "the club admin's link"))
+	if err := s.MarkClubDeleted(ctx, club.ID, "again"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleted twice: %v", err)
+	}
+	must(t, s.PutClubBack(ctx, club.ID))
+	if err := s.DeleteClub(ctx, club.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("put back, then deleted: %v", err)
+	}
+	if e := byGymnast(t, s, c.ID)["A"]; e.Withdrawn || e.ClubRemoved() {
+		t.Errorf("what it sent is untouched: %+v", e)
 	}
 }

@@ -209,9 +209,9 @@ templ NewCompetition(f CompetitionForm) {
 			<fieldset class="field">
 				<legend class="label">Levels</legend>
 				<p class="help mb-2">Tick every level gymnasts can enter.</p>
-				@levelGroups(f.Groups, "level", f.Levels)
 				// The levels saved in this browser, filled by static/js/competitions.js.
-				// Always shown, so a first-time organiser can make one here.
+				// Always shown, and first, so a first-time organiser sees they can
+				// make one here.
 				<details id="own-levels" class="comp-level-group" data-ticked={ templ.JSONString(f.Custom) }>
 					<summary>Your own levels</summary>
 					<div data-own-end class="comp-level is-flex-wrap-wrap">
@@ -219,6 +219,7 @@ templ NewCompetition(f CompetitionForm) {
 						<button class="button is-small" type="button" data-own-new>+ New level</button>
 					</div>
 				</details>
+				@levelGroups(f.Groups, "level", f.Levels)
 			</fieldset>
 			@otherEvents(f.Events)
 			@videoFields(f.Video)

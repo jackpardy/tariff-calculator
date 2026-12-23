@@ -45,7 +45,7 @@ func allowed(kind, pattern string) bool {
 	case store.LinkOrganiser:
 		return true
 	case store.LinkEverything:
-		return !post || !(path == "/links" || path == "/links/{id}/remove" || path == "/ties/remove" || path == "/replace-link" || path == "/delete" || path == "/put-back" || path == "/ask-delete-now")
+		return !post || !(path == "/links" || path == "/links/{id}/remove" || path == "/ties/remove" || path == "/replace-link" || path == lockedOutRoute || path == "/delete" || path == "/put-back" || path == "/ask-delete-now")
 	case store.LinkScreen:
 		return get && path == "/screen" // nothing else, not even flagging a concern
 	case store.LinkMarshal:
@@ -122,7 +122,8 @@ var onlyPage = map[string]string{store.LinkScreen: "/screen", store.LinkMarshal:
 
 // gate lets a request through to an admin route only by a link that can use
 // it, and records each change it makes in the competition's history. A
-// deleted competition's links go no further than deletedGate.
+// deleted competition's links go no further than deletedGate, and a replaced
+// admin link than replacedLink.
 func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, link, err := p.st.AdminLink(r.Context(), r.PathValue("token"))
@@ -131,7 +132,9 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 			return
 		}
 		if err != nil {
-			failed(w, r, err)
+			if !p.replacedLink(w, r, pattern, err) {
+				failed(w, r, err)
+			}
 			return
 		}
 		if !allowed(link.Kind, pattern) {
@@ -160,6 +163,9 @@ func (p *competitionPages) gate(pattern string, h http.HandlerFunc) http.Handler
 		feedbackAbout(r, c)
 		if r.Method != http.MethodPost {
 			h(w, r)
+			return
+		}
+		if p.startPageKeeps(w, r, pattern, c.ID) {
 			return
 		}
 		p.recorded(w, r, pattern, h, c, link)
@@ -267,6 +273,8 @@ func (p *competitionPages) describe(r *http.Request, c store.Competition, patter
 		return describeDeleted
 	case "/put-back":
 		return describePutBack
+	case lockedOutRoute:
+		return "" // for a replaced link; this one works
 	case "/ask-delete-now":
 		return describeAskedNow
 	case "/copy":

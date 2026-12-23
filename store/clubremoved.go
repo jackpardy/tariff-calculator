@@ -52,17 +52,31 @@ func readPartnerGone(data string) (*PartnerGone, error) {
 	return &g, nil
 }
 
+// removing is a club taking something out of competitions: which club, by
+// who (the club link's Who; "" when its record expired), when it counts from
+// (at) and when it's recorded in each competition's history (now). They
+// differ only for a deleted club, gone once it can no longer be put back:
+// what it sent counts as removed the day it was deleted, so nobody pays for
+// a late removal because of the wait.
+type removing struct {
+	at, now   string
+	who, club string
+}
+
+// by is who made the change, for a competition's history.
+func (r removing) by() string { return clubBy(r.who, r.club) }
+
 // keepEntries marks the competitions' copies of a club's entries, those
-// meeting cond (with its arguments from $3), removed by the club at now by
-// who, before the members or club they belong to go (or, takenOut, before
+// meeting cond (with its arguments from $3), removed by the club as rm says,
+// before the members or club they belong to go (or, takenOut, before
 // a member is taken out of one competition), and records it in each
 // competition's history. A copy the organiser removed or holds stays as it
 // is; with withdrawn false, so does one its member had already withdrawn.
 // A synchro pair whose partner goes (partnerCond, on entries: pairs naming
 // them, not their own) keeps its entry, flagged (PartnerGone) on the
 // competition's copy and the entrant's own, and its history says so.
-func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdrawn, takenOut bool, cond, partnerCond string, args ...any) error {
-	if err := withdrawLate(ctx, tx, now, who, club, withdrawn, takenOut, cond, args...); err != nil {
+func keepEntries(ctx context.Context, tx *sql.Tx, rm removing, withdrawn, takenOut bool, cond, partnerCond string, args ...any) error {
+	if err := withdrawLate(ctx, tx, rm, withdrawn, takenOut, cond, args...); err != nil {
 		return err
 	}
 	where := `NOT individual AND removal = '' AND club_removed_at = '' AND ` + cond
@@ -73,7 +87,7 @@ func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdra
 	if takenOut {
 		how = "taken out of the competition by the club"
 	}
-	all := append([]any{now, who}, args...)
+	all := append([]any{rm.at, rm.who}, args...)
 	rows, err := tx.QueryContext(ctx, `SELECT competition_id, gymnast, entry, `+entriesClosed+` AND `+sentMatch+` FROM entries WHERE `+where, all...)
 	if err != nil {
 		return err
@@ -133,7 +147,7 @@ func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdra
 			if e.Partner != nil {
 				partner = e.Partner.Name
 			}
-			flag, err := json.Marshal(PartnerGone{Name: partner, Club: club, At: parseTime(now), TakenOut: takenOut})
+			flag, err := json.Marshal(PartnerGone{Name: partner, Club: rm.club, At: parseTime(rm.at), TakenOut: takenOut})
 			if err != nil {
 				prows.Close()
 				return err
@@ -159,9 +173,8 @@ func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdra
 			}
 		}
 	}
-	by := clubBy(who, club)
 	for _, l := range lines {
-		if err := recordTx(ctx, tx, l.competition, by, l.what, now); err != nil {
+		if err := recordTx(ctx, tx, l.competition, rm.by(), l.what, rm.now); err != nil {
 			return err
 		}
 	}
@@ -176,8 +189,8 @@ func keepEntries(ctx context.Context, tx *sql.Tx, now, who, club string, withdra
 // copy (asked, so never in) goes, and so isn't left half in, or marked
 // removed by the club; deleted is a club deleted, which closes its
 // requests as removing each member does.
-func withdrawLate(ctx context.Context, tx *sql.Tx, now, who, club string, deleted, takenOut bool, cond string, args ...any) error {
-	all := append([]any{now, who}, args...)
+func withdrawLate(ctx context.Context, tx *sql.Tx, rm removing, deleted, takenOut bool, cond string, args ...any) error {
+	all := append([]any{rm.at, rm.who}, args...)
 	rows, err := tx.QueryContext(ctx, `SELECT lr.id, lr.competition_id, lr.entry_id, lr.status, lr.thread, lr.kind, lr.entry,
 			e.gymnast FROM late_requests lr JOIN entries e ON e.id = lr.entry_id AND e.competition_id = lr.competition_id
 		WHERE lr.status IN ('', 'club') AND lr.entry_id IN (SELECT id FROM entries WHERE NOT individual AND `+cond+`)`, all...)
@@ -205,12 +218,12 @@ func withdrawLate(ctx context.Context, tx *sql.Tx, now, who, club string, delete
 		if err := json.Unmarshal([]byte(o.data), &e); err != nil {
 			return err
 		}
-		reason := club + " removed " + o.gymnast
+		reason := rm.club + " removed " + o.gymnast
 		switch {
 		case deleted:
-			reason = club + " was deleted, with " + o.gymnast
+			reason = rm.club + " was deleted, with " + o.gymnast
 		case takenOut:
-			reason = club + " took " + o.gymnast + " out of this competition"
+			reason = rm.club + " took " + o.gymnast + " out of this competition"
 		}
 		what := competitions.LateKindName(o.kind) + ": " + e.Gymnasts() + " · " + e.Event()
 		if o.status == LateClub {
@@ -226,18 +239,18 @@ func withdrawLate(ctx context.Context, tx *sql.Tx, now, who, club string, delete
 			what += ": dropped before it was sent, as " + reason
 		} else {
 			if _, err := tx.ExecContext(ctx, `UPDATE late_requests SET status = $1, reason = $2, decided_at = $3, decided_by = $4, fee = 0 WHERE id = $5`,
-				LateWithdrawn, reason, now, clubBy(who, club), o.id); err != nil {
+				LateWithdrawn, reason, rm.now, rm.by(), o.id); err != nil {
 				return err
 			}
 			if o.thread != "" {
 				if _, err := tx.ExecContext(ctx, `UPDATE concerns SET resolved_at = $1, resolved_by = $2, resolution = $3
-					WHERE id = $4 AND resolved_at = ''`, now, clubBy(who, club), "Withdrawn: "+reason, o.thread); err != nil {
+					WHERE id = $4 AND resolved_at = ''`, rm.now, rm.by(), "Withdrawn: "+reason, o.thread); err != nil {
 					return err
 				}
 			}
 			what += ": withdrawn by the club, as " + reason
 		}
-		if err := recordTx(ctx, tx, o.competition, clubBy(who, club), what, now); err != nil {
+		if err := recordTx(ctx, tx, o.competition, rm.by(), what, rm.now); err != nil {
 			return err
 		}
 	}
@@ -251,8 +264,8 @@ func withdrawLate(ctx context.Context, tx *sql.Tx, now, who, club string, delete
 // who: each official stays, marked (taken_back_at), keeping their person
 // key as a member, out of the rota and seats (Officials leaves them out)
 // but listed (TakenBack); and records it in each competition's history.
-func keepOffers(ctx context.Context, tx *sql.Tx, now, who, club, cond string, args ...any) error {
-	all := append([]any{now, who}, args...)
+func keepOffers(ctx context.Context, tx *sql.Tx, rm removing, cond string, args ...any) error {
+	all := append([]any{rm.at, rm.who}, args...)
 	where := `NOT added AND taken_back_at = '' AND member_id IS NOT NULL AND ` + cond
 	rows, err := tx.QueryContext(ctx, `SELECT competition_id, name FROM officials WHERE `+where, all...)
 	if err != nil {
@@ -277,7 +290,7 @@ func keepOffers(ctx context.Context, tx *sql.Tx, now, who, club, cond string, ar
 		return err
 	}
 	for _, l := range lines {
-		if err := recordTx(ctx, tx, l.competition, clubBy(who, club), l.name+": offer to judge or help taken back by the club", now); err != nil {
+		if err := recordTx(ctx, tx, l.competition, rm.by(), l.name+": offer to judge or help taken back by the club", rm.now); err != nil {
 			return err
 		}
 	}
@@ -309,7 +322,7 @@ func (s *Store) TakeOut(ctx context.Context, clubID, memberID, competitionID str
 		}
 		now := s.stamp()
 		if entries {
-			if err := keepEntries(ctx, tx, now, who, club, false, true, `member_id = $3 AND competition_id = $4`,
+			if err := keepEntries(ctx, tx, removing{now, now, who, club}, false, true, `member_id = $3 AND competition_id = $4`,
 				`partner_member = $3 AND competition_id = $4 AND (member_id IS NULL OR member_id <> $3)`, memberID, competitionID); err != nil {
 				return err
 			}
@@ -322,7 +335,7 @@ func (s *Store) TakeOut(ctx context.Context, clubID, memberID, competitionID str
 			}
 		}
 		if offer {
-			if err := keepOffers(ctx, tx, now, who, club, `member_id = $3 AND competition_id = $4`, memberID, competitionID); err != nil {
+			if err := keepOffers(ctx, tx, removing{now, now, who, club}, `member_id = $3 AND competition_id = $4`, memberID, competitionID); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `DELETE FROM member_offers WHERE member_id = $1 AND competition_id = $2`, memberID, competitionID); err != nil {
@@ -338,8 +351,8 @@ func (s *Store) TakeOut(ctx context.Context, clubID, memberID, competitionID str
 // go: each keeps their row at each competition, with their club's name and
 // the qualifications sent, by kind (their certificates go with the club's
 // record), and records it in each competition's history.
-func keepCoaches(ctx context.Context, tx *sql.Tx, now, who, club, cond string, args ...any) error {
-	all := append([]any{now, who}, args...)
+func keepCoaches(ctx context.Context, tx *sql.Tx, rm removing, cond string, args ...any) error {
+	all := append([]any{rm.at, rm.who}, args...)
 	rows, err := tx.QueryContext(ctx, `SELECT cc.competition_id, cc.coach_id, cc.name, cc.qualifications FROM competition_coaches cc
 		WHERE cc.removed_at = '' AND `+cond, all...)
 	if err != nil {
@@ -389,10 +402,10 @@ func keepCoaches(ctx context.Context, tx *sql.Tx, now, who, club, cond string, a
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE competition_coaches SET removed_at = $1, removed_by = $2, removed_qualifications = $3,
 			club_name = COALESCE((SELECT name FROM clubs WHERE id = competition_coaches.club_id), club_name)
-			WHERE competition_id = $4 AND coach_id = $5`, now, who, string(b), k.competition, k.coach); err != nil {
+			WHERE competition_id = $4 AND coach_id = $5`, rm.at, rm.who, string(b), k.competition, k.coach); err != nil {
 			return err
 		}
-		if err := recordTx(ctx, tx, k.competition, clubBy(who, club), k.name+": removed as a coach by the club; the sign-offs they gave still count", now); err != nil {
+		if err := recordTx(ctx, tx, k.competition, rm.by(), k.name+": removed as a coach by the club; the sign-offs they gave still count", rm.now); err != nil {
 			return err
 		}
 	}
@@ -421,20 +434,21 @@ func recordTx(ctx context.Context, tx *sql.Tx, competitionID, who, what, now str
 }
 
 // keepClubs marks what the clubs meeting cond (on clubs, with its arguments
-// from $3) sent removed by the club, before they're deleted: their members'
+// from $1) sent removed by the club, before they're deleted: their members'
 // entries, withdrawn ones too (they'd otherwise be no club's, and live), and
-// their coaches.
+// their coaches. A deleted club kept to put back until now (MarkClubDeleted)
+// counts as removing them when it was deleted. who is the club link's; "" when
+// its record expired.
 func keepClubs(ctx context.Context, tx *sql.Tx, now, who, cond string, args ...any) error {
-	all := append([]any{now, who}, args...)
-	rows, err := tx.QueryContext(ctx, `SELECT id, name FROM clubs WHERE `+cond, all...)
+	rows, err := tx.QueryContext(ctx, `SELECT id, name, deleted_at FROM clubs WHERE `+cond, args...)
 	if err != nil {
 		return err
 	}
-	type club struct{ id, name string }
+	type club struct{ id, name, deleted string }
 	var clubs []club
 	for rows.Next() {
 		var c club
-		if err := rows.Scan(&c.id, &c.name); err != nil {
+		if err := rows.Scan(&c.id, &c.name, &c.deleted); err != nil {
 			rows.Close()
 			return err
 		}
@@ -445,14 +459,18 @@ func keepClubs(ctx context.Context, tx *sql.Tx, now, who, cond string, args ...a
 		return err
 	}
 	for _, c := range clubs {
-		if err := keepEntries(ctx, tx, now, who, c.name, true, false, `club_id = $3`,
+		rm := removing{at: now, now: now, who: who, club: c.name}
+		if c.deleted != "" {
+			rm.at = c.deleted
+		}
+		if err := keepEntries(ctx, tx, rm, true, false, `club_id = $3`,
 			`partner_member IN (SELECT id FROM members WHERE club_id = $3) AND (club_id IS NULL OR club_id <> $3)`, c.id); err != nil {
 			return err
 		}
-		if err := keepOffers(ctx, tx, now, who, c.name, `club_id = $3`, c.id); err != nil {
+		if err := keepOffers(ctx, tx, rm, `club_id = $3`, c.id); err != nil {
 			return err
 		}
-		if err := keepCoaches(ctx, tx, now, who, c.name, `cc.club_id = $3`, c.id); err != nil {
+		if err := keepCoaches(ctx, tx, rm, `cc.club_id = $3`, c.id); err != nil {
 			return err
 		}
 	}

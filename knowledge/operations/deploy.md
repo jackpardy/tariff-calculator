@@ -296,7 +296,8 @@ the server yet.** The provider is Amazon SES in its Ireland region
 
 There are no accounts, so a competition's organiser link or a club's admin
 link that is lost outright (not just mislaid: the page's own **Replace** works
-while someone still has it) can only be replaced from the server. Two
+while someone still has it), or that someone else replaced to lock its owner
+out, can only be replaced from the server. Two
 commands, run against the live database while the app runs:
 
 ```sh
@@ -309,7 +310,8 @@ docker compose exec tariff /app/tariffCalculator new-admin-link competition <id>
 and accents ignored): the kind, the name, a competition's date and number of
 entries or a club's last use and members, and the id. Nothing secret is
 printed. A rehearsal copy of a competition is marked "(rehearsal copy of X)",
-a kept set-up "(set-up kept)", a deleted one "(deleted 3 Mar, goes 17 Mar)", and a rehearsal copy's clubs aren't listed:
+a kept set-up "(set-up kept)", a deleted competition or club "(deleted 3 Mar,
+goes 17 Mar)", and a rehearsal copy's clubs aren't listed:
 no club link opens them, and `new-admin-link club` refuses them.
 `new-admin-link competition` for a rehearsal copy or kept set-up says what it
 is and asks for the name again, even with `--yes`. `new-admin-link` asks for the name to be typed back (`--yes` skips
@@ -331,12 +333,23 @@ only its own writes for its page cache (`store/changes.go`), but nothing it
 caches holds the link, so the new link opens and the old one stops on the
 next request, without a restart (`TestAdminLinkReplacedFromAnotherProcess`).
 
+**Someone says they're locked out.** The old link's page lets them tell you
+([how it works](../features/competition-entries.md#a-replaced-admin-link)):
+you're emailed, and what they wrote is on your page, marked "Locked out". You're
+emailed when any admin link is replaced, too, and your page lists them under
+**Admin links replaced** with the command to run. A link is also replaced to
+shut someone out, so check who's asking before you run it, using contact
+details you already have rather than the ones they gave.
+
 # Someone deleted a competition
 
 A deleted competition is closed to everyone but kept for 14 days
 ([how it works](../features/competition-entries.md#deleting-a-competition-and-putting-it-back)),
 so no backup is needed. You're emailed when it happens (`FEEDBACK_EMAIL`),
-and it's on your page (`/site/…`) under **Deleted competitions**.
+and it's on your page (`/site/…`) under **Deleted competitions and clubs**. A
+club its club admin deletes is kept the same way
+([deleting a club](../features/competition-entries.md#deleting-a-club)): do the
+same, with `new-admin-link club <id>`.
 
 1. Speak to the organiser, using contact details you already have, not any
    in the request: whoever deleted it wrote that.

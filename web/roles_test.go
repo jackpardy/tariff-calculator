@@ -264,7 +264,7 @@ func TestSharedLinkOneWay(t *testing.T) {
 		t.Fatalf("added again: %d", rec.Code)
 	}
 	redirected(t, h, club+"/replace-link", url.Values{"anyway": {"1"}})
-	if rec := do(t, h, http.MethodGet, asCompSec, nil); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodGet, asCompSec, nil); rec.Code != http.StatusGone {
 		t.Errorf("a replaced admin link ends it: %d", rec.Code)
 	}
 }

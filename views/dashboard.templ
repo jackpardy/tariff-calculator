@@ -23,6 +23,7 @@ type Dashboard struct {
 	Base         string // the admin link's path, which the dashboard's own links extend
 	New          string // "created" just after the competition was made, to say to save the admin link
 	Notice       string // what just happened
+	ClubsDeleted []string // clubs with entries in it that are deleted but can still be put back, a line each
 	PutBack      string // the day it was put back after being deleted, to say to replace the admin link; "" for not
 	Menu         []MenuSection
 	LiveDate     string // when it's due to go live, for changing it
@@ -162,7 +163,8 @@ templ CompetitionDashboard(d Dashboard) {
 		if d.Notice != "" {
 			@notice(d.Notice)
 		}
-		@putBackNotice(d.Base, d.PutBack)
+		@putBackNotice("competition", d.Base, d.PutBack)
+		@deletedClubs(d.ClubsDeleted)
 		// While private, going live comes first: nothing else happens until then.
 		if d.Access.Settings && !d.Rehearsal {
 			@liveBox(d.Base, d.Competition, d.LiveDate, d.LiveTime, "", d.Made > 0)

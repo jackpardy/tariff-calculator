@@ -2,16 +2,18 @@ package views
 
 import "strconv"
 
-// A competition its organiser deleted, while it can be put back: the page
-// its admin links open, its line on the lists of the clubs and people in it,
-// and the venue screen's page (web/deletedpages.go).
+// A competition its organiser deleted, or a club its club admin did, while it
+// can be put back: the page its admin links open, a competition's line on the
+// lists of the clubs and people in it, and the venue screen's page
+// (web/deletedpages.go, web/deletedclub.go).
 
 // DeletedPage is the page.
 type DeletedPage struct {
 	Base, Name string
 	Notice     string
-	Organiser  bool   // the organiser's link: it can put it back
-	Who        string // the helper link's name
+	Club       bool   // a club, not a competition
+	Organiser  bool   // the organiser's link, or the club admin's: it can put it back
+	Who        string // the helper link's name, or the role's
 	By         string // which link deleted it, e.g. "the organiser's link"
 	At         string // when it was deleted, e.g. "Wednesday 3 March at 14:05"
 	Until      string // when it goes for good, e.g. "Wednesday 17 March 2027"
@@ -19,11 +21,29 @@ type DeletedPage struct {
 	MaxWhy     int    // how long the reason can be
 }
 
-// DeletedCompetition is the page.
-templ DeletedCompetition(p DeletedPage) {
+// admin is who can put it back.
+func (p DeletedPage) admin() string {
+	if p.Club {
+		return "club admin"
+	}
+	return "organiser"
+}
+
+// checked is who whoever runs the app checks with before deleting it now.
+func (p DeletedPage) checked() string {
+	if p.Club {
+		return "club"
+	}
+	return "organiser"
+}
+
+// Deleted is the page.
+templ Deleted(p DeletedPage) {
 	@competitionLayout(p.Name + " is deleted") {
-		if p.Organiser {
-			// Saves the admin link in this browser, as the dashboard does.
+		// Saves the admin link in this browser, as its own pages do.
+		if p.Organiser && p.Club {
+			<span hidden data-club-page={ p.Base } data-club-name={ p.Name }></span>
+		} else if p.Organiser {
 			<span hidden data-competition-page={ p.Base } data-competition-name={ p.Name }></span>
 		}
 		<h1 class="title is-4">{ p.Name } is deleted</h1>
@@ -33,22 +53,31 @@ templ DeletedCompetition(p DeletedPage) {
 		if !p.Organiser {
 			<p class="is-size-7 has-text-grey mb-3">You're using the link for <strong>{ p.Who }</strong>.</p>
 		}
-		<p class="mb-3">It was deleted on { p.At }, with { p.By }. Nobody can open or change it, and nothing is sent about it.</p>
+		if p.Club {
+			<p class="mb-3">It was deleted on { p.At }, with { p.By }. Its members and coaches can't open their pages either.</p>
+			<p class="mb-3">What it had already sent stays in each competition until the club goes for good, then is marked removed by the club.</p>
+		} else {
+			<p class="mb-3">It was deleted on { p.At }, with { p.By }. Nobody can open or change it, and nothing is sent about it.</p>
+		}
 		<p class="mb-4">
 			Everything in it is kept until <strong>{ p.Until }</strong>, then deleted for good.
 			if !p.Organiser {
-				Until then the organiser can put it back: ask them if it's a mistake.
+				Until then the { p.admin() } can put it back: ask them if it's a mistake.
 			}
 		</p>
 		if p.Organiser {
 			<form method="post" action={ templ.SafeURL(p.Base + "/put-back") } class="mb-5">
 				<button class="button is-primary" type="submit">Put it back</button>
-				<p class="help">It's as it was: entries, links, deadlines and timetable.</p>
+				if p.Club {
+					<p class="help">It's as it was: members, coaches, entries, routines and links.</p>
+				} else {
+					<p class="help">It's as it was: entries, links, deadlines and timetable.</p>
+				}
 			</form>
 			if p.Asked != "" {
 				<div class="notification is-info is-light">
 					<p><strong>Asked for it to be deleted now</strong> on { p.Asked }.</p>
-					<p>Whoever runs the app checks with the organiser before deleting it. Putting it back cancels this.</p>
+					<p>Whoever runs the app checks with the { p.checked() } before deleting it. Putting it back cancels this.</p>
 				</div>
 			} else {
 				@opens("Ask for it to be deleted now", "rather than on "+p.Until+", e.g. because someone wants their details gone", "Ask", false) {
@@ -56,7 +85,7 @@ templ DeletedCompetition(p DeletedPage) {
 						<div class="field">
 							<label class="label is-small" for="why">Why?</label>
 							<textarea class="textarea is-small" id="why" name="why" rows="3" required maxlength={ strconv.Itoa(p.MaxWhy) }></textarea>
-							<p class="help">This goes to whoever runs the app. They check with the organiser before deleting it, so nothing is deleted yet.</p>
+							<p class="help">This goes to whoever runs the app. They check with the { p.checked() } before deleting it, so nothing is deleted yet.</p>
 						</div>
 						<button class="button is-small" type="submit">Ask for it to be deleted now</button>
 					</form>
@@ -113,27 +142,46 @@ templ ScreenGone(at int64, clock, zone string) {
 	}
 }
 
-// putBackNotice tells the organiser, after a competition is put back, how
-// to stop it being deleted again by someone else who has their link.
-templ putBackNotice(base, when string) {
+// putBackNotice tells the organiser or club admin, after a competition or
+// club (what) is put back, how to stop it being deleted again by someone else
+// who has their link.
+templ putBackNotice(what, base, when string) {
 	if when != "" {
 		<div class="notification is-warning is-light">
-			This competition was deleted, and put back on { when }. If you didn't delete it yourself, <a href={ templ.SafeURL(base + "/settings#admin-link") }>replace the admin link</a>, so whoever did can't do it again.
+			This { what } was deleted, and put back on { when }. If you didn't delete it yourself, <a href={ templ.SafeURL(base + "/settings#admin-link") }>replace the admin link</a>, so whoever did can't do it again.
 		</div>
 	}
 }
 
-// DeletedItem is a deleted competition on the maintainer's page.
+// deletedClubs tells the organiser of clubs deleted while their entries are
+// in the competition.
+templ deletedClubs(lines []string) {
+	if len(lines) > 0 {
+		<div class="mb-3">
+			@StateChip(Attention, Count(len(lines), "club", "clubs")+" deleted")
+			<span class="is-size-7 has-text-grey ml-1">In case it's a mistake, their entries stay in the competition for now. To take them out sooner, remove them.</span>
+			<ul class="is-size-7 mt-1">
+				for _, l := range lines {
+					<li>{ l }</li>
+				}
+			</ul>
+		</div>
+	}
+}
+
+// DeletedItem is a deleted competition or club on the maintainer's page.
 type DeletedItem struct {
-	ID, Name, Day, Entries, At, By, Goes string
+	Path                                 string // its own part of the page's address, e.g. "/deleted/abc"
+	Name, About, At, By, Goes            string // About: its day and entries, or a club's members
 	Asked, Why, Check                    string // when it was asked to be deleted now, why, and what to do first; "" if it wasn't
 }
 
-// deletedList is the maintainer's Deleted competitions, when there are any.
+// deletedList is the maintainer's Deleted competitions and clubs, when there
+// are any.
 templ deletedList(base string, list []DeletedItem) {
 	if len(list) > 0 {
 		<div class="box mb-5" id="deleted">
-			<h2 class="title is-6 mb-3">Deleted competitions</h2>
+			<h2 class="title is-6 mb-3">Deleted competitions and clubs</h2>
 			for _, d := range list {
 				<div class="mb-4">
 					<p>
@@ -142,7 +190,7 @@ templ deletedList(base string, list []DeletedItem) {
 							@StateChip(Attention, "Asked to delete now")
 						}
 					</p>
-					<p class="is-size-7">On { d.Day } · { d.Entries }</p>
+					<p class="is-size-7">{ d.About }</p>
 					<p class="is-size-7 mb-2">Deleted { d.At }, with { d.By }. Goes for good { d.Goes }.</p>
 					if d.Asked != "" {
 						<p class="is-size-7">Asked { d.Asked }:</p>
@@ -150,11 +198,11 @@ templ deletedList(base string, list []DeletedItem) {
 						<p class="is-size-7 mb-2"><strong>{ d.Check }</strong></p>
 					}
 					<div class="buttons">
-						<form method="post" action={ templ.SafeURL(base + "/deleted/" + d.ID + "/put-back") } class="mr-2">
+						<form method="post" action={ templ.SafeURL(base + d.Path + "/put-back") } class="mr-2">
 							<button class="button is-small is-primary" type="submit">Put it back</button>
 						</form>
 						if d.Asked != "" {
-							<form method="post" action={ templ.SafeURL(base + "/deleted/" + d.ID + "/delete") }>
+							<form method="post" action={ templ.SafeURL(base + d.Path + "/delete") }>
 								<button class="button is-small is-danger is-outlined" type="submit">Delete it now</button>
 							</form>
 						}

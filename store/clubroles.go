@@ -104,17 +104,15 @@ func permissionsOf(given []string) (string, []string) {
 // admin's, or one with a role. A personal link's Via to the club (for the
 // admin's) or to a role's link opens it while the person has that link, as
 // it is now, on their page (ADR 0010). The role's permissions are read each
-// time, so a change to them counts at once.
+// time, so a change to them counts at once. A deleted club is a
+// DeletedClubError, with which link it is.
 func (s *Store) ClubByLink(ctx context.Context, token string) (Club, ClubLink, error) {
 	if personal, id, ok := splitVia(token); ok {
 		return s.clubVia(ctx, personal, id)
 	}
 	c, err := s.clubBy(ctx, "admin_hash = $1", hash(token))
-	if err == nil {
-		return c, ClubAdmin, nil
-	}
 	if !errors.Is(err, ErrNotFound) {
-		return Club{}, ClubLink{}, err
+		return c, ClubAdmin, err
 	}
 	l, clubID, err := s.clubLink(ctx, `l.token_hash = $1`, hash(token))
 	if err != nil {
@@ -133,11 +131,8 @@ func (s *Store) clubVia(ctx context.Context, personal, id string) (Club, ClubLin
 	}
 	c, err := s.clubBy(ctx, `id = $1 AND EXISTS (SELECT 1 FROM shared_ties t WHERE t.kind = 'club' AND t.target_id = clubs.id
 		AND t.link_hash = clubs.admin_hash AND t.record_id IN (`+personRecords("2")+`))`, id, h.PersonID)
-	if err == nil {
-		return c, ClubAdmin, nil
-	}
 	if !errors.Is(err, ErrNotFound) {
-		return Club{}, ClubLink{}, err
+		return c, ClubAdmin, err
 	}
 	l, clubID, err := s.clubLink(ctx, `l.id = $1 AND EXISTS (SELECT 1 FROM shared_ties t WHERE t.kind = 'clublink' AND t.target_id = l.id
 		AND t.link_hash = l.token_hash AND t.record_id IN (`+personRecords("2")+`))`, id, h.PersonID)

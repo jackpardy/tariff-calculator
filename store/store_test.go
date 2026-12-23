@@ -162,7 +162,7 @@ func TestCompetitionLinks(t *testing.T) {
 		t.Error("the admin link should be stored as its hash")
 	}
 
-	replaced, err := s.ReplaceCompetitionAdmin(ctx, c.ID)
+	replaced, err := s.ReplaceCompetitionAdmin(ctx, c.ID, "with the organiser's link")
 	must(t, err)
 	if _, err := s.CompetitionByAdmin(ctx, admin); !errors.Is(err, ErrNotFound) {
 		t.Error("a replaced admin link stops working")
@@ -423,7 +423,7 @@ func TestSending(t *testing.T) {
 	}
 
 	// Removing the club keeps what it sent with the competition.
-	must(t, s.DeleteClub(ctx, club.ID, "Club admin"))
+	deleteClub(t, s, club.ID)
 	if list, _ := s.Entries(ctx, c.ID); len(list) != 1 || list[0].ClubName != "UCD" || list[0].ClubID != "" {
 		t.Errorf("sent entries stay with the competition: %+v", list)
 	}

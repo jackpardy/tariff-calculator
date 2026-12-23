@@ -290,7 +290,7 @@ func TestExpiryDeletesOldCopies(t *testing.T) {
 		}
 		os.Chtimes(path, at, at)
 	}
-	expireOnce(s.st, s.p.problems, time.Now())
+	s.p.expireOnce(time.Now())
 	if _, err := os.Stat(dir + "/tariff-before-v1.db"); err == nil {
 		t.Error("the old copy stays")
 	}

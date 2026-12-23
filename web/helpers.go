@@ -94,6 +94,10 @@ func failed(w http.ResponseWriter, r *http.Request, err error) {
 		deletedTold(w, r, gone)
 		return
 	}
+	if gone, ok := goneClubOf(err); ok {
+		deletedClubTold(w, r, gone)
+		return
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound) && views.SandboxOf(r.Context()):
 		earlierSandbox(w, r)
@@ -184,12 +188,12 @@ func clubOf(e store.Entry) string {
 // deleteExpired deletes competitions 120 days after their date (ADR 0004
 // Decision 6) and clubs unused for 13 months (ADR 0011 Decision 7), now and
 // every few hours until ctx is cancelled; what fails is told to the
-// maintainer (rep).
-func deleteExpired(ctx context.Context, st *store.Store, rep *problems) {
+// maintainer.
+func (p *competitionPages) deleteExpired(ctx context.Context) {
 	for {
 		func() {
-			defer recoverJob(rep, "the expiry job")
-			expireOnce(st, rep, time.Now())
+			defer recoverJob(p.problems, "the expiry job")
+			p.expireOnce(time.Now())
 		}()
 		if !sleepCtx(ctx, 6*time.Hour) {
 			return
@@ -200,7 +204,16 @@ func deleteExpired(ctx context.Context, st *store.Store, rep *problems) {
 // expireOnce is one round of deleteExpired at now: competitions and clubs,
 // pictures and copies of pages, and the copies of the database made before
 // migrating (store.MigrationCopyDays), which hold everything it did.
-func expireOnce(st *store.Store, rep *problems, now time.Time) {
+func (p *competitionPages) expireOnce(now time.Time) {
+	st, rep := p.st, p.problems
+	gone, err := p.deleteClubsDue(context.Background())
+	if err != nil {
+		log.Printf("Deleting the clubs that can no longer be put back: %v", err)
+		rep.job("the expiry job", err)
+	}
+	if gone > 0 {
+		log.Printf("Deleted %d clubs their club admins had deleted", gone)
+	}
 	comps, clubs, err := st.DeleteExpired(context.Background())
 	switch {
 	case err != nil:
