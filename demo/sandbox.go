@@ -146,6 +146,14 @@ func isto(name string, date, deadline time.Time, open bool) *variant {
 	}
 }
 
+// OpenDates are when the competition open for entries is, and when its
+// entries close, as of now: in five weeks, closing at the end of the day in
+// three.
+func OpenDates(now time.Time) (date, deadline time.Time) {
+	y, m, d := now.In(dublin).Date()
+	return time.Date(y, m, d+35, 0, 0, 0, 0, dublin), time.Date(y, m, d+21, 23, 59, 0, 0, dublin)
+}
+
 // Sandbox seeds a sandbox copy at size, as of now, through the site h, and
 // returns its links. The competition on the day was set up and entered over
 // the weeks before, and its morning has been tapped through (Morning). If
@@ -179,7 +187,8 @@ func Sandbox(h Clocked, size Size, now time.Time) (Copy, error) {
 
 	// The competition open for entries, closing in three weeks.
 	at = now
-	s.v = isto(SandboxOpen, today.AddDate(0, 0, 35), today.AddDate(0, 0, 21), true)
+	date, deadline := OpenDates(now)
+	s.v = isto(SandboxOpen, date, deadline, true)
 	if err := s.run(io.Discard); err != nil {
 		return sofar(), fmt.Errorf("the competition open for entries: %w", err)
 	}

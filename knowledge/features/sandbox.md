@@ -1,7 +1,7 @@
 ---
 type: Feature
 title: Sandbox
-description: A second instance of the app, sandbox.tariff.pardy.ie, full of made-up ISTO clubs and gymnasts in two competitions (one open for entries, one on the day with its morning under way), with a "Try it as…" start page, notifications off, a banner on every page, and the maintainer's buttons to reset it and restart its day.
+description: A second instance of the app, sandbox.tariff.pardy.ie, full of made-up ISTO clubs and gymnasts in two competitions (one open for entries, one on the day with its morning under way), with a "Try it as…" start page, notifications off, a banner on every page, both keeping themselves going, and the maintainer's buttons to reset it and restart its day.
 tags: [feature, sandbox, competitions, demo]
 generated: { by: claude-code/cli, at: 2026-10-21T21:30:00Z }
 sources:
@@ -139,6 +139,16 @@ two buttons, one thing at a time (each greyed while one is under way):
 The app does that by itself once the competition's three days are over (on
 its 4th day): when it starts and every hour (`rollDay`).
 
+**The competition open for entries opens again by itself** (2026-12-23,
+after it had stood closed for six weeks). Once its entries have closed, by
+its deadline or by a visitor making it private, the same hourly check
+(`reopenEntries`, `Store.ReopenEntries`) gives it the dates a reset would
+(`demo.OpenDates`: in five weeks, closing in three), takes down a published
+timetable, clears anything marked on the day and any later deadline for
+changes or sign-offs. Its links, entries, messages and draft timetable stay,
+so what visitors have done to it still builds up until a reset. One a visitor
+deleted waits until it's put back.
+
 **The start page's links always work** (2026-12-23, after one had been
 replaced and led nowhere). In the sandbox, a change that would end a link the
 start page gives everyone is refused, saying why: replacing the two
@@ -164,7 +174,8 @@ old copy and a visitor's club untouched, and an old link leads to the start
 page; nothing is emailed or pushed with email set up and people subscribed;
 the banner is on the sandbox's pages only; on the 4th day the day restarts
 with the same links, day 1 that day, the morning played again and messages
-kept. `TestSandboxISTOSize` seeds the ISTO size and wants it under a minute
+kept; and the other competition, once closed or made private, opens again on
+the same links with its entries kept. `TestSandboxISTOSize` seeds the ISTO size and wants it under a minute
 (left out by `go test -short`). `store/sandbox_test.go`: the migration,
 `DeleteCopy` touching nothing outside, `RestartDay` and the clocked store.
 `web/deletedclub_test.go`: the start page's links kept, and put back.

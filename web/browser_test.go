@@ -839,3 +839,41 @@ func TestLeaveTheLevelEditorForTheFormInABrowser(t *testing.T) {
 		t.Errorf("back on the form as it was, no new level: back %v, name %q, own levels %d", back, name, levels)
 	}
 }
+
+// The builder says what it's for to someone with nothing made yet, for that
+// whole visit, so nothing moves as they add a skill; it isn't there the next
+// time, nor on a screen too short for it.
+func TestBuilderIntroInABrowser(t *testing.T) {
+	ctx := browser(t)
+	srv := browserServer(t, routes())
+	defer srv.Close()
+
+	const shown = `(() => { const p = document.querySelector('.builder-intro'); return !!p && p.offsetParent !== null; })()`
+	// Whether each category can be tapped, rather than being under the card.
+	const reachable = `[...document.querySelectorAll('.builder-add .picker-tab')].every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })`
+	var first, added, again, short, phone, reach bool
+	step(t, ctx, "the first visit, and the next",
+		chromedp.EmulateViewport(375, 553),
+		chromedp.Navigate(srv.URL+"/"),
+		chromedp.WaitVisible(`.builder-add .picker-tab`, chromedp.ByQuery),
+		chromedp.Sleep(200*time.Millisecond),
+		chromedp.Evaluate(shown, &first),
+		chromedp.Evaluate(reachable, &reach),
+		chromedp.EmulateViewport(667, 330),
+		chromedp.Evaluate(shown, &short),
+		chromedp.EmulateViewport(375, 553),
+		chromedp.Evaluate(shown, &phone),
+		chromedp.Click(`//button[normalize-space() = "Add to routine"]`, chromedp.BySearch),
+		chromedp.WaitVisible(`.routine-skill`, chromedp.ByQuery),
+		chromedp.Evaluate(shown, &added),
+		chromedp.Reload(),
+		chromedp.WaitVisible(`.routine-skill`, chromedp.ByQuery),
+		chromedp.Evaluate(shown, &again),
+	)
+	if !first || !phone || !added || again || short {
+		t.Errorf("shown at first %v, back upright %v, after adding %v, next time %v, on its side %v; want true, true, true, false, false", first, phone, added, again, short)
+	}
+	if !reach {
+		t.Error("on a small phone the categories are under the skill card")
+	}
+}

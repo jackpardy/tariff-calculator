@@ -189,6 +189,15 @@ small step.
 6. **When:** alongside club roles (ADR 0015), before the dry run, with the
    sandbox seeding club roles.
 
+## Since then
+
+- **2026-12-23: the competition open for entries renews itself too.** Decision
+  6 left everything but the day to the button, so with no reset since October
+  its entries had closed on 12 November, and a visitor couldn't enter. It now
+  opens again by itself, with a reset's dates, once it has closed; its links,
+  entries and messages stay
+  ([the feature](../../knowledge/features/sandbox.md#reset-and-the-rolling-day)).
+
 ## As built (2026-10-21)
 
 Built as decided ([the feature](../../knowledge/features/sandbox.md)), but:

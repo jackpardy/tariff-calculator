@@ -22,8 +22,10 @@ import (
 // on its own maintainer's page. A seed (demo.Sandbox) makes a copy: two
 // competitions, one open for entries and one on the day; the start page
 // (/sandbox) hands out its links by role. The maintainer resets it, which
-// makes a new copy before deleting the old; the competition on the day
-// starts its day again by itself once its three days are over.
+// makes a new copy before deleting the old. In between, both keep
+// themselves going: the competition on the day starts its day again once its
+// three days are over, and the one open for entries opens again once it has
+// closed.
 
 // sandboxSize is the shared sandbox's size: ISTO's, about 25 clubs and 400
 // gymnasts.
@@ -337,9 +339,38 @@ func (p *competitionPages) restartDay(ctx context.Context, now time.Time, force 
 	return true, demo.Morning(p.sandboxAt, l.Day.Organiser, now)
 }
 
-// rollDay restarts the sandbox's day once its days are over, and puts back
-// what its start page opens that someone deleted (startPageBack): when the
-// app starts and every hour until ctx is cancelled.
+// reopenEntries opens the shared copy's competition for entries again, with
+// the dates a reset would give it, once its entries have closed: by its
+// deadline, or by someone trying it (who made it private, say). One someone
+// deleted waits until it's back (startPageBack). It says whether it did.
+func (p *competitionPages) reopenEntries(ctx context.Context, now time.Time) (bool, error) {
+	cp, err := p.st.SharedCopy(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	l, err := sandboxLinks(cp)
+	if err != nil {
+		return false, err
+	}
+	c, err := p.st.CompetitionByAdmin(ctx, strings.TrimPrefix(l.Open.Organiser, adminPath("")))
+	if _, ok := goneOf(err); ok {
+		return false, nil
+	}
+	if err != nil || c.Open(now) {
+		return false, err
+	}
+	date, deadline := demo.OpenDates(now)
+	return true, p.st.ReopenEntries(ctx, c.ID, date, deadline)
+}
+
+// rollDay keeps the sandbox going: it restarts the day of its competition
+// on the day once its days are over, puts back what its start page opens
+// that someone deleted (startPageBack), and opens its other competition for
+// entries again once they've closed (reopenEntries): when the app starts and
+// every hour until ctx is cancelled.
 func (p *competitionPages) rollDay(ctx context.Context) {
 	for {
 		if p.sandbox.begin("Restarting the day") {
@@ -353,6 +384,11 @@ func (p *competitionPages) rollDay(ctx context.Context) {
 				}()
 				did, rerr := p.restartDay(ctx, time.Now(), false)
 				err = errors.Join(rerr, p.startPageBack(ctx))
+				reopened, rerr := p.reopenEntries(ctx, time.Now())
+				err = errors.Join(err, rerr)
+				if reopened && rerr == nil {
+					log.Print("Opened the sandbox's competition for entries again")
+				}
 				switch {
 				case err != nil && ctx.Err() != nil:
 					return // stopping
