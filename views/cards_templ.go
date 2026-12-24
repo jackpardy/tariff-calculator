@@ -471,7 +471,7 @@ func exerciseCard(ex ExerciseCard, level int) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var18 = []any{"is-size-7", templ.KV("has-text-danger", !onlyCountsOnce(ex.Validation.Messages[i])), templ.KV("has-text-grey", onlyCountsOnce(ex.Validation.Messages[i]))}
+					var templ_7745c5c3_Var18 = []any{"is-size-7", templ.KV("has-text-danger", !skills.OnlyNotes(ex.Validation.Messages[i])), templ.KV("has-text-grey", skills.OnlyNotes(ex.Validation.Messages[i]))}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var18...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -496,7 +496,7 @@ func exerciseCard(ex ExerciseCard, level int) templ.Component {
 					var templ_7745c5c3_Var20 string
 					templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(skills.ElementNote(i, ex.Validation.Messages[i]))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/cards.templ`, Line: 146, Col: 230}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/cards.templ`, Line: 146, Col: 234}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 					if templ_7745c5c3_Err != nil {
@@ -1331,12 +1331,6 @@ func videoBox(v VideoView) templ.Component {
 		}
 		return nil
 	})
-}
-
-// onlyCountsOnce says an element's only note is that it's the first of a
-// repeat: its difficulty counts, so it's a note, not a problem.
-func onlyCountsOnce(message string) bool {
-	return message == "Duplicate (Counts Once)"
 }
 
 var _ = templruntime.GeneratedTemplate

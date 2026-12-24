@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "ISTO Level 7 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff at least 7.2, at least 9 with 270° or more of somersault and at least 3 with 630° or more, up to 1080°, any twist.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 7.2
+    },
+    {
+      "type": "count",
+      "label": "At least 9 elements with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "min": 9
+    },
+    {
+      "type": "count",
+      "label": "At least 3 elements with 630° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 7
+        }
+      },
+      "min": 3
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 1080° in a skill",
+      "match": {
+        "rotation": {
+          "min": 13
+        }
+      },
+      "max": 0
+    }
+  ]
+}

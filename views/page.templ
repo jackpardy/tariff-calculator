@@ -364,7 +364,7 @@ templ levelColumnHead(side string) {
 				<div class="level-column-actions">
 					<label class="label is-small mb-0">Routine</label>
 					<div class="select is-small">
-						<select aria-label="The routine doing this voluntary" x-on:change={ fmt.Sprintf("linkVoluntary('%s', $event.target.value)", side) }>
+						<select aria-label="The routine doing this exercise" x-on:change={ fmt.Sprintf("linkVoluntary('%s', $event.target.value)", side) }>
 							<option value="" x-bind:selected={ fmt.Sprintf("!columnRoutine('%s')", side) }>Choose...</option>
 							<option value="new">+ New routine</option>
 							<template x-for="r in routines" x-bind:key="r.id">

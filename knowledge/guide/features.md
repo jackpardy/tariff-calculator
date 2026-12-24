@@ -43,7 +43,7 @@ This list is also a [PDF](features.pdf).
 
 # Check against a competition
 
-- **Built-in requirements** for ISTO (2025), BUCS (2026), FIG age groups (2025–2028) and
+- **Built-in requirements** for ISTO (2027, with 2025's kept), BUCS (2026), FIG age groups (2025–2028) and
   British Gymnastics national (2026) and club & regional (2027) levels. Each
   names the rule book it came from
   ([requirements](../requirements/framework.md)).

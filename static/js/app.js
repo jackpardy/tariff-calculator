@@ -253,7 +253,7 @@ function tariffCalculatorStore() {
                     const p = document.querySelector(view);
                     // Only a level with set routines can start the voluntary from one.
                     const fromSet = this.entryTabs().some((t) => t.set) ? ', or start from a set' : '';
-                    if (p) { this.parkEditor(p); p.innerHTML = `<p class="has-text-grey level-empty">No routine for this voluntary yet. Choose one above: a new routine or one you've built${fromSet}.</p>`; }
+                    if (p) { this.parkEditor(p); p.innerHTML = `<p class="has-text-grey level-empty">No routine for this ${tab.label === 'Set' ? 'set' : 'voluntary'} yet. Choose one above: a new routine or one you've built${fromSet}.</p>`; }
                     return;
                 }
                 const entryValues = LevelEntries.values(this.entry(), tab.exercise, this.routines);
@@ -465,10 +465,11 @@ function tariffCalculatorStore() {
         // data-search) matches the search: every word of it, ignoring case and accents.
         chooserShows(el) {
             // Accents and case aside, any dash is a hyphen ("13-14" finds "13–14"),
-            // and "level 3" is "l3", as the levels are named.
+            // and "level 3" is "l3": BUCS names its levels one way, ISTO the other.
             const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u2010-\u2015]/g, '-');
-            const text = plain(el.dataset.search || el.textContent);
-            const query = plain(this.chooser.q).replace(/\blevel\s*(\d)/g, 'l$1');
+            const short = (text) => plain(text).replace(/\blevel\s*(\d)/g, 'l$1');
+            const text = short(el.dataset.search || el.textContent);
+            const query = short(this.chooser.q);
             return query.split(/\s+/).every((word) => text.includes(word));
         },
         // chooserAny reports whether any option inside el matches the search.

@@ -105,7 +105,9 @@ const Exercises = {
     // tabs are a level's tabs, in order: {exercise, ref, set, label, key}. Set
     // routines are "Set 1", "Set 2" (or "Set routine" alone); a voluntary is
     // "Voluntary", or "1st voluntary" and "2nd voluntary" when both are, or
-    // named after its requirements when an exercise offers several.
+    // named after its requirements when an exercise offers several. A set the
+    // gymnast makes up to its requirements, named so ("ISTO Level 6 · set"),
+    // is "Set".
     tabs(level) {
         const out = [];
         for (let n = 1; n <= this.count(level); n++) {
@@ -120,7 +122,7 @@ const Exercises = {
                 } else if (voluntaries.length > 1) {
                     label = this.requirementName(ref);
                 } else {
-                    label = 'Voluntary';
+                    label = / · set$/.test(this.requirementName(ref)) ? 'Set' : 'Voluntary';
                 }
                 out.push({ exercise: n, ref, set, label, key: `${n}:${ref}` });
             }

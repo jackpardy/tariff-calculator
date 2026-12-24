@@ -720,7 +720,7 @@ func displayRow(i int, sv skills.SkillValidation, message string, required, scor
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if message != "" {
+		if message != "" && !skills.OnlyNotes(message) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "⚠")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

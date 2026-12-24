@@ -31,6 +31,7 @@ type Set struct {
 	// routines usually have neither difficulty nor a rule against repeats.
 	NoDifficulty   bool `json:"no_difficulty,omitempty"`   // difficulty isn't scored
 	RepeatsAllowed bool `json:"repeats_allowed,omitempty"` // elements may be repeated
+	RepeatsOnce    bool `json:"repeats_once,omitempty"`    // with RepeatsAllowed: a repeat's difficulty isn't counted again
 	ScoredElements int  `json:"scored_elements,omitempty"` // only this many elements score difficulty (0: all)
 }
 
@@ -42,10 +43,10 @@ const (
 	Difficulty = "difficulty" // the counted difficulty is within Min/Max
 	Position   = "position"   // the element at Position (1-based) matches Match
 	Sequence   = "sequence"   // a set routine: element i matches Sequence[i], and no more
-	Separate   = "separate"   // special requirements: each of Each is met by a different element
+	Separate   = "separate"   // special requirements: each of Each (or Min of them) is met by a different element
 	Different  = "different"  // no element is repeated (CoP §14)
 	Includes   = "includes"   // at least one of Options appears: its elements, consecutively
-	Linked     = "linked"     // at least Min / at most Max pairs of elements one straight after another both match Match
+	Linked     = "linked"     // at least Min / at most Max pairs of elements one straight after another both match Match, and at most Row in a row
 	// Track is one of a club's own skills to track on a club level (ADR
 	// 0011), Item its id: something no routine shows (a handstand, a drill),
 	// so a routine is never checked against it. It keeps its place among the
@@ -73,6 +74,13 @@ type Rule struct {
 	// rule, as in age-group competition: a harder element may be performed but
 	// counts as the cap (CoP §17.1).
 	Cap *float64 `json:"cap,omitempty"`
+	// Whole has a difficulty rule add up every element that counts, where
+	// only some score (Set.ScoredElements): a limit on the whole routine.
+	Whole bool `json:"whole,omitempty"`
+	// Row is the most elements a linked rule allows one straight after
+	// another, 0 for no limit: "two in a row, up to twice" is two pairs, but
+	// so are three in a row.
+	Row int `json:"row,omitempty"`
 	// Item is a track rule's club skill, by its id in the club.
 	Item string `json:"item,omitempty"`
 }
@@ -106,6 +114,10 @@ type Matcher struct {
 	// description: a skill counts if it fits this one or any of these
 	// ("a front somersault, or a barani"). They have no Or of their own.
 	Or []Matcher `json:"or,omitempty"`
+	// Scores, on one of a separate rule's requirements, says the element
+	// meeting it is one of those that score, where only some do
+	// (Set.ScoredElements): "2 skills of your choice, whose difficulty counts".
+	Scores bool `json:"scores,omitempty"`
 }
 
 var (
@@ -168,10 +180,21 @@ func (r Rule) validate() error {
 		}
 	}
 
+	if r.Type != Separate && slices.ContainsFunc(r.matchers(), func(m Matcher) bool { return m.Scores }) {
+		errs = append(errs, errors.New("only a special requirement can say its element scores"))
+	}
 	switch r.Type {
-	case Count, Linked:
+	case Count:
 		needMatch()
 		needBounds(true)
+	case Linked:
+		needMatch()
+		if r.Row == 0 || r.Min != nil || r.Max != nil {
+			needBounds(true)
+		}
+		if r.Row != 0 && r.Row < 2 {
+			errs = append(errs, errors.New("the most in a row must be 2 or more (for none linked, allow 0 pairs)"))
+		}
 	case Every:
 		needMatch()
 	case Elements:
@@ -205,6 +228,9 @@ func (r Rule) validate() error {
 				errs = append(errs, fmt.Errorf("requirement %d: %w", i+1, err))
 			}
 		}
+		if n := r.Min; n != nil && (*n < 1 || *n > float64(len(r.Each)) || *n != math.Trunc(*n)) {
+			errs = append(errs, fmt.Errorf("how many must be met must be a whole number from 1 to %d", len(r.Each)))
+		}
 	case Includes:
 		if len(r.Options) == 0 {
 			errs = append(errs, errors.New("needs at least one option"))
@@ -230,6 +256,15 @@ func (r Rule) validate() error {
 	return errors.Join(errs...)
 }
 
+// matchers are all of a rule's matchers, but for others' alternatives.
+func (r Rule) matchers() []Matcher {
+	out := slices.Concat(append([][]Matcher{r.Sequence, r.Each}, r.Options...)...)
+	if r.Match != nil {
+		out = append(out, *r.Match)
+	}
+	return out
+}
+
 // Validate reports what's wrong with a matcher on its own, e.g. outside a set.
 func (m Matcher) Validate() error { return m.validate() }
 
@@ -238,6 +273,9 @@ func (m Matcher) validate() error {
 	for k, o := range m.Or {
 		if len(o.Or) > 0 {
 			errs = append(errs, fmt.Errorf("alternative %d can't have alternatives of its own", k+1))
+		}
+		if o.Scores {
+			errs = append(errs, fmt.Errorf("alternative %d can't say it scores: its requirement does", k+1))
 		}
 		if err := o.validate(); err != nil {
 			errs = append(errs, fmt.Errorf("alternative %d: %w", k+1, err))
@@ -376,19 +414,28 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 		case Linked:
 			// Pairs may overlap: three somersaults in a row are two linked pairs.
 			var pairs []string
+			longest, run := 1, 1
 			for j := 1; j < len(routine); j++ {
 				if rule.Match.Matches(routine[j-1]) && rule.Match.Matches(routine[j]) {
+					run++
+					longest = max(longest, run)
 					pairs = append(pairs, fmt.Sprintf("%d–%d", j, j+1))
 					if !slices.Contains(res.Elements, j) {
 						res.Elements = append(res.Elements, j)
 					}
 					res.Elements = append(res.Elements, j+1)
+				} else {
+					run = 1
 				}
 			}
-			res.Passed = within(rule.Min, rule.Max, float64(len(pairs)))
+			tooLong := rule.Row > 0 && longest > rule.Row
+			res.Passed = within(rule.Min, rule.Max, float64(len(pairs))) && !tooLong
 			res.Detail = fmt.Sprintf("found %d %s", len(pairs), plural(len(pairs), "pair", "pairs"))
 			if len(pairs) > 0 {
 				res.Detail += " (" + strings.Join(pairs, ", ") + ")"
+			}
+			if tooLong {
+				res.Detail += fmt.Sprintf(", %d in a row", longest)
 			}
 		case Every:
 			for j, s := range routine {
@@ -407,17 +454,21 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 				res.Short = fmt.Sprintf("%d %s, %s", len(routine), plural(len(routine), "element", "elements"), needs(rule.Min, rule.Max, float64(len(routine)), wholeNumber))
 			}
 		case Difficulty:
-			total := rv.TotalTariff
+			all := rv.TotalTariff
+			if rule.Whole {
+				all = countedDifficulty(rv, true, math.Inf(1))
+			}
+			total := all
 			if rule.Cap != nil {
-				total = cappedDifficulty(rv, *rule.Cap)
+				total = countedDifficulty(rv, rule.Whole, *rule.Cap)
 			}
 			res.Passed = within(rule.Min, rule.Max, total)
 			res.Detail = fmt.Sprintf("is %.1f", total)
 			if !res.Passed {
 				res.Short = fmt.Sprintf("difficulty %.1f, %s", total, needs(rule.Min, rule.Max, total, tenths))
 			}
-			if rule.Cap != nil && total < rv.TotalTariff-1e-9 {
-				res.Detail += fmt.Sprintf(" with the cap (%.1f without)", rv.TotalTariff)
+			if rule.Cap != nil && total < all-1e-9 {
+				res.Detail += fmt.Sprintf(" with the cap (%.1f without)", all)
 			}
 		case Position:
 			p := rule.Position
@@ -448,18 +499,26 @@ func Evaluate(set Set, rv skills.RoutineValidation) []Result {
 				res.Short = "set routine differs at " + plural(len(res.Elements), "element", "elements") + " " + elementList(res.Elements)
 			}
 		case Separate:
-			res.Assigned = assign(rule.Each, routine)
+			res.Assigned = assign(rule.Each, rv)
 			var missing []string
+			var by []int
 			for k, e := range res.Assigned {
 				if e == 0 {
-					missing = append(missing, DescribeMatcher(rule.Each[k]))
+					missing = append(missing, describeRequirement(rule.Each[k]))
+				} else {
+					by = append(by, e)
 				}
 			}
-			res.Passed = len(missing) == 0
-			if res.Passed {
-				res.Detail = "by " + plural(len(res.Assigned), "element", "elements") + " " + elementList(res.Assigned)
-			} else {
+			res.Passed = len(missing) == 0 || rule.Min != nil && float64(len(by)) >= *rule.Min
+			switch {
+			case len(missing) == 0:
+				res.Detail = "by " + plural(len(by), "element", "elements") + " " + elementList(by)
+			case rule.Min == nil:
 				res.Detail = "missing: " + strings.Join(missing, "; ")
+			case len(by) == 0:
+				res.Detail = "found none"
+			default:
+				res.Detail = fmt.Sprintf("%d of the %d, by %s %s; not: %s", len(by), len(rule.Each), plural(len(by), "element", "elements"), elementList(by), strings.Join(missing, "; "))
 			}
 		case Includes:
 			for _, option := range rule.Options {
@@ -554,9 +613,19 @@ func Vague(s Set) []string {
 // those meeting a separate rule's requirements, those making up an includes
 // rule's option, and those matching a rule requiring at least one such
 // element, while it's met (six somersaults for "1 or 2 somersault skills"
-// aren't ticked). The tariff sheet ticks them.
-func RequiredElements(set Set, results []Result) map[int]bool {
+// aren't ticked). The tariff sheet ticks them. Where a separate rule says what
+// every element of the routine is, ticking them all would say nothing: the
+// ones that score are ticked, if only some do.
+func RequiredElements(set Set, results []Result, rv skills.RoutineValidation) map[int]bool {
 	required := map[int]bool{}
+	if rv.ScoredElements > 0 && slices.ContainsFunc(set.Rules, func(r Rule) bool { return r.Type == Separate && len(r.Each) >= skills.RoutineLength }) {
+		for i, sv := range rv.Skills {
+			if sv.Counted {
+				required[i+1] = true
+			}
+		}
+		return required
+	}
 	for _, res := range results {
 		rule := set.Rules[res.Rule]
 		if rule.Type == Count && rule.Min != nil && *rule.Min >= 1 && res.Passed {
@@ -578,12 +647,13 @@ func RequiredElements(set Set, results []Result) map[int]bool {
 	return required
 }
 
-// cappedDifficulty is the counted difficulty with each element counting at
-// most limit.
-func cappedDifficulty(rv skills.RoutineValidation, limit float64) float64 {
+// countedDifficulty is the counted difficulty with each element counting at
+// most limit; whole adds those that would count but aren't among the elements
+// that score.
+func countedDifficulty(rv skills.RoutineValidation, whole bool, limit float64) float64 {
 	total := 0.0
 	for _, sv := range rv.Skills {
-		if sv.Counted {
+		if sv.Counted || whole && sv.Unscored {
 			total += min(sv.Skill.Tariff, limit)
 		}
 	}
@@ -613,13 +683,21 @@ func matchesAt(option []Matcher, routine []skills.TrampolineSkill, start int) bo
 // assign finds a different element for each requirement, as many as possible
 // (a maximum bipartite matching, so an element that could meet two
 // requirements is used where it's needed most). It returns, per requirement,
-// the element (1-based) meeting it, or 0.
-func assign(reqs []Matcher, routine []skills.TrampolineSkill) []int {
-	owner := make([]int, len(routine)) // requirement index + 1 using each element, 0 if free
+// the element (1-based) meeting it, or 0. Where only some elements score, one
+// saying its element Scores is met only by those.
+func assign(reqs []Matcher, rv skills.RoutineValidation) []int {
+	return match(len(reqs), len(rv.Skills), func(req, e int) bool {
+		return reqs[req].Matches(rv.Skills[e].Skill) && (!reqs[req].Scores || rv.ScoredElements == 0 || rv.Skills[e].Counted)
+	})
+}
+
+// match is assign, with fits saying whether an element meets a requirement.
+func match(reqs, elements int, fits func(req, e int) bool) []int {
+	owner := make([]int, elements) // requirement index + 1 using each element, 0 if free
 	var try func(req int, seen []bool) bool
 	try = func(req int, seen []bool) bool {
-		for e, s := range routine {
-			if seen[e] || !reqs[req].Matches(s) {
+		for e := range elements {
+			if seen[e] || !fits(req, e) {
 				continue
 			}
 			seen[e] = true
@@ -631,9 +709,9 @@ func assign(reqs []Matcher, routine []skills.TrampolineSkill) []int {
 		return false
 	}
 	for req := range reqs {
-		try(req, make([]bool, len(routine)))
+		try(req, make([]bool, elements))
 	}
-	assigned := make([]int, len(reqs))
+	assigned := make([]int, reqs)
 	for e, o := range owner {
 		if o > 0 {
 			assigned[o-1] = e + 1

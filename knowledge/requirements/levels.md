@@ -55,7 +55,8 @@ ranked against each other.
 
 | Group | Levels |
 |---|---|
-| [ISTO](isto.md) | Novice, Intermediate, Intervanced, Advanced (Set A or B, then a voluntary), Elite and Elite-Pro (both exercises the same), Disability L1–L4 (set routine, then a voluntary) |
+| [ISTO 2027](isto-2027.md) | Levels 1–4 (Set A or B, then a voluntary), Levels 5–7 (a set made to requirements, two of it carrying over, then a voluntary), Disability Levels 1–3 (both exercises the same) |
+| [ISTO 2025](isto.md), an archive | Novice, Intermediate, Intervanced, Advanced (Set A or B, then a voluntary), Elite and Elite-Pro (both exercises the same), Disability L1–L4 (set routine, then a voluntary) |
 | [BUCS](bucs.md) | FIG Level (both exercises the same), L1–L2 (voluntary, voluntary), L3–L7 and Disability L1–L2 (set routine option 1 or 2, then a voluntary) |
 | [FIG age groups](fig.md) | AG1, AG2 & Junior, AG3 (two elements carry over) |
 | [BG national](bg-national.md) | 10, 11–12, 13–14 & 15–16, 17–21 (two elements carry over) |
@@ -74,8 +75,9 @@ mode (Routines | Levels at the top of the Routine Builder):
   one keeps its routines. **Share** shares it by link, with its voluntaries'
   routines ([sharing](../features/sharing.md)).
 - The level's tabs sit above its columns: BUCS L7 is **Set 1 · Set 2 ·
-  Voluntary**, FIG AG1 **1st voluntary · 2nd voluntary**, BG Club L1 just the
-  set routine. **Side by side with** shows a second tab beside the open one; a
+  Voluntary**, FIG AG1 **1st voluntary · 2nd voluntary**, ISTO Level 6 **Set ·
+  Voluntary** (a set the gymnast makes up: requirements named "… · set"), BG
+  Club L1 just the set routine. **Side by side with** shows a second tab beside the open one; a
   new entry opens its first tab beside the other exercise (Set 1 beside the
   Voluntary). On a phone only the open tab shows.
 - A **set routine** tab is the set as prescribed, read-only (`/routine` with

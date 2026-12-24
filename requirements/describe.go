@@ -24,19 +24,30 @@ func Describe(r Rule) string {
 		}
 		return countPhrase(r.Min, r.Max) + ": " + DescribeMatcher(*r.Match)
 	case Linked:
+		row := fmt.Sprintf("at most %d in a row", r.Row)
+		switch {
+		case r.Row > 0 && r.Min == nil && r.Max == nil:
+			return Capitalise(row) + ": " + DescribeMatcher(*r.Match)
+		case r.Row > 0:
+			return linkedPhrase(r.Min, r.Max) + ", " + row + ": " + DescribeMatcher(*r.Match)
+		}
 		return linkedPhrase(r.Min, r.Max) + ", one straight after another: " + DescribeMatcher(*r.Match)
 	case Every:
 		return "Every element: " + DescribeMatcher(*r.Match)
 	case Elements:
 		return capitalise(bounds(r.Min, r.Max, wholeNumber, "elements"))
 	case Difficulty:
+		of := "Difficulty "
+		if r.Whole {
+			of = "Difficulty of the whole routine "
+		}
 		switch {
 		case r.Cap == nil:
-			return "Difficulty " + bounds(r.Min, r.Max, tenths, "")
+			return of + bounds(r.Min, r.Max, tenths, "")
 		case r.Min == nil && r.Max == nil:
 			return "Each element's difficulty counts at most " + tenths(*r.Cap)
 		}
-		return "Difficulty " + bounds(r.Min, r.Max, tenths, "") + ", each element counting at most " + tenths(*r.Cap)
+		return of + bounds(r.Min, r.Max, tenths, "") + ", each element counting at most " + tenths(*r.Cap)
 	case Position:
 		return fmt.Sprintf("Element %d: %s", r.Position, DescribeMatcher(*r.Match))
 	case Sequence:
@@ -50,7 +61,10 @@ func Describe(r Rule) string {
 	case Separate:
 		parts := make([]string, len(r.Each))
 		for i, m := range r.Each {
-			parts[i] = DescribeMatcher(m)
+			parts[i] = describeRequirement(m)
+		}
+		if r.Min != nil && *r.Min < float64(len(r.Each)) {
+			return fmt.Sprintf("At least %s of these, each by a different element: %s", wholeNumber(*r.Min), strings.Join(parts, "; "))
 		}
 		return "Each by a different element: " + strings.Join(parts, "; ")
 	case Different:
@@ -89,6 +103,15 @@ func DescribeMatcher(m Matcher) string {
 		return strings.Join(parts, ", or ")
 	}
 	return describeOne(m)
+}
+
+// describeRequirement is one of a separate rule's requirements in words, and
+// that its element is one that scores where it says so.
+func describeRequirement(m Matcher) string {
+	if m.Scores && strings.TrimSpace(m.Label) == "" {
+		return DescribeMatcher(m) + ", one that scores"
+	}
+	return DescribeMatcher(m)
 }
 
 // describeOne is one matcher in words, leaving its alternatives aside.

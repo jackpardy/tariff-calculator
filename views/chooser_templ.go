@@ -178,7 +178,7 @@ func chooserPanel(kind, side string, groups []chooserGroup) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if kind == chooseCheck {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " placeholder=\"Find requirements, e.g. BUCS L7 or novice\" aria-label=\"Find requirements\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " placeholder=\"Find requirements, e.g. ISTO Level 2 or BUCS L7\" aria-label=\"Find requirements\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -188,7 +188,7 @@ func chooserPanel(kind, side string, groups []chooserGroup) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if kind == chooseLevel {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " placeholder=\"Find a level, e.g. BUCS L7 or AG3\" aria-label=\"Find a level\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " placeholder=\"Find a level, e.g. ISTO Level 2 or AG3\" aria-label=\"Find a level\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

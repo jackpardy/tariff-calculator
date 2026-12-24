@@ -158,13 +158,14 @@ func TestRequiredElements(t *testing.T) {
 		{Type: Count, Match: &Matcher{Landing: []string{"seat"}}, Min: ptr(1.0)},
 		{Type: Count, Match: &Matcher{Rotation: &Range{Min: ptr(8)}}, Max: ptr(0.0)}, // a ban, not a requirement
 	}}
-	got := RequiredElements(set, Evaluate(set, skills.ValidateRoutine(sampleRoutine)))
+	rv := skills.ValidateRoutine(sampleRoutine)
+	got := RequiredElements(set, Evaluate(set, rv), rv)
 	if len(got) != 2 || !got[2] || !got[5] {
 		t.Errorf("RequiredElements = %v, want elements 2 and 5", got)
 	}
 	// A rule that fails (at most 0 backward) ticks none of its elements.
 	set.Rules[0].Max = ptr(0.0)
-	if got := RequiredElements(set, Evaluate(set, skills.ValidateRoutine(sampleRoutine))); len(got) != 1 || !got[5] {
+	if got := RequiredElements(set, Evaluate(set, rv), rv); len(got) != 1 || !got[5] {
 		t.Errorf("RequiredElements = %v, want element 5 only", got)
 	}
 }
@@ -331,6 +332,31 @@ func TestBuiltinSetRoutines(t *testing.T) {
 	routines["bucs-disability-l2-option-1"] = routines["bucs-l7-option-1"]
 	routines["bucs-disability-l2-option-2"] = routines["bg-club-l3"]
 	routines["isto-disability-l4-set"] = routines["bucs-l5-option-1"]
+	// ISTO 2027's.
+	for id, routine := range map[string][]skills.TrampolineSkill{
+		"l1-set-a": {c("backDrop"), c("backToFeet"), jump(skills.Straddle), c("halfTwist"), c("seatDrop"),
+			c("seatHalfToSeat"), c("seatHalfToFeet"), jump(skills.Tuck), c("fullTwist"), jump(skills.Pike)},
+		"l1-set-b": {jump(skills.Pike), c("fullTwist"), c("halfToSeat"), c("seatHalfToSeat"), c("seatToFeet"),
+			jump(skills.Straddle), c("halfTwist"), jump(skills.Tuck), c("frontDrop"), c("frontToFeet")},
+		"l2-set-a": {back(skills.Tuck), c("seatDrop"), c("seatHalfToFeet"), jump(skills.Pike), c("backDrop"),
+			c("backHalfToFeet"), jump(skills.Straddle), c("frontDrop"), c("frontToFeet"), c("fullTwist")},
+		"l2-set-b": {halfToFront, c("frontToFeet"), jump(skills.Tuck), c("fullTwist"), jump(skills.Straddle),
+			c("backDrop"), c("backToFeet"), c("halfTwist"), jump(skills.Pike), front(skills.Tuck)},
+		"l3-set-a": {back(skills.Pike), jump(skills.Pike), c("backDrop"), c("backHalfToFeet"), jump(skills.Tuck),
+			barani(skills.Tuck), c("halfToSeat"), c("seatHalfToFeet"), jump(skills.Straddle), front(skills.Tuck)},
+		"l3-set-b": {barani(skills.Pike), c("halfTwist"), jump(skills.Tuck), back(skills.Tuck), c("fullTwist"),
+			jump(skills.Straddle), c("frontDrop"), c("frontToFeet"), jump(skills.Pike), front(skills.Pike)},
+		"l4-set-a": {back(skills.Straight), barani(skills.Tuck), jump(skills.Straddle), barani(skills.Pike), jump(skills.Pike),
+			c("backToSeat"), c("seatHalfToFeet"), jump(skills.Tuck), c("crashDive"), c("backHalfToFeet")},
+		"l4-set-a-ball-out": {back(skills.Straight), barani(skills.Tuck), jump(skills.Straddle), barani(skills.Pike), jump(skills.Pike),
+			c("backToSeat"), c("seatHalfToFeet"), jump(skills.Tuck), c("crashDive"), c("ballOut")},
+		"l4-set-b": {c("lazyBack"), c("frontToFeet"), jump(skills.Straddle), barani(skills.Tuck), back(skills.Pike),
+			jump(skills.Tuck), back(skills.Tuck), c("fullTwist"), jump(skills.Pike), front(skills.Pike)},
+		"l4-set-b-cody": {c("lazyBack"), c("cody"), jump(skills.Straddle), barani(skills.Tuck), back(skills.Pike),
+			jump(skills.Tuck), back(skills.Tuck), c("fullTwist"), jump(skills.Pike), front(skills.Pike)},
+	} {
+		routines["isto-2027-"+id] = routine
+	}
 	for id, routine := range routines {
 		checkBuiltin(t, id, routine)
 	}
@@ -418,7 +444,8 @@ func TestSeparateRequirements(t *testing.T) {
 	}
 
 	set := Set{Format: Format, Name: "x", Rules: []Rule{{Type: Separate, Each: []Matcher{{FIG: "4 1 o"}, {Landing: []string{"seat"}}}}}}
-	if got := RequiredElements(set, Evaluate(set, skills.ValidateRoutine(sampleRoutine))); len(got) != 2 || !got[3] || !got[5] {
+	rv := skills.ValidateRoutine(sampleRoutine)
+	if got := RequiredElements(set, Evaluate(set, rv), rv); len(got) != 2 || !got[3] || !got[5] {
 		t.Errorf("RequiredElements = %v, want elements 3 and 5", got)
 	}
 }
@@ -548,8 +575,8 @@ func TestSetRoutineLoads(t *testing.T) {
 			}
 		}
 	}
-	if loaded != 32 {
-		t.Errorf("loaded %d set routines, want 32", loaded)
+	if loaded != 42 {
+		t.Errorf("loaded %d set routines, want 42", loaded)
 	}
 	if _, ok := SetRoutine(Set{Rules: []Rule{{Type: Different}}}); ok {
 		t.Errorf("a set without a set routine has nothing to load")

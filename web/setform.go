@@ -112,6 +112,7 @@ func parseSetForm(r *http.Request, extra ...requirements.Pick) (requirements.Set
 		Source:         strings.TrimSpace(r.FormValue("source")),
 		NoDifficulty:   r.FormValue("no_difficulty") != "",
 		RepeatsAllowed: r.FormValue("repeats_allowed") != "",
+		RepeatsOnce:    r.FormValue("repeats_allowed") != "" && r.FormValue("repeats_once") != "",
 		Rules:          []requirements.Rule{},
 	}
 	if n := intField("scored_elements"); n != nil {
@@ -143,6 +144,7 @@ func parseSetForm(r *http.Request, extra ...requirements.Pick) (requirements.Set
 				if label := strings.TrimSpace(r.FormValue(prefix + "label")); label != "" || requirements.PickIn(extra, m) == "" {
 					m.Label = label
 				}
+				m.Scores = r.FormValue(prefix+"scores") != ""
 				items = append(items, m)
 			}
 			rule.Each = items
@@ -164,6 +166,14 @@ func parseSetForm(r *http.Request, extra ...requirements.Pick) (requirements.Set
 		if rule.Type == requirements.Count || rule.Type == requirements.Linked || rule.Type == requirements.Elements || rule.Type == requirements.Difficulty {
 			rule.Min, rule.Max = floatField(p+"min"), floatField(p+"max")
 		}
+		switch rule.Type {
+		case requirements.Separate:
+			rule.Min = floatField(p + "min") // empty: all of them
+		case requirements.Linked:
+			if n := intField(p + "row"); n != nil {
+				rule.Row = *n
+			}
+		}
 		// Must include and must not include have no numbers to give.
 		one, none := 1.0, 0.0
 		switch kind {
@@ -174,6 +184,7 @@ func parseSetForm(r *http.Request, extra ...requirements.Pick) (requirements.Set
 		}
 		if rule.Type == requirements.Difficulty {
 			rule.Cap = floatField(p + "cap")
+			rule.Whole = r.FormValue(p+"whole") != ""
 		}
 		if rule.Type == requirements.Position {
 			if n := intField(p + "position"); n != nil {

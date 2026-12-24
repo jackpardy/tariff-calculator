@@ -69,10 +69,10 @@ templ chooserPanel(kind, side string, groups []chooserGroup) {
 			{ searchTyped... }
 			x-model="chooser.q"
 			if kind == chooseCheck {
-				placeholder="Find requirements, e.g. BUCS L7 or novice"
+				placeholder="Find requirements, e.g. ISTO Level 2 or BUCS L7"
 				aria-label="Find requirements"
 			} else if kind == chooseLevel {
-				placeholder="Find a level, e.g. BUCS L7 or AG3"
+				placeholder="Find a level, e.g. ISTO Level 2 or AG3"
 				aria-label="Find a level"
 			} else {
 				placeholder="Find a set routine, e.g. BG Club L2"

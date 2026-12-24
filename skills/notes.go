@@ -44,7 +44,7 @@ func elementNote(i int, label string) string {
 	switch label {
 	case "Duplicate (Counts Once)":
 		return "is repeated later, so its difficulty counts once"
-	case "Duplicate":
+	case "Duplicate", AllowedRepeat:
 		return "repeats an earlier element, so its difficulty doesn't count again"
 	case "Can't Repeat: Scored In 1st Exercise":
 		return "scored difficulty in the first exercise, so it doesn't count again"
@@ -66,6 +66,23 @@ func elementNote(i int, label string) string {
 		return "is past the tenth, so its difficulty doesn't count"
 	}
 	return strings.ToLower(label)
+}
+
+// OnlyNote says a validation label tells something worth knowing that isn't
+// a problem: the first of a repeated element, which counts, and a repeat
+// where they're allowed.
+func OnlyNote(label string) bool {
+	return label == "Duplicate (Counts Once)" || label == AllowedRepeat
+}
+
+// OnlyNotes says it of a whole message, its labels joined by " / ".
+func OnlyNotes(message string) bool {
+	for _, label := range strings.Split(message, " / ") {
+		if !OnlyNote(label) {
+			return false
+		}
+	}
+	return true
 }
 
 // positionWord is a body position's name, as a sentence says it.
@@ -148,9 +165,10 @@ func RoutineNoteList(messages []string) []Note {
 			switch {
 			case label == "Skill >10 (No Tariff)":
 				past = append(past, i)
-			case label == "Duplicate (Counts Once)":
+			case OnlyNote(label):
 				// The first of a repeat counts: not a problem. The later one
-				// says it repeats (or, repeated only after the end, nothing does).
+				// says it repeats (or, repeated only after the end, nothing
+				// does), unless repeats are allowed.
 			default:
 				kept = append(kept, label)
 			}

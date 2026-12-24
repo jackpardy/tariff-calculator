@@ -701,8 +701,13 @@ type RoutineValidation struct {
 	InterruptedAt         int  // index of the skill that interrupts the routine, or -1
 	ScoredElements        int  // how many elements score difficulty, if limited (ValidateOptions.ScoredElements)
 	ScoringChosen         bool // the coach chose which elements score (Scores), rather than the highest
+	ScoringFitted         bool // the requirements chose which score (ValidateOptions.Scoring), and they aren't simply the highest
 	ScoringOverChosen     int  // how many more elements are marked to score than may
 }
+
+// AllowedRepeat is an element's message where repeats are allowed but score
+// once (ValidateOptions.RepeatsOnce): a note, not a problem.
+const AllowedRepeat = "Repeat (No Tariff)"
 
 // RoutineLength is the number of elements in an exercise (CoP §4.1).
 const RoutineLength = 10
@@ -730,9 +735,15 @@ type ValidateOptions struct {
 	// AllowRepeats treats a repeated element as any other: not flagged, and
 	// its tariff counted. Set routines may repeat elements.
 	AllowRepeats bool
+	// RepeatsOnce allows a repeated element too, but its tariff counts only
+	// the first time (ISTO's disability levels). AllowRepeats goes before it.
+	RepeatsOnce bool
 	// ScoredElements, if more than 0, is how many elements score difficulty,
 	// e.g. 2 in an AG3 first exercise: the highest-tariff ones that count.
 	ScoredElements int
+	// Scoring, if any, are the elements (from 0) that score, rather than the
+	// highest, when the coach hasn't chosen: those the requirements let score.
+	Scoring []int
 	// ScoredEarlier are the elements whose difficulty carries over from the
 	// first exercise (when only some elements score there, as in AG3). They
 	// can't be repeated in the second: a repeat is flagged and not counted.
@@ -767,7 +778,7 @@ func ValidateRoutineWith(routine []TrampolineSkill, opts ValidateOptions) Routin
 		for j := 0; j < i && !opts.AllowRepeats && !s.IsStraightJump(); j++ {
 			if res.Skills[i].Skill.Equal(&res.Skills[j].Skill) {
 				isCurrentSkillDuplicate = true
-				res.HasDuplicates = true
+				res.HasDuplicates = res.HasDuplicates || !opts.RepeatsOnce
 				if _, marked := duplicateMap[j]; !marked {
 					res.Skills[j].IsDuplicate = true
 					duplicateMap[j] = true
@@ -778,7 +789,11 @@ func ValidateRoutineWith(routine []TrampolineSkill, opts ValidateOptions) Routin
 					}
 				}
 				res.Skills[i].IsDuplicate = true
-				msgs = append(msgs, "Duplicate")
+				if opts.RepeatsOnce {
+					msgs = append(msgs, AllowedRepeat)
+				} else {
+					msgs = append(msgs, "Duplicate")
+				}
 				break
 			}
 		}
@@ -866,15 +881,16 @@ func ValidateRoutineWith(routine []TrampolineSkill, opts ValidateOptions) Routin
 	}
 
 	if opts.ScoredElements > 0 {
-		scoreOnly(&res, opts.ScoredElements)
+		scoreOnly(&res, opts.ScoredElements, opts.Scoring)
 	}
 	return res
 }
 
 // scoreOnly keeps n counted elements as the ones that score difficulty: those
 // the coach marked (Scores), the first n of them in order, or if none are
-// marked, the highest-tariff ones (the earlier on a tie). The rest are unscored.
-func scoreOnly(res *RoutineValidation, n int) {
+// marked, those in fitted (from 0), or with none of those the highest-tariff
+// ones (the earlier on a tie). The rest are unscored.
+func scoreOnly(res *RoutineValidation, n int, fitted []int) {
 	res.ScoredElements = n
 	var counted, chosen []int
 	for i, sv := range res.Skills {
@@ -899,6 +915,19 @@ func scoreOnly(res *RoutineValidation, n int) {
 		slices.SortStableFunc(counted, func(a, b int) int {
 			return cmp.Compare(res.Skills[b].Skill.Tariff, res.Skills[a].Skill.Tariff)
 		})
+		if len(fitted) > 0 {
+			highest := slices.Clone(counted[:min(n, len(counted))])
+			slices.SortStableFunc(counted, func(a, b int) int {
+				switch inA, inB := slices.Contains(fitted, a), slices.Contains(fitted, b); {
+				case inA && !inB:
+					return -1
+				case inB && !inA:
+					return 1
+				}
+				return 0
+			})
+			res.ScoringFitted = slices.ContainsFunc(counted[:min(n, len(counted))], func(i int) bool { return !slices.Contains(highest, i) })
+		}
 	}
 	res.TotalTariff = 0
 	for rank, i := range counted {

@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "name": "ISTO Level 6 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff 5.3 to 7.1, at least 9 with 270° or more of somersault, at most 2 with 630° or more. At least 2 of ISTO's 4 criteria, each by a different skill; ISTO gives a 0.3 bonus for all 4, which the app doesn't add. At most 720° of somersault, as in the set: the app's reading, as the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 5.3,
+      "max": 7.1
+    },
+    {
+      "type": "count",
+      "label": "At least 9 elements with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "min": 9
+    },
+    {
+      "type": "count",
+      "label": "At most 2 elements with 630° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 7
+        }
+      },
+      "max": 2
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 720° in a skill",
+      "match": {
+        "rotation": {
+          "min": 9
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "At most 720° of twist in skills up to 630° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3,
+          "max": 7
+        },
+        "twist": {
+          "min": 5
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "At most 180° of twist in skills over 630° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 8
+        },
+        "twist": {
+          "min": 2
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "separate",
+      "label": "At least 2 of the 4 criteria, each by a different skill (all 4 earn a 0.3 bonus)",
+      "min": 2,
+      "each": [
+        {
+          "label": "270° or more of somersault to front or back",
+          "rotation": {
+            "min": 3
+          },
+          "landing": [
+            "front",
+            "back"
+          ]
+        },
+        {
+          "label": "450° or more from front or back",
+          "rotation": {
+            "min": 5
+          },
+          "takeoff": [
+            "front",
+            "back"
+          ]
+        },
+        {
+          "label": "360° or more of somersault with 360° or more of twist",
+          "rotation": {
+            "min": 4
+          },
+          "twist": {
+            "min": 2
+          }
+        },
+        {
+          "label": "720° of somersault from feet",
+          "rotation": {
+            "min": 8,
+            "max": 8
+          },
+          "takeoff": [
+            "feet"
+          ]
+        }
+      ]
+    }
+  ]
+}

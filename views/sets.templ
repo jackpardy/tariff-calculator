@@ -593,6 +593,12 @@ templ SetEditor(e SetEditorData) {
 				<input type="checkbox" name="repeats_allowed" value="1" checked?={ e.Set.RepeatsAllowed }/>
 				Elements may be repeated
 			</label>
+			if e.Set.RepeatsAllowed {
+				<label class="checkbox">
+					<input type="checkbox" name="repeats_once" value="1" checked?={ e.Set.RepeatsOnce }/>
+					A repeat's difficulty counts only once
+				</label>
+			}
 			<label class="scored-elements">
 				Only
 				<input class="input is-small scored-input" type="number" inputmode="numeric" min="0" max="10" name="scored_elements" value={ scoredText(e.Set.ScoredElements) } placeholder="all"/>
@@ -757,10 +763,11 @@ templ ruleBody(e *SetEditorData, i int, rule requirements.Rule, p, kind string) 
 					@matcherFields(e, p+"m.", rule.Match, "Skills that count")
 			}
 		case requirements.Linked:
-			<p class="matcher-hint mb-2">Counts pairs of these elements performed one straight after another, e.g. linked somersaults. Three in a row are two pairs.</p>
+			<p class="matcher-hint mb-2">Counts pairs of these elements performed one straight after another, e.g. linked somersaults. Three in a row are two pairs: for "two in a row, up to twice", allow at most 2 pairs and at most 2 in a row.</p>
 			<div class="rule-grid">
 				@numberField(p+"min", "At least (pairs)", floatText(rule.Min), "1")
 				@numberField(p+"max", "At most (0 = none linked)", floatText(rule.Max), "1")
+				@numberField(p+"row", "Most in a row (optional)", scoredText(rule.Row), "1")
 			</div>
 			@matcherFields(e, p+"m.", rule.Match, "Skills that count")
 		case requirements.Every:
@@ -776,6 +783,13 @@ templ ruleBody(e *SetEditorData, i int, rule requirements.Rule, p, kind string) 
 				@numberField(p+"max", "At most", floatText(rule.Max), "0.1")
 				@numberField(p+"cap", "Each element counts at most", floatText(rule.Cap), "0.1")
 			</div>
+			// Only where some elements don't score does the whole routine differ.
+			if e.Set.ScoredElements > 0 || rule.Whole {
+				<label class="checkbox is-size-7">
+					<input type="checkbox" name={ p + "whole" } value="1" checked?={ rule.Whole }/>
+					Add up the whole routine, not only the elements that score
+				</label>
+			}
 		case requirements.Position:
 			<div class="rule-grid">
 				@numberField(p+"position", "Element number", strconv.Itoa(rule.Position), "1")
@@ -797,8 +811,20 @@ templ ruleBody(e *SetEditorData, i int, rule requirements.Rule, p, kind string) 
 		case requirements.Separate:
 			<p class="matcher-hint mb-2">Each requirement must be met by a different element, as with the starred (*) elements on a competition card.</p>
 			<input type="hidden" name={ p + "seq" } value={ strconv.Itoa(len(rule.Each)) }/>
+			if len(rule.Each) > 1 || rule.Min != nil {
+				<div class="rule-grid">
+					@numberField(p+"min", "At least (empty: all of them)", floatText(rule.Min), "1")
+				</div>
+			}
 			for j, m := range rule.Each {
 				@itemFields(e, fmt.Sprintf("%ss%d.", p, j), &m, fmt.Sprintf("Requirement %d", j+1), "e.g. Landing on the front")
+				// Where only some elements score, whether this one is one of them.
+				if e.Set.ScoredElements > 0 || m.Scores {
+					<label class="checkbox is-size-7 mb-2">
+						<input type="checkbox" name={ fmt.Sprintf("%ss%d.scores", p, j) } value="1" checked?={ m.Scores }/>
+						Its element is one that scores difficulty
+					</label>
+				}
 				<div class="buttons are-small">
 					@editorAction(e, fmt.Sprintf("Remove requirement %d", j+1), fmt.Sprintf("delete-element:%d:%d", i, j), len(rule.Each) == 1)
 				</div>
@@ -1046,7 +1072,7 @@ func describeSafely(r requirements.Rule) string {
 	if r.Type == requirements.Count && r.Min == nil && r.Max == nil {
 		return "Elements that must (or mustn't) appear: give a minimum or maximum"
 	}
-	if r.Type == requirements.Linked && r.Min == nil && r.Max == nil {
+	if r.Type == requirements.Linked && r.Min == nil && r.Max == nil && r.Row == 0 {
 		return "Linked elements: give a minimum or maximum"
 	}
 	return requirements.Describe(r)

@@ -45,7 +45,12 @@ from what its [requirements](../requirements/framework.md#scoring) say:
 
 - `AllowRepeats`: repeats are neither flagged nor discounted. Used for
   [set routines](../requirements/set-routines.md).
+- `RepeatsOnce`: a repeat is allowed but its tariff isn't counted again. It's
+  noted "Repeat (No Tariff)", which isn't a problem (`skills.OnlyNote`). Used
+  for [ISTO 2027's Disability levels](../requirements/isto-2027.md).
 - `ScoredElements`: only *n* elements score difficulty.
+- `Scoring`: which elements those are, when the requirements say and the coach
+  hasn't chosen.
 - `ScoredEarlier`: elements whose difficulty carried over from the first
   exercise. They can't be repeated: a repeat (by the §14 definition) is marked
   `ScoredEarlier`, flagged "Can't Repeat: Scored In 1st Exercise" and not
@@ -59,7 +64,10 @@ With `ScoredElements` = *n* (for example 2 in a FIG AG3 or BG 17–21 first
 exercise), the counted elements that score are:
 
 1. those the coach marked with `Scores`, the first *n* of them in order; or
-2. if none are marked, the *n* highest tariffs, taking the earlier one on a tie.
+2. if none are marked, the *n* highest tariffs, taking the earlier one on a
+   tie; or, where the requirements say which kind may score
+   ([ISTO Levels 6 and 7](../requirements/isto-2027.md#the-sets-of-levels-5-to-7)),
+   the highest that leave the most of them met (`Scoring`).
 
 The rest are marked `Unscored`. `ScoringOverChosen` reports how many more are
 marked than may score.

@@ -1,0 +1,228 @@
+{
+  "format": 1,
+  "name": "ISTO Level 4 · Set B with the cody",
+  "description": "Set routine. Its tariff, 3.7, is for information: difficulty isn't scored. Set B with a cody (T) in place of going to feet. ISTO gives a 0.3 bonus for the cody, which isn't mandatory; the app doesn't add it.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "sequence",
+      "sequence": [
+        {
+          "label": "¾ Back S/S (S)",
+          "rotation": {
+            "min": 3,
+            "max": 3
+          },
+          "direction": "backward",
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "straight"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "front"
+          ],
+          "fig": "(3 - /)"
+        },
+        {
+          "label": "Cody (T)",
+          "rotation": {
+            "min": 5,
+            "max": 5
+          },
+          "direction": "backward",
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck"
+          ],
+          "takeoff": [
+            "front"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(5 - o)"
+        },
+        {
+          "label": "Straddle Jump",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "straddle"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(v)"
+        },
+        {
+          "label": "Barani (T)",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "direction": "forward",
+          "twist": {
+            "min": 1,
+            "max": 1
+          },
+          "shapes": [
+            "tuck"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(4 1 o)"
+        },
+        {
+          "label": "Back S/S (P)",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "direction": "backward",
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "pike"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(4 - <)"
+        },
+        {
+          "label": "Tuck Jump",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(o)"
+        },
+        {
+          "label": "Back S/S (T)",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "direction": "backward",
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(4 - o)"
+        },
+        {
+          "label": "Full Twist Jump",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 2,
+            "max": 2
+          },
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(0 2)"
+        },
+        {
+          "label": "Pike Jump",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "pike"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(<)"
+        },
+        {
+          "label": "Front S/S (P)",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "direction": "forward",
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "pike"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "fig": "(4 - <)"
+        }
+      ]
+    }
+  ],
+  "no_difficulty": true,
+  "repeats_allowed": true
+}

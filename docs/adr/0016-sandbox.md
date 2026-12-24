@@ -4,7 +4,8 @@
   (2026-10-21), alongside club roles (ADR 0015), with the deviations in
   "As built" at the end; live at sandbox.tariff.pardy.ie since 2026-10-22.
   Decision 7 is not built
-- **Date:** 2026-10-21
+- **Date:** 2026-10-21 (since 2026-12-24 its levels are ISTO's 2027 ones,
+  [ISTO 2027](../../knowledge/requirements/isto-2027.md), where this says 2025)
 - **Deciders:** jackpardy (solo maintainer)
 
 ## Context

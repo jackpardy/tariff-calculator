@@ -59,6 +59,7 @@ be copied there (`/?fromSet=<ref>`) to make one's own.
 
 | Source | Set routines |
 |---|---|
-| [ISTO](isto.md) | Novice–Advanced first exercises (Set A or B), Disability L1–L4 |
+| [ISTO 2027](isto-2027.md) | Levels 1–4 first exercises (Set A or B; Level 4's also with a bonus skill) |
+| [ISTO 2025](isto.md) | Novice–Advanced first exercises (Set A or B), Disability L1–L4 |
 | [BUCS](bucs.md) | L3–L7 and Disability L1–L2 first exercises, two options each |
 | [BG club & regional](bg-regional.md) | Club L1–L3 (both exercises), Regional L1–L3 first exercises |

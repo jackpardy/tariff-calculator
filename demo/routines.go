@@ -109,10 +109,56 @@ func walk(rng *rand.Rand, n int, somersaults, doubles float64, limit int) []skil
 var style = map[string][3]float64{
 	"BUCS L1": {0.95, 0.5, 0}, "BUCS L2": {0.9, 0.15, 0}, "BUCS L3": {0.75, 0, 0},
 	"BUCS L4": {0.55, 0, 0}, "BUCS L5": {0.2, 0, 0}, "BUCS L6": {0.1, 0, 0}, "BUCS L7": {0, 0, 1},
-	// ISTO 2025's, for the sandbox: up to Advanced no rotation over 360°
-	// (Novice none), as their voluntaries allow.
-	"ISTO Novice": {0, 0, 1}, "ISTO Intermediate": {0.35, 0, 4}, "ISTO Intervanced": {0.75, 0, 4},
-	"ISTO Advanced": {0.75, 0, 4}, "ISTO Elite": {0.9, 0.15, 0}, "ISTO Elite-Pro": {0.95, 0.7, 0},
+	// ISTO 2027's, for the sandbox: to Level 3 no rotation over 360° (Level
+	// 1 no somersaults, where one of 270° is allowed), as their voluntaries
+	// allow.
+	"ISTO Level 1": {0, 0, 1}, "ISTO Level 2": {0.2, 0, 4}, "ISTO Level 3": {0.45, 0, 4}, "ISTO Level 4": {0.7, 0, 5},
+	"ISTO Level 5": {0.85, 0, 5}, "ISTO Level 6": {1, 0.15, 0}, "ISTO Level 7": {1, 0.4, 0},
+}
+
+// setBlocks are what a set at ISTO 2027's Levels 5 to 7 is made of, whose
+// ten requirements a random routine all but never meets: so many different
+// ones from each list, in any order. Each is a skill, or two that go
+// together, by their keys in the catalogue and a shape where it has several.
+var setBlocks = func() map[string][]blocks {
+	plain := []string{"front.T", "front.P", "backSomersault.T", "backSomersault.P", "backSomersault.S"}
+	half := []string{"barani.T", "barani.P", "barani.S"}
+	jumps := []string{"shapeJump.T", "shapeJump.P", "shapeJump.V", "halfTwist", "fullTwist"}
+	link := []string{"crashDive ballOut", "crashDive baraniBallOut", "lazyBack cody"}
+	doubles := []string{"doubleBack.T", "doubleBack.P", "halfOut.T", "halfOut.P"}
+	return map[string][]blocks{
+		"ISTO Level 5": {{3, plain}, {3, half}, {2, jumps}, {1, link}},
+		"ISTO Level 6": {{3, plain}, {4, append([]string{"fullBack", "rudi"}, half...)}, {1, jumps}, {1, append([]string{"doubleBack.T halfOut.T"}, link...)}},
+		"ISTO Level 7": {{6, append(append([]string{"fullBack", "rudi"}, half...), plain...)}, {1, link}, {2, append([]string{"doubleFullBack"}, doubles...)}},
+	}
+}()
+
+// blocks are n different ones from a list.
+type blocks struct {
+	n    int
+	from []string
+}
+
+// build is a random routine made of blocks, in a random order.
+func build(rng *rand.Rand, made []blocks) []skills.TrampolineSkill {
+	var chosen []string
+	for _, b := range made {
+		for _, i := range rng.Perm(len(b.from))[:b.n] {
+			chosen = append(chosen, b.from[i])
+		}
+	}
+	rng.Shuffle(len(chosen), func(i, j int) { chosen[i], chosen[j] = chosen[j], chosen[i] })
+	var out []skills.TrampolineSkill
+	for _, key := range strings.Fields(strings.Join(chosen, " ")) {
+		key, shape, _ := strings.Cut(key, ".")
+		s := skills.CommonSkills[key]
+		if shape != "" {
+			s.Shape = map[string]skills.Shape{"T": skills.Tuck, "P": skills.Pike, "S": skills.Straight, "V": skills.Straddle}[shape]
+		}
+		s.Tariff, s.Name = s.SetTariff(), skills.FindCommonSkillName(s)
+		out = append(out, s)
+	}
+	return out
 }
 
 // voluntaries finds up to n voluntaries for a level's exercise that pass
@@ -121,7 +167,12 @@ func voluntaries(c competitions.Competition, level string, exercise int, options
 	var out []string
 	st := style[level]
 	for range tries {
-		routine := walk(rng, 10, st[0], st[1], int(st[2]))
+		var routine []skills.TrampolineSkill
+		if made := setBlocks[level]; made != nil && exercise == 0 {
+			routine = build(rng, made)
+		} else {
+			routine = walk(rng, 10, st[0], st[1], int(st[2]))
+		}
 		if routine == nil {
 			continue
 		}

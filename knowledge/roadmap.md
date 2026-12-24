@@ -61,10 +61,9 @@ on real phones what hasn't been
 
 # Next: before ISTO's entries open
 
-1. **ISTO's 2027 levels.** Its routines arrived on 2026-12-23. How they've been
-   read is with the owner to check, with [three questions](open-questions.md#istos-2027-levels);
-   then they're built in as the first group, and 2025's stay as an archive,
-   labelled by year. The demo, the sandbox and the guides move to 2027's.
+1. **Check ISTO's 2027 levels with ISTO.** They're [built in](requirements/isto-2027.md)
+   as the maintainer reads the info pack; [three things it doesn't say](open-questions.md#istos-2027-levels)
+   are ISTO's to answer. The live sandbox has 2025's until it's reset.
 2. **Switch feedback from Full to Light** on the maintainer's page, before real
    entries open ([deploy](operations/deploy.md#notifications)): the owner's.
 3. **BUCS's and British Gymnastics' rules** reviewed for the new season, from
@@ -206,6 +205,7 @@ Dates are when built, where known.
 
 ## Requirements and levels
 
+- [ISTO's 2027 levels](requirements/isto-2027.md), 1 to 7 and Disability 1 to 3, with 2025's kept as an archive (2026-12-24).
 - [A skill picked in the rule editor, and rule kinds named by what they mean](requirements/framework.md#the-editor) (2026-10-15).
 - [Requirements and levels kept with the person](features/competitions/members.md#requirements-on-your-page) ([ADR 0013](../docs/adr/0013-requirements-with-the-person.md), 2026-10-15).
 - [Club levels](features/competitions/clubs.md#club-levels) edited on the club page, starting from a set routine (2026-10-15, 2026-10-16).

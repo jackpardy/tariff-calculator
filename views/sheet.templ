@@ -159,9 +159,9 @@ templ TariffSheet(rv skills.RoutineValidation, required map[int]bool, checks Che
 			Difficulty per FIG TRA Code of Points 2025-2028 §17.
 			if checks.ScoreDifficulty && rv.ScoredElements > 0 {
 				if rv.ScoredElements == 1 {
-					Only the highest-scoring element scores difficulty; it has a value.
+					Only one element scores difficulty: the one with a value.
 				} else {
-					Only the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements score difficulty; they have values.
+					Only { strconv.Itoa(rv.ScoredElements) } elements score difficulty: those with values.
 				}
 			} else if checks.ScoreDifficulty {
 				Elements marked "not counted" do not add to the total.
