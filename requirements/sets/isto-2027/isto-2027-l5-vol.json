@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "name": "ISTO Level 5 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff 4.0 to 5.7, 7 or 8 skills with 270° or more of somersault, at most 450° of somersault and 540° of twist in a skill.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 4.0,
+      "max": 5.7
+    },
+    {
+      "type": "count",
+      "label": "7 or 8 elements with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "min": 7,
+      "max": 8
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 450° in a skill",
+      "match": {
+        "rotation": {
+          "min": 6
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "At most 540° of twist in somersault skills (270° or more)",
+      "match": {
+        "rotation": {
+          "min": 3
+        },
+        "twist": {
+          "min": 4
+        }
+      },
+      "max": 0
+    }
+  ]
+}

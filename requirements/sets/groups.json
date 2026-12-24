@@ -1,139 +1,136 @@
 [
   {
-    "dir": "isto",
-    "name": "ISTO, Irish Student Trampoline Open (2025)",
+    "dir": "isto-2027",
+    "name": "ISTO, Irish Student Trampoline Open (2027)",
     "sets": [
-      "isto-novice-set-a",
-      "isto-novice-set-b",
-      "isto-novice-vol",
-      "isto-intermediate-set-a",
-      "isto-intermediate-set-b",
-      "isto-intermediate-vol",
-      "isto-intervanced-set-a",
-      "isto-intervanced-set-b",
-      "isto-intervanced-vol",
-      "isto-advanced-set-a",
-      "isto-advanced-set-b",
-      "isto-advanced-vol",
-      "isto-elite",
-      "isto-elite-pro",
-      "isto-disability-l1-set",
-      "isto-disability-l1-vol",
-      "isto-disability-l2-set",
-      "isto-disability-l2-vol",
-      "isto-disability-l3-set",
-      "isto-disability-l3-vol",
-      "isto-disability-l4-set",
-      "isto-disability-l4-vol"
+      "isto-2027-l1-set-a",
+      "isto-2027-l1-set-b",
+      "isto-2027-l2-set-a",
+      "isto-2027-l2-set-b",
+      "isto-2027-l3-set-a",
+      "isto-2027-l3-set-b",
+      "isto-2027-l4-set-a",
+      "isto-2027-l4-set-a-ball-out",
+      "isto-2027-l4-set-b",
+      "isto-2027-l4-set-b-cody",
+      "isto-2027-l1-vol",
+      "isto-2027-l2-vol",
+      "isto-2027-l3-vol",
+      "isto-2027-l4-vol",
+      "isto-2027-l5-set",
+      "isto-2027-l5-vol",
+      "isto-2027-l6-set",
+      "isto-2027-l6-vol",
+      "isto-2027-l7-set",
+      "isto-2027-l7-vol",
+      "isto-2027-disability-l1",
+      "isto-2027-disability-l2",
+      "isto-2027-disability-l3"
     ],
     "levels": [
       {
-        "id": "isto-novice",
-        "name": "ISTO Novice",
+        "id": "isto-2027-l1",
+        "name": "ISTO Level 1",
         "first": [
-          "isto-novice-set-a",
-          "isto-novice-set-b"
+          "isto-2027-l1-set-a",
+          "isto-2027-l1-set-b"
         ],
         "second": [
-          "isto-novice-vol"
-        ],
-        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+          "isto-2027-l1-vol"
+        ]
       },
       {
-        "id": "isto-intermediate",
-        "name": "ISTO Intermediate",
+        "id": "isto-2027-l2",
+        "name": "ISTO Level 2",
         "first": [
-          "isto-intermediate-set-a",
-          "isto-intermediate-set-b"
+          "isto-2027-l2-set-a",
+          "isto-2027-l2-set-b"
         ],
         "second": [
-          "isto-intermediate-vol"
-        ],
-        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+          "isto-2027-l2-vol"
+        ]
       },
       {
-        "id": "isto-intervanced",
-        "name": "ISTO Intervanced",
+        "id": "isto-2027-l3",
+        "name": "ISTO Level 3",
         "first": [
-          "isto-intervanced-set-a",
-          "isto-intervanced-set-b"
+          "isto-2027-l3-set-a",
+          "isto-2027-l3-set-b"
         ],
         "second": [
-          "isto-intervanced-vol"
-        ],
-        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+          "isto-2027-l3-vol"
+        ]
       },
       {
-        "id": "isto-advanced",
-        "name": "ISTO Advanced",
+        "id": "isto-2027-l4",
+        "name": "ISTO Level 4",
         "first": [
-          "isto-advanced-set-a",
-          "isto-advanced-set-b"
+          "isto-2027-l4-set-a",
+          "isto-2027-l4-set-a-ball-out",
+          "isto-2027-l4-set-b",
+          "isto-2027-l4-set-b-cody"
         ],
         "second": [
-          "isto-advanced-vol"
+          "isto-2027-l4-vol"
         ],
-        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+        "description": "Each set also comes with a harder skill that ISTO gives a 0.3 bonus for."
       },
       {
-        "id": "isto-elite",
-        "name": "ISTO Elite",
+        "id": "isto-2027-l5",
+        "name": "ISTO Level 5",
         "first": [
-          "isto-elite"
-        ],
-        "description": "Two voluntary routines under the same rules; the higher-scoring one ranks."
-      },
-      {
-        "id": "isto-elite-pro",
-        "name": "ISTO Elite-Pro",
-        "first": [
-          "isto-elite-pro"
-        ],
-        "description": "Two voluntary routines under the same rules; the higher-scoring one ranks."
-      },
-      {
-        "id": "isto-disability-l1",
-        "name": "ISTO Disability Level 1",
-        "first": [
-          "isto-disability-l1-set"
+          "isto-2027-l5-set"
         ],
         "second": [
-          "isto-disability-l1-vol"
+          "isto-2027-l5-vol"
         ],
-        "description": "Band 1. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+        "description": "The set is 10 skills to ISTO's requirements, and 2 of them score difficulty."
       },
       {
-        "id": "isto-disability-l2",
-        "name": "ISTO Disability Level 2",
+        "id": "isto-2027-l6",
+        "name": "ISTO Level 6",
         "first": [
-          "isto-disability-l2-set"
+          "isto-2027-l6-set"
         ],
         "second": [
-          "isto-disability-l2-vol"
+          "isto-2027-l6-vol"
         ],
-        "description": "Band 1. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+        "description": "The set is 10 skills to ISTO's requirements, and 2 of them score difficulty."
       },
       {
-        "id": "isto-disability-l3",
-        "name": "ISTO Disability Level 3",
+        "id": "isto-2027-l7",
+        "name": "ISTO Level 7",
         "first": [
-          "isto-disability-l3-set"
+          "isto-2027-l7-set"
         ],
         "second": [
-          "isto-disability-l3-vol"
+          "isto-2027-l7-vol"
         ],
-        "description": "Band 2. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+        "description": "The set is 10 skills to ISTO's requirements, and 2 of them score difficulty."
       },
       {
-        "id": "isto-disability-l4",
-        "name": "ISTO Disability Level 4",
+        "id": "isto-2027-disability-l1",
+        "name": "ISTO Disability Level 1 (2027)",
         "first": [
-          "isto-disability-l4-set"
+          "isto-2027-disability-l1"
         ],
-        "second": [
-          "isto-disability-l4-vol"
+        "description": "Two voluntary routines under the same rules, suited to the competitor."
+      },
+      {
+        "id": "isto-2027-disability-l2",
+        "name": "ISTO Disability Level 2 (2027)",
+        "first": [
+          "isto-2027-disability-l2"
         ],
-        "description": "Band 2. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+        "description": "Two voluntary routines under the same rules, suited to the competitor."
+      },
+      {
+        "id": "isto-2027-disability-l3",
+        "name": "ISTO Disability Level 3 (2027)",
+        "first": [
+          "isto-2027-disability-l3"
+        ],
+        "description": "Two voluntary routines under the same rules, suited to the competitor."
       }
     ]
   },
@@ -527,6 +524,144 @@
         "second": [
           "bg-regional-l4-17-second"
         ]
+      }
+    ]
+  },
+  {
+    "dir": "isto",
+    "name": "ISTO, Irish Student Trampoline Open (2025, archive)",
+    "sets": [
+      "isto-novice-set-a",
+      "isto-novice-set-b",
+      "isto-novice-vol",
+      "isto-intermediate-set-a",
+      "isto-intermediate-set-b",
+      "isto-intermediate-vol",
+      "isto-intervanced-set-a",
+      "isto-intervanced-set-b",
+      "isto-intervanced-vol",
+      "isto-advanced-set-a",
+      "isto-advanced-set-b",
+      "isto-advanced-vol",
+      "isto-elite",
+      "isto-elite-pro",
+      "isto-disability-l1-set",
+      "isto-disability-l1-vol",
+      "isto-disability-l2-set",
+      "isto-disability-l2-vol",
+      "isto-disability-l3-set",
+      "isto-disability-l3-vol",
+      "isto-disability-l4-set",
+      "isto-disability-l4-vol"
+    ],
+    "levels": [
+      {
+        "id": "isto-novice",
+        "name": "ISTO Novice",
+        "first": [
+          "isto-novice-set-a",
+          "isto-novice-set-b"
+        ],
+        "second": [
+          "isto-novice-vol"
+        ],
+        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+      },
+      {
+        "id": "isto-intermediate",
+        "name": "ISTO Intermediate",
+        "first": [
+          "isto-intermediate-set-a",
+          "isto-intermediate-set-b"
+        ],
+        "second": [
+          "isto-intermediate-vol"
+        ],
+        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+      },
+      {
+        "id": "isto-intervanced",
+        "name": "ISTO Intervanced",
+        "first": [
+          "isto-intervanced-set-a",
+          "isto-intervanced-set-b"
+        ],
+        "second": [
+          "isto-intervanced-vol"
+        ],
+        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+      },
+      {
+        "id": "isto-advanced",
+        "name": "ISTO Advanced",
+        "first": [
+          "isto-advanced-set-a",
+          "isto-advanced-set-b"
+        ],
+        "second": [
+          "isto-advanced-vol"
+        ],
+        "description": "First exercise: Set A or Set B. Second exercise: a voluntary."
+      },
+      {
+        "id": "isto-elite",
+        "name": "ISTO Elite",
+        "first": [
+          "isto-elite"
+        ],
+        "description": "Two voluntary routines under the same rules; the higher-scoring one ranks."
+      },
+      {
+        "id": "isto-elite-pro",
+        "name": "ISTO Elite-Pro",
+        "first": [
+          "isto-elite-pro"
+        ],
+        "description": "Two voluntary routines under the same rules; the higher-scoring one ranks."
+      },
+      {
+        "id": "isto-disability-l1",
+        "name": "ISTO Disability Level 1",
+        "first": [
+          "isto-disability-l1-set"
+        ],
+        "second": [
+          "isto-disability-l1-vol"
+        ],
+        "description": "Band 1. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+      },
+      {
+        "id": "isto-disability-l2",
+        "name": "ISTO Disability Level 2",
+        "first": [
+          "isto-disability-l2-set"
+        ],
+        "second": [
+          "isto-disability-l2-vol"
+        ],
+        "description": "Band 1. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+      },
+      {
+        "id": "isto-disability-l3",
+        "name": "ISTO Disability Level 3",
+        "first": [
+          "isto-disability-l3-set"
+        ],
+        "second": [
+          "isto-disability-l3-vol"
+        ],
+        "description": "Band 2. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
+      },
+      {
+        "id": "isto-disability-l4",
+        "name": "ISTO Disability Level 4",
+        "first": [
+          "isto-disability-l4-set"
+        ],
+        "second": [
+          "isto-disability-l4-vol"
+        ],
+        "description": "Band 2. First exercise: the set routine. Second exercise: a voluntary, which may repeat the set routine."
       }
     ]
   }

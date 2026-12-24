@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "name": "ISTO Level 1 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff 1.1 to 1.5, at most 1 skill with 270° of somersault, untwisted.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 1.1,
+      "max": 1.5
+    },
+    {
+      "type": "count",
+      "label": "At most 1 element with 270° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "max": 1
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 270° in a skill",
+      "match": {
+        "rotation": {
+          "min": 4
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "No twisting in skills with 270° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        },
+        "twist": {
+          "min": 1
+        }
+      },
+      "max": 0
+    }
+  ]
+}

@@ -41,7 +41,7 @@ penalty and no final, and above the maximum is disqualification.
 
 - The L1/L2 "includes" requirement is why the `includes` rule type exists
   ([rule types](rule-types.md)).
-- With [ISTO's own levels](isto.md), these are the built-ins that matter most
+- With [ISTO's own levels](isto-2027.md), these are the built-ins that matter most
   to the app's student users.
 
 [^bucs-2026]: BUCS Trampoline and DMT Championships 2026, Competition Structure v1

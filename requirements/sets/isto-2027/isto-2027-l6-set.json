@@ -1,0 +1,184 @@
+{
+  "format": 1,
+  "name": "ISTO Level 6 · set",
+  "description": "The set: 10 skills that meet these requirements, in any order, with a tariff of 4.5 to 7.1. The 2 of your choice score difficulty: the app takes the highest that can be, or tick them as Scores in the Routine Builder. They can't be repeated in the voluntary: the app's reading, as the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "label": "Tariff of the whole routine 4.5 to 7.1",
+      "min": 4.5,
+      "max": 7.1,
+      "whole": true
+    },
+    {
+      "type": "separate",
+      "label": "3 skills of 360° without twist, 4 of 360° with 180° to 540° of twist, 1 jump, 2 of your choice up to 720° of somersault (at most 180° of twist from 630°): each a different skill",
+      "each": [
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault with 180° to 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with 180° to 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with 180° to 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with 180° to 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 3
+          }
+        },
+        {
+          "label": "A jump: tuck, straddle, pike, half twist or full twist",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck",
+            "pike",
+            "straddle"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "or": [
+            {
+              "rotation": {
+                "min": 0,
+                "max": 0
+              },
+              "twist": {
+                "min": 1,
+                "max": 2
+              },
+              "takeoff": [
+                "feet"
+              ],
+              "landing": [
+                "feet"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "A skill of your choice, which scores: at most 720° of somersault, and at most 180° of twist from 630°",
+          "rotation": {
+            "max": 6
+          },
+          "or": [
+            {
+              "rotation": {
+                "min": 7,
+                "max": 8
+              },
+              "twist": {
+                "max": 1
+              }
+            }
+          ],
+          "scores": true
+        },
+        {
+          "label": "A skill of your choice, which scores: at most 720° of somersault, and at most 180° of twist from 630°",
+          "rotation": {
+            "max": 6
+          },
+          "or": [
+            {
+              "rotation": {
+                "min": 7,
+                "max": 8
+              },
+              "twist": {
+                "max": 1
+              }
+            }
+          ],
+          "scores": true
+        }
+      ]
+    }
+  ],
+  "scored_elements": 2
+}

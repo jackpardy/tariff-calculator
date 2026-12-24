@@ -31,7 +31,7 @@ func TestRoutineToolsHaveTheBanner(t *testing.T) {
 		t.Errorf("the builder's banner should be its heading")
 	}
 	// The built-in requirements aren't carried on every load: a copy comes from the server.
-	if page := getPage(t, "/requirements"); strings.Contains(page, `id="builtin-sets"`) || len(page) > 150_000 {
+	if page := getPage(t, "/requirements"); strings.Contains(page, `id="builtin-sets"`) || len(page) > 200_000 {
 		t.Errorf("the requirements page carries its built-in sets again (%d bytes)", len(page))
 	}
 }

@@ -161,7 +161,7 @@ templ displayRow(i int, sv skills.SkillValidation, message string, required, sco
 			}
 		</span>
 		<span class="d-warn" title={ message }>
-			if message != "" {
+			if message != "" && !skills.OnlyNotes(message) {
 				⚠
 			}
 		</span>

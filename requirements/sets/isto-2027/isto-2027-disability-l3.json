@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "ISTO Disability Level 3 (2027)",
+  "description": "Two voluntaries of 10 skills, suited to the competitor. Tariff at least 4.0, up to 1080° of somersault, any twist. A skill may be repeated, but its tariff counts only once. 10 skills, and repeats as at Disability Level 1, are the app's reading: the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "difficulty",
+      "min": 4.0
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 1080° in a skill",
+      "match": {
+        "rotation": {
+          "min": 13
+        }
+      },
+      "max": 0
+    }
+  ],
+  "repeats_allowed": true,
+  "repeats_once": true
+}

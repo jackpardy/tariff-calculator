@@ -103,8 +103,8 @@ number of skills ("Ciara voluntary · 10 skills").
 # 3. Check a routine against a competition
 
 1. Tap the button under **Check against** (it says **No requirements** at
-   first) and choose the competition and level. Type to find one, e.g. "BUCS
-   L7" or "novice", and press Enter for the first match. Your own requirements
+   first) and choose the competition and level. Type to find one, e.g. "ISTO
+   Level 2" or "BUCS L7", and press Enter for the first match. Your own requirements
    come first, then the ones you used lately, then each organisation (ISTO,
    BUCS, FIG age groups, British Gymnastics): tap one to open it. Where a
    level's two voluntaries have different rules, they're listed separately,
@@ -116,15 +116,16 @@ number of skills ("Ciara voluntary · 10 skills").
    - **Score difficulty**: untick it when difficulty isn't scored.
    - **Flag repeated elements**: untick it when repeats are allowed.
    - **Score … elements**: score only some elements, e.g. 2 in an AG3 or BG
-     17–21 first exercise. The highest ones are picked for you. Tick
-     **Scores** on the cards to pick them yourself, or tap
+     17–21 first exercise, or in the set at ISTO Levels 5 to 7. The highest
+     ones that may score are picked for you. To pick them yourself, untick
+     **Scores** on one card and tick it on another, or tap
      **Choose automatically** to go back.
 
    The competition sets these for you. Change them only if your competition
    differs.
 
 Built-in rules are drafted from each organisation's published rules (ISTO's
-from its 2025 routines). **Check
+from its 2027 info pack; it hasn't checked how the app reads them). **Check
 them against your competition's current rules.**
 
 ## Start from a set routine

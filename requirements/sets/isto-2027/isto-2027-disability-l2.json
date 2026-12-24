@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "name": "ISTO Disability Level 2 (2027)",
+  "description": "Two voluntaries of 10 skills, suited to the competitor. Tariff 2.5 to 3.9. Two somersaults may be linked, on up to 2 occasions. A skill may be repeated, but its tariff counts only once. 10 skills, and repeats as at Disability Level 1, are the app's reading: the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "difficulty",
+      "min": 2.5,
+      "max": 3.9
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 360° in a skill",
+      "match": {
+        "rotation": {
+          "min": 5
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "At most 180° of twist in skills with 360° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 4,
+          "max": 4
+        },
+        "twist": {
+          "min": 2
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "linked",
+      "label": "At most 2 somersaults linked, on up to 2 separate occasions",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "max": 2,
+      "row": 2
+    }
+  ],
+  "repeats_allowed": true,
+  "repeats_once": true
+}

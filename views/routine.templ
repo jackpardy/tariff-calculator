@@ -198,7 +198,7 @@ templ skillCard(i int, sv skills.SkillValidation, message string, last bool, sid
 			class={ "routine-skill",
 				templ.KV("invalid-transition", sv.InvalidTransition || sv.IntermediateJump),
 				templ.KV("invalid-landing", sv.InvalidLanding),
-				templ.KV("duplicate-skill", (sv.IsDuplicate && !firstOfRepeat(message)) || sv.ScoredEarlier),
+				templ.KV("duplicate-skill", (sv.IsDuplicate && !noted(message)) || sv.ScoredEarlier),
 				templ.KV("not-counted", sv.AfterInterruption),
 				templ.KV("differs", different) }
 		>
@@ -309,10 +309,12 @@ templ results(rv skills.RoutineValidation, side RoutineSide) {
 					From the elements you ticked "Scores" ·
 					<a x-on:click.prevent={ fmt.Sprintf("clearScores('%s')", side.Side) } href="#">Choose automatically</a>
 				} else {
-					if rv.ScoredElements == 1 {
-						From the highest-scoring element, ticked "Scores". Tick another to choose.
+					if rv.ScoringFitted {
+						From the highest-scoring { Count(rv.ScoredElements, "element", "elements") } the requirements let score, ticked "Scores". Untick one to choose another.
+					} else if rv.ScoredElements == 1 {
+						From the highest-scoring element, ticked "Scores". Untick it to choose another.
 					} else {
-						From the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements, ticked "Scores". Tick others to choose.
+						From the { strconv.Itoa(rv.ScoredElements) } highest-scoring elements, ticked "Scores". Untick one to choose another.
 					}
 				}
 			</p>
@@ -531,10 +533,10 @@ func cardTitle(i int, s skills.TrampolineSkill) string {
 	return fmt.Sprintf("%d. %s", i+1, name)
 }
 
-// firstOfRepeat says a card's skill is the first of a repeat: the one that
-// counts (validation says "Duplicate (Counts Once)" of it).
-func firstOfRepeat(message string) bool {
-	return slices.Contains(strings.Split(message, " / "), "Duplicate (Counts Once)")
+// noted says a card's repeat is only noted, not a problem: it's the first,
+// the one that counts, or repeats are allowed (skills.OnlyNote).
+func noted(message string) bool {
+	return slices.ContainsFunc(strings.Split(message, " / "), skills.OnlyNote)
 }
 
 // cardMessage is element i's message in the same words as the tariff sheet
@@ -544,8 +546,7 @@ func cardMessage(i int, message string) (string, bool) {
 	if message == "" {
 		return "", false
 	}
-	problem := slices.ContainsFunc(strings.Split(message, " / "), func(m string) bool { return m != "Duplicate (Counts Once)" })
-	return skills.ElementNote(i, message), problem
+	return skills.ElementNote(i, message), !skills.OnlyNotes(message)
 }
 
 // tariffText is a tariff as every routine tool shows it: one decimal place,

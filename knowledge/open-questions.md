@@ -21,16 +21,16 @@ generated: { by: claude-code/cli, at: 2026-12-23T12:00:00Z }
 
 # ISTO's 2027 levels
 
-ISTO's 2027 routines arrived on 2026-12-23. Every set routine adds up to the
-tariff printed with it. Before they're built in, the owner is checking how
-they've been read, and three things the pages don't settle:
+[Built in](requirements/isto-2027.md) from ISTO's info pack. The owner agrees
+with how it's been read (2026-12-24) but hasn't checked with ISTO. To ask it,
+three things the pack doesn't say, with what the app does:
 
 - Is there a most a somersault can turn in Level 6's voluntary? (720°, as in
-  its set, unless told otherwise.)
+  its set.)
 - At Levels 5 to 7, can the two set skills that score be repeated in the
-  voluntary? (No, unless told otherwise.)
+  voluntary? (No.)
 - Do Disability routines need 10 skills, and can Levels 2 and 3 repeat any?
-  (10, and a repeat doesn't count, unless told otherwise.)
+  (10, and a repeat's tariff counts once.)
 
 # Rule wording to confirm
 

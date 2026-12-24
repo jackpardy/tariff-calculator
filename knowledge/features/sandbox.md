@@ -55,9 +55,9 @@ maintainer's page.
 A **copy** is what one seed makes (`demo.Sandbox(h, size, now)`), from the
 demo's code and clubs: 25 student clubs with their coaches and about 400
 members, 6 gymnasts on their own, synchro pairs across clubs, the
-organiser's own judges, ISTO's 2025 levels (Novice to Elite-Pro entered;
-Disability Levels 1–4 offered), synchro in ISTO's three levels (Novice/
-Intermediate, Intervanced/Advanced, Elite/Elite-Pro), tumbling Levels 1–4 and
+organiser's own judges, [ISTO's 2027 levels](../requirements/isto-2027.md) (1 to 7 entered;
+Disability Levels 1–3 offered), synchro in ISTO's three levels (1/2, 3/4,
+5/6/7), tumbling Levels 1–4 and
 DMT Levels 1–6, men and women apart. The same clubs and members are in both
 competitions:
 

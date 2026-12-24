@@ -35,7 +35,7 @@ is open, so ticking someone qualified keeps the list as it was, back at their ro
   the panel's cover, until the judge picks a role. Synchro has no
   row of its own: trampoline's judges judge it ("Trampoline and synchro"),
   each synchro event by the hardest trampoline level it pairs, so chairing
-  up to ISTO Advanced is chairing ISTO Intervanced/Advanced's synchro, and
+  up to ISTO Level 4 is chairing ISTO Level 3/4's synchro, and
   synchronisation, like HD, at any level (`Offer.For`). A role offered "up
   to" a level the competition no longer has (renamed, or taken away) is
   taken at no level, and the offer shows **Says up to T2, which isn't a

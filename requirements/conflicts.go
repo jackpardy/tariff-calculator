@@ -32,6 +32,7 @@ func Conflicts(s Set) []string {
 	c.needsAgainstLimits()
 	c.repeats()
 	c.positions()
+	c.scoring()
 	c.difficulty()
 	return c.out
 }
@@ -120,6 +121,10 @@ func (c *conflicts) needs() []need {
 				out = append(out, need{m, i, 1})
 			}
 		case Separate:
+			// Only some of them needed: none in particular.
+			if r.Min != nil && int(*r.Min) < len(r.Each) {
+				continue
+			}
 			for _, m := range r.Each {
 				out = append(out, need{m, i, 1})
 			}
@@ -171,6 +176,9 @@ func (c *conflicts) tooMany() {
 			}
 		case Separate:
 			n, what = len(r.Each), "different elements"
+			if r.Min != nil {
+				n = int(*r.Min)
+			}
 		case Position:
 			n, what = r.Position, "elements to reach that position"
 		case Includes:
@@ -291,14 +299,40 @@ func (c *conflicts) positions() {
 	}
 }
 
+// scoring flags more requirements saying their element scores than elements
+// that do.
+func (c *conflicts) scoring() {
+	for i, r := range c.set.Rules {
+		n := 0
+		for _, m := range r.Each {
+			if m.Scores {
+				n++
+			}
+		}
+		if most := c.set.ScoredElements; most > 0 && n > most && r.Min == nil {
+			c.one(i, "%d of its elements must score, but only %d may", n, most)
+		}
+	}
+}
+
 // difficulty flags a minimum above a maximum, or more difficulty than the
-// routine could reach with its longest length and hardest allowed elements.
+// routine could reach with its longest length and hardest allowed elements:
+// of the elements that score, then of the whole routine.
 func (c *conflicts) difficulty() {
+	elements := c.maxElements
+	if n := c.set.ScoredElements; n > 0 {
+		elements = min(elements, n)
+	}
+	c.difficultyOf(false, elements)
+	c.difficultyOf(true, c.maxElements)
+}
+
+func (c *conflicts) difficultyOf(whole bool, elements int) {
 	var lo, hi *float64
 	var loFrom, hiFrom int
 	cap := math.Inf(1)
 	for i, r := range c.set.Rules {
-		if r.Type != Difficulty {
+		if r.Type != Difficulty || r.Whole != whole {
 			continue
 		}
 		if r.Min != nil && (lo == nil || *r.Min > *lo) {
@@ -327,9 +361,9 @@ func (c *conflicts) difficulty() {
 	if math.IsInf(best, 1) {
 		best = hardest(Matcher{})
 	}
-	reach := float64(c.maxElements) * min(best, cap)
+	reach := float64(elements) * min(best, cap)
 	if *lo > reach+1e-9 {
-		c.one(loFrom, "%d elements counting at most %.1f each reach only %.1f", c.maxElements, min(best, cap), reach)
+		c.one(loFrom, "%d elements counting at most %.1f each reach only %.1f", elements, min(best, cap), reach)
 	}
 }
 

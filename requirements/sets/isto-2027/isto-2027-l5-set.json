@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "name": "ISTO Level 5 · set",
+  "description": "The set: 10 skills that meet these requirements, in any order, with a tariff of 4.0 to 5.7. Any 2 of them score difficulty: tick them as Scores in the Routine Builder, or the 2 highest do. They can't be repeated in the voluntary: the app's reading, as the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "label": "Tariff of the whole routine 4.0 to 5.7",
+      "min": 4.0,
+      "max": 5.7,
+      "whole": true
+    },
+    {
+      "type": "separate",
+      "label": "3 skills of 360° without twist, 3 of 360° with 180° of twist, 2 from the list of jumps and landings, 2 of your choice up to 450° of somersault and 540° of twist: each a different skill",
+      "each": [
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault without twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "label": "360° of somersault with 180° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        {
+          "label": "360° of somersault with 180° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        {
+          "label": "360° of somersault with 180° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        {
+          "label": "A jump (tuck, straddle, pike, half twist, full twist), or to or from a landing on the front or back, with at most ½ twist",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck",
+            "pike",
+            "straddle"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "or": [
+            {
+              "rotation": {
+                "min": 0,
+                "max": 0
+              },
+              "twist": {
+                "min": 1,
+                "max": 2
+              },
+              "takeoff": [
+                "feet"
+              ],
+              "landing": [
+                "feet"
+              ]
+            },
+            {
+              "rotation": {
+                "min": 1,
+                "max": 1
+              },
+              "twist": {
+                "min": 0,
+                "max": 1
+              },
+              "takeoff": [
+                "feet"
+              ],
+              "landing": [
+                "front",
+                "back"
+              ]
+            },
+            {
+              "rotation": {
+                "min": 0,
+                "max": 1
+              },
+              "twist": {
+                "min": 0,
+                "max": 1
+              },
+              "takeoff": [
+                "front",
+                "back",
+                "seat"
+              ],
+              "landing": [
+                "feet"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "A jump (tuck, straddle, pike, half twist, full twist), or to or from a landing on the front or back, with at most ½ twist",
+          "rotation": {
+            "min": 0,
+            "max": 0
+          },
+          "twist": {
+            "min": 0,
+            "max": 0
+          },
+          "shapes": [
+            "tuck",
+            "pike",
+            "straddle"
+          ],
+          "takeoff": [
+            "feet"
+          ],
+          "landing": [
+            "feet"
+          ],
+          "or": [
+            {
+              "rotation": {
+                "min": 0,
+                "max": 0
+              },
+              "twist": {
+                "min": 1,
+                "max": 2
+              },
+              "takeoff": [
+                "feet"
+              ],
+              "landing": [
+                "feet"
+              ]
+            },
+            {
+              "rotation": {
+                "min": 1,
+                "max": 1
+              },
+              "twist": {
+                "min": 0,
+                "max": 1
+              },
+              "takeoff": [
+                "feet"
+              ],
+              "landing": [
+                "front",
+                "back"
+              ]
+            },
+            {
+              "rotation": {
+                "min": 0,
+                "max": 1
+              },
+              "twist": {
+                "min": 0,
+                "max": 1
+              },
+              "takeoff": [
+                "front",
+                "back",
+                "seat"
+              ],
+              "landing": [
+                "feet"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "A skill of your choice, at most 450° of somersault and 540° of twist",
+          "rotation": {
+            "max": 5
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "A skill of your choice, at most 450° of somersault and 540° of twist",
+          "rotation": {
+            "max": 5
+          },
+          "twist": {
+            "max": 3
+          }
+        }
+      ]
+    }
+  ],
+  "scored_elements": 2
+}

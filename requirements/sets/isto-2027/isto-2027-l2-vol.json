@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "ISTO Level 2 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff 1.6 to 2.4, 1 or 2 skills with 270° or 360° of somersault, untwisted, none linked.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 1.6,
+      "max": 2.4
+    },
+    {
+      "type": "count",
+      "label": "1 or 2 elements with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "min": 1,
+      "max": 2
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 360° in a skill",
+      "match": {
+        "rotation": {
+          "min": 5
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "No twisting in skills with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        },
+        "twist": {
+          "min": 1
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "linked",
+      "label": "No linked somersault skills",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "max": 0
+    }
+  ]
+}

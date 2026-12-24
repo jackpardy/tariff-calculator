@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "ISTO Disability Level 1 (2027)",
+  "description": "Two voluntaries of 10 skills, suited to the competitor. Tariff 1.1 to 2.4. A skill may be repeated, but its tariff counts only once. 10 skills is the app's reading: the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "difficulty",
+      "min": 1.1,
+      "max": 2.4
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 360° in a skill",
+      "match": {
+        "rotation": {
+          "min": 5
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "No twist in skills with 360° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 4,
+          "max": 4
+        },
+        "twist": {
+          "min": 1
+        }
+      },
+      "max": 0
+    }
+  ],
+  "repeats_allowed": true,
+  "repeats_once": true
+}

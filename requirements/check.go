@@ -3,6 +3,7 @@ package requirements
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"tariffCalculator/skills"
@@ -14,7 +15,8 @@ import (
 type Checks struct {
 	ScoreDifficulty bool
 	FlagRepeats     bool
-	ScoredElements  int // only this many elements score difficulty (0: all)
+	RepeatsOnce     bool // repeats that aren't flagged still count once
+	ScoredElements  int  // only this many elements score difficulty (0: all)
 }
 
 // ChecksFor are the checks that apply to a routine: its requirements' (a set
@@ -26,7 +28,7 @@ func ChecksFor(set *Set, own string) Checks {
 	checks := Checks{ScoreDifficulty: true, FlagRepeats: true}
 	if set != nil {
 		checks.ScoreDifficulty, checks.FlagRepeats = !set.NoDifficulty, !set.RepeatsAllowed
-		checks.ScoredElements = set.ScoredElements
+		checks.RepeatsOnce, checks.ScoredElements = set.RepeatsOnce, set.ScoredElements
 	}
 	var o struct {
 		Difficulty *bool `json:"difficulty"`
@@ -119,8 +121,12 @@ func Check(r Routine, scoredEarlier []skills.TrampolineSkill) Checked {
 		routine[i] = s
 	}
 	out := Checked{Checks: ChecksFor(r.Set, r.Checks)}
-	opts := skills.ValidateOptions{AllowRepeats: !out.Checks.FlagRepeats, ScoredEarlier: scoredEarlier}
-	if out.Checks.ScoreDifficulty {
+	opts := skills.ValidateOptions{ScoredEarlier: scoredEarlier}
+	if !out.Checks.FlagRepeats {
+		opts.AllowRepeats, opts.RepeatsOnce = !out.Checks.RepeatsOnce, out.Checks.RepeatsOnce
+	}
+	if out.Checks.ScoreDifficulty && out.Checks.ScoredElements > 0 {
+		opts.Scoring = scoringThatFits(r.Set, routine, opts, out.Checks.ScoredElements)
 		opts.ScoredElements = out.Checks.ScoredElements
 	}
 	out.Validation = skills.ValidateRoutineWith(routine, opts)
@@ -128,7 +134,7 @@ func Check(r Routine, scoredEarlier []skills.TrampolineSkill) Checked {
 	case r.Set != nil:
 		out.HasSet, out.SetName = true, r.Set.Name
 		out.Results = Evaluate(*r.Set, out.Validation)
-		out.Required = RequiredElements(*r.Set, out.Results)
+		out.Required = RequiredElements(*r.Set, out.Results, out.Validation)
 	case r.SetErr != nil:
 		out.HasSet, out.SetName, out.SetErr = true, r.SetName, r.SetErr
 		if out.SetName == "" {
@@ -136,6 +142,63 @@ func Check(r Routine, scoredEarlier []skills.TrampolineSkill) Checked {
 		}
 	}
 	return out
+}
+
+// scoringThatFits is which n elements (from 0) score when the set says which
+// kind may (a separate rule's Scores) and the coach hasn't chosen: those that
+// leave the most of the rule's requirements met and, of those, add up to the
+// most. nil where the set doesn't say: then it's simply the highest.
+func scoringThatFits(set *Set, routine []skills.TrampolineSkill, opts skills.ValidateOptions, n int) []int {
+	if set == nil || slices.ContainsFunc(routine, func(s skills.TrampolineSkill) bool { return s.Scores }) {
+		return nil
+	}
+	i := slices.IndexFunc(set.Rules, func(r Rule) bool {
+		return r.Type == Separate && slices.ContainsFunc(r.Each, func(m Matcher) bool { return m.Scores })
+	})
+	if i < 0 {
+		return nil
+	}
+	each := set.Rules[i].Each
+	var counted []int
+	for e, sv := range skills.ValidateRoutineWith(routine, opts).Skills {
+		if sv.Counted {
+			counted = append(counted, e)
+		}
+	}
+	fits := make([][]bool, len(each))
+	for req, m := range each {
+		fits[req] = make([]bool, len(routine))
+		for e, s := range routine {
+			fits[req][e] = m.Matches(s)
+		}
+	}
+	var best []int
+	bestMet, bestTotal := -1, 0.0
+	var choose func(from int, chosen []int)
+	choose = func(from int, chosen []int) {
+		if len(chosen) == min(n, len(counted)) {
+			met, total := 0, 0.0
+			for _, e := range match(len(each), len(routine), func(req, e int) bool {
+				return fits[req][e] && (!each[req].Scores || slices.Contains(chosen, e))
+			}) {
+				if e > 0 {
+					met++
+				}
+			}
+			for _, e := range chosen {
+				total += routine[e].Tariff
+			}
+			if met > bestMet || met == bestMet && total > bestTotal+1e-9 {
+				best, bestMet, bestTotal = slices.Clone(chosen), met, total
+			}
+			return
+		}
+		for k := from; k < len(counted); k++ {
+			choose(k+1, append(chosen, counted[k]))
+		}
+	}
+	choose(0, nil)
+	return best
 }
 
 // Met is how many of the requirements' rules the routine passes.

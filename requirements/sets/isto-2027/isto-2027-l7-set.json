@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "name": "ISTO Level 7 · set",
+  "description": "The set: 10 skills that meet these requirements, in any order, with a tariff of at least 5.0. The 2 of your choice score difficulty: the app takes the highest that can be, or tick them as Scores in the Routine Builder. They can't be repeated in the voluntary: the app's reading, as the info pack doesn't say.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "label": "Tariff of the whole routine at least 5.0",
+      "min": 5.0,
+      "whole": true
+    },
+    {
+      "type": "separate",
+      "label": "6 skills of 360° with at most 540° of twist, 270° to front or back, 450° to feet with at most 180° of twist, 2 of your choice from 360° to 1080°: each a different skill",
+      "each": [
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "360° of somersault with at most 540° of twist",
+          "rotation": {
+            "min": 4,
+            "max": 4
+          },
+          "twist": {
+            "max": 3
+          }
+        },
+        {
+          "label": "270° of somersault to front or back",
+          "rotation": {
+            "min": 3,
+            "max": 3
+          },
+          "landing": [
+            "front",
+            "back"
+          ]
+        },
+        {
+          "label": "450° of somersault to feet with at most 180° of twist",
+          "rotation": {
+            "min": 5,
+            "max": 5
+          },
+          "twist": {
+            "max": 1
+          },
+          "landing": [
+            "feet"
+          ]
+        },
+        {
+          "label": "A skill of your choice, which scores: 360° to 1080° of somersault, any twist",
+          "rotation": {
+            "min": 4,
+            "max": 12
+          },
+          "scores": true
+        },
+        {
+          "label": "A skill of your choice, which scores: 360° to 1080° of somersault, any twist",
+          "rotation": {
+            "min": 4,
+            "max": 12
+          },
+          "scores": true
+        }
+      ]
+    },
+    {
+      "type": "includes",
+      "label": "The 270° to front or back, then straight into the 450° to feet",
+      "options": [
+        [
+          {
+            "label": "270° of somersault to front or back",
+            "rotation": {
+              "min": 3,
+              "max": 3
+            },
+            "landing": [
+              "front",
+              "back"
+            ]
+          },
+          {
+            "label": "450° of somersault to feet with at most 180° of twist",
+            "rotation": {
+              "min": 5,
+              "max": 5
+            },
+            "twist": {
+              "max": 1
+            },
+            "landing": [
+              "feet"
+            ]
+          }
+        ]
+      ]
+    }
+  ],
+  "scored_elements": 2
+}

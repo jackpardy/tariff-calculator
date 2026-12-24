@@ -60,7 +60,8 @@ one routine:
 |---|---|---|
 | `no_difficulty` | Difficulty isn't scored | Set routines; FIG AG1/AG2/Junior first exercises |
 | `repeats_allowed` | Elements may repeat | Set routines |
-| `scored_elements` | Only the *n* highest (or chosen) elements score | AG3 and BG 17–21 first exercises (2) |
+| `repeats_once` | With `repeats_allowed`: a repeat's difficulty isn't counted again. It's noted on the element, not a problem | ISTO's 2027 Disability levels |
+| `scored_elements` | Only *n* elements score: those the coach ticks, or the highest (that [the rules let score](rule-types.md)) | AG3 and BG 17–21 first exercises, ISTO Levels 5–7's sets (2) |
 
 # Evaluation
 
@@ -73,6 +74,8 @@ detail such as "found 0", and the element numbers involved.
   uses the counted total from [routine validation](../domain/routine-validation.md).
 - `RequiredElements` lists the elements that satisfy a requirement. The
   [tariff sheet](../features/tariff-sheet.md) ticks these in its Req. * column.
+  Where ten requirements say what every element is and only some score, it
+  lists those that score ([ISTO Levels 5–7](isto-2027.md#the-sets-of-levels-5-to-7)).
 
 # Where requirements live
 
@@ -96,11 +99,12 @@ same way. The app tells users to check built-ins against the current rules.
 
 | Group | Concept |
 |---|---|
-| ISTO, Irish Student Trampoline Open (2025) | [ISTO](isto.md) |
+| ISTO, Irish Student Trampoline Open (2027) | [ISTO 2027](isto-2027.md) |
 | BUCS student championships (2026) | [BUCS](bucs.md) |
 | FIG age groups (2025–2028) | [FIG age groups](fig.md) |
 | British Gymnastics national pathway (2026) | [BG national](bg-national.md) |
 | British Gymnastics club & regional pathway (2027) | [BG club & regional](bg-regional.md) |
+| ISTO, Irish Student Trampoline Open (2025, archive) | [ISTO 2025](isto.md) |
 
 Gymnastics Ireland levels are waiting for documents (see
 [open questions](../open-questions.md)). Requirements that are a single fixed
@@ -119,7 +123,7 @@ Save to my page, and Delete last, after a rule). Delete asks on the row, in
 place of its buttons, saying what's lost: **Delete** or **Keep it**. Saving
 with problems still listed asks beside the Save pressed: **Save anyway** or
 **Keep editing**. No browser `confirm()`. A built-in is duplicated by the
-server (`copy`), so the page doesn't carry every built-in set (90 KB) on each
+server (`copy`), so the page doesn't carry every built-in set (120 KB) on each
 load. The editor follows
 the skill editor's pattern ([rendering](../architecture/rendering.md)): the
 browser posts the form to `POST /requirements/editor`, the server parses and

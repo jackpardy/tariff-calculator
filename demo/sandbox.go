@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// The sandbox's seed (ADR 0016): the demo's clubs, with ISTO's 2025 levels
+// The sandbox's seed (ADR 0016): the demo's clubs, with ISTO's 2027 levels
 // and events, in two competitions, one open for entries and one on the
 // day, its morning under way. It goes through the pages as the demo does,
 // at the times things would have happened, and returns its links by role
@@ -89,17 +89,18 @@ const (
 
 // istoLevels are ISTO's trampoline levels the seed's gymnasts enter,
 // easiest first, and how many of each hundred enter each.
-var istoLevels = []levelShare{{"ISTO Novice", 30}, {"ISTO Intermediate", 25}, {"ISTO Intervanced", 18}, {"ISTO Advanced", 14}, {"ISTO Elite", 9}, {"ISTO Elite-Pro", 4}}
+var istoLevels = []levelShare{{"ISTO Level 1", 26}, {"ISTO Level 2", 22}, {"ISTO Level 3", 18}, {"ISTO Level 4", 14}, {"ISTO Level 5", 10}, {"ISTO Level 6", 7}, {"ISTO Level 7", 3}}
 
-// istoID is a level's built-in id: "ISTO Disability Level 1" is
-// "isto-disability-l1".
+// istoID is a level's built-in id: "ISTO Level 1" is "isto-2027-l1" and
+// "ISTO Disability Level 1 (2027)" is "isto-2027-disability-l1".
 func istoID(level string) string {
-	id := strings.ToLower(strings.TrimPrefix(level, "ISTO "))
-	return "isto-" + strings.ReplaceAll(strings.ReplaceAll(id, "disability level ", "disability-l"), " ", "-")
+	id := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(level, "ISTO "), " (2027)"))
+	return "isto-2027-" + strings.ReplaceAll(strings.ReplaceAll(id, "level ", "l"), " ", "-")
 }
 
-// istoElite says whether a level is two voluntaries under the same rules.
-func istoElite(level string) bool { return level == "ISTO Elite" || level == "ISTO Elite-Pro" }
+// istoOwnSet says whether a level's set is one the gymnast makes up to its
+// requirements, as from Level 5, rather than Set A or Set B.
+func istoOwnSet(level string) bool { return setBlocks[level] != nil }
 
 // isto is an ISTO competition for the sandbox: on date, closing on
 // deadline, open for entries or past its deadline and published.
@@ -107,24 +108,24 @@ func isto(name string, date, deadline time.Time, open bool) *variant {
 	return &variant{
 		name: name, date: date.Format("2006-01-02"), deadline: deadline.Format("2006-01-02"),
 		levels:  istoLevels,
-		offered: []string{"ISTO Disability Level 1", "ISTO Disability Level 2", "ISTO Disability Level 3", "ISTO Disability Level 4"},
-		chairs:  []string{"ISTO Advanced", "ISTO Elite", "ISTO Elite-Pro"},
+		offered: []string{"ISTO Disability Level 1 (2027)", "ISTO Disability Level 2 (2027)", "ISTO Disability Level 3 (2027)"},
+		chairs:  []string{"ISTO Level 5", "ISTO Level 6", "ISTO Level 7"},
 		ref:     func(level string) string { return "builtin-level:" + istoID(level) },
 		option: func(level string, exercise, n int) string {
 			id := "builtin:" + istoID(level)
 			switch {
-			case istoElite(level):
+			case strings.Contains(level, "Disability"):
 				return id
 			case exercise == 1:
 				return id + "-vol"
-			case strings.Contains(level, "Disability"):
+			case istoOwnSet(level):
 				return id + "-set"
 			}
 			return id + "-set-" + []string{"a", "b"}[max(n, 1)-1]
 		},
-		voluntary: func(level string, exercise int) bool { return exercise == 1 || istoElite(level) },
+		voluntary: func(level string, exercise int) bool { return exercise == 1 || istoOwnSet(level) },
 		// Synchro's three levels pair the trampoline levels.
-		synchro:      "ISTO Novice + ISTO Intermediate\nISTO Intervanced + ISTO Advanced\nISTO Elite + ISTO Elite-Pro",
+		synchro:      "ISTO Level 1 + ISTO Level 2\nISTO Level 3 + ISTO Level 4\nISTO Level 5 + ISTO Level 6 + ISTO Level 7",
 		tumbling:     []string{"Level 1", "Level 2", "Level 3", "Level 4"},
 		dmt:          []string{"Level 1", "Level 2", "Level 3", "Level 4", "Level 5", "Level 6"},
 		tumblingPick: []string{"Level 1", "Level 1", "Level 2", "Level 2", "Level 3", "Level 4"},
@@ -133,14 +134,14 @@ func isto(name string, date, deadline time.Time, open bool) *variant {
 		// Its days move, so they're named by number, not the day of the week.
 		days: []string{"Day 1", "Day 2", "Day 3"},
 		rules: []url.Values{
-			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Novice/Intermediate"}, "day": {"2"}},
-			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Intervanced/Advanced"}, "day": {"2"}},
-			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Elite/Elite-Pro"}, "day": {"2"}},
-			{"kind": {"day"}, "must": {"0"}, "event": {"ISTO Elite-Pro"}, "day": {"2"}},
-			{"kind": {"before"}, "must": {"0"}, "event": {"ISTO Novice"}, "event2": {"ISTO Intermediate"}},
+			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Level 1/2"}, "day": {"2"}},
+			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Level 3/4"}, "day": {"2"}},
+			{"kind": {"day"}, "must": {"1"}, "event": {"Synchro ISTO Level 5/6/7"}, "day": {"2"}},
+			{"kind": {"day"}, "must": {"0"}, "event": {"ISTO Level 7"}, "day": {"2"}},
+			{"kind": {"before"}, "must": {"0"}, "event": {"ISTO Level 1"}, "event2": {"ISTO Level 2"}},
 		},
-		chairFor: "ISTO Elite",
-		limits:   map[string]string{"ISTO Elite-Pro": "12", "DMT Level 1": "15"},
+		chairFor: "ISTO Level 6",
+		limits:   map[string]string{"ISTO Level 7": "12", "DMT Level 1": "15"},
 		fees:     "Bank transfer to ISTO (sandbox), IBAN IE00 SAND 0000 0000 0000 00, with your club's name as the reference. It's made up: don't pay anything.",
 		open:     open,
 	}
@@ -284,7 +285,7 @@ func (s *seeder) messages(m made) {
 	}
 	// Replied to, and answered: waiting for the organiser again.
 	from := in(run(3).coaches[names[0]])
-	if id := send(from, "Could my Novice and Intermediate gymnasts' flights be kept apart? I coach both."); id != "" {
+	if id := send(from, "Could my Level 1 and Level 2 gymnasts' flights be kept apart? I coach both."); id != "" {
 		s.post(concern(id)+"/reply", url.Values{"reply": {"We'll try. Which gymnasts?"}})
 		s.post(from+"/organiser/"+id, url.Values{"text": {"Mostly the women's flights, at both levels."}})
 	}
@@ -355,7 +356,7 @@ func (s *seeder) lateRequests(m made) {
 }
 
 // keptRoutines keeps routines on about two members' pages in three (ADR
-// 0011): the voluntary they'd compete, and an Elite's other one. About half
+// 0011): the voluntary they'd compete, and from Level 5 their set. About half
 // of them mark the skills in it Can do, and one or two from the next level
 // up Learning, for their coach to confirm. In each club the first member
 // whose level has a voluntary to keep has both; the first club's is the
@@ -379,8 +380,7 @@ func (s *seeder) keptRoutines(runs []clubRun) (shown person) {
 			raw := vols[s.rng.IntN(len(vols))]
 			routines := []keep{{ID: "sandbox-2", Name: "Voluntary", Skills: json.RawMessage(raw)}}
 			if first := s.vols[m.level+"/1"]; len(first) > 0 {
-				routines[0].Name = "Second voluntary"
-				routines = append([]keep{{ID: "sandbox-1", Name: "First voluntary", Skills: json.RawMessage(first[s.rng.IntN(len(first))])}}, routines...)
+				routines = append([]keep{{ID: "sandbox-1", Name: "Set", Skills: json.RawMessage(first[s.rng.IntN(len(first))])}}, routines...)
 			}
 			data, _ := json.Marshal(routines)
 			s.post(m.link+"/routines", url.Values{"routines": {string(data)}})

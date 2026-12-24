@@ -42,6 +42,12 @@ func TestLinked(t *testing.T) {
 // Each ISTO set routine also meets its level's voluntary requirements, which
 // checks the voluntaries are written as the document means.
 func TestISTOSetsMeetVoluntaries(t *testing.T) {
+	checked := 0
+	defer func() {
+		if checked != 22 {
+			t.Errorf("checked %d set routines, want 2025's 12 and 2027's 10", checked)
+		}
+	}()
 	for _, l := range BuiltinLevels() {
 		if !strings.HasPrefix(l.ID, "isto-") || l.Level.Second == nil {
 			continue
@@ -51,8 +57,9 @@ func TestISTOSetsMeetVoluntaries(t *testing.T) {
 			set, _ := LookupBuiltin(ref)
 			routine, ok := SetRoutine(set)
 			if !ok {
-				t.Fatalf("%s: no set routine", ref)
+				continue // 2027's Levels 5 to 7: requirements, not a routine
 			}
+			checked++
 			for _, r := range Evaluate(vol, skills.ValidateRoutine(routine)) {
 				if !r.Passed {
 					t.Errorf("%s against %s: %s: %s", ref, vol.Name, r.Description, r.Detail)
@@ -108,7 +115,11 @@ func TestISTOSetsSameDifficulty(t *testing.T) {
 		if !strings.HasPrefix(l.ID, "isto-") || len(l.Level.First.Options) < 2 {
 			continue
 		}
-		a, b := l.Level.First.Options[0], l.Level.First.Options[1]
+		// 2027's Level 4 also has each with a harder skill, for a bonus.
+		plain := slices.DeleteFunc(slices.Clone(l.Level.First.Options), func(ref string) bool {
+			return strings.HasSuffix(ref, "-ball-out") || strings.HasSuffix(ref, "-cody")
+		})
+		a, b := plain[0], plain[1]
 		if ta, tb := tariff(a), tariff(b); math.Abs(ta-tb) > 1e-9 {
 			t.Errorf("%s: %s is %.1f but %s is %.1f", l.ID, a, ta, b, tb)
 		}

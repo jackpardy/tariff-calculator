@@ -1,7 +1,7 @@
 ---
 type: Requirements Family
-title: ISTO, Irish Student Trampoline Open (2025)
-description: Built-in requirements for ISTO's trampoline levels (Novice, Intermediate, Intervanced, Advanced, Elite, Elite-Pro) and Disability Levels 1–4, from its 2025 routines document, with set routines, voluntary rules and tariff bands.
+title: ISTO, Irish Student Trampoline Open (2025, archive)
+description: Kept as an archive since 2027's levels. Built-in requirements for ISTO's 2025 trampoline levels (Novice, Intermediate, Intervanced, Advanced, Elite, Elite-Pro) and Disability Levels 1–4, from its 2025 routines document, with set routines, voluntary rules and tariff bands.
 resource: https://github.com/jackpardy/tariff-calculator/tree/master/requirements/sets/isto
 tags: [requirements, builtin, isto, student]
 generated: { by: claude-code/cli, at: 2026-10-08T22:00:00Z }
@@ -16,14 +16,12 @@ sources:
 # Summary
 
 22 files in `requirements/sets/isto/`, all citing ISTO's 2025 routines
-document.[^isto-2025] The group is listed first, as ISTO is the app's main
-audience.
+document.[^isto-2025]
 
-**ISTO 2027 uses different levels** (Levels 1 to 7 and Disability 1 to 3). Its
-routines arrived on 2026-12-23 and will be built in once the maintainer has
-checked how they've been read ([open questions](../open-questions.md#istos-2027-levels)).
-These then stay as an archive, labelled by their year, so whatever uses them
-keeps working.
+**An archive.** ISTO 2027 uses [different levels](isto-2027.md) (1 to 7 and
+Disability 1 to 3). These stay, listed last and labelled as 2025's, to look
+back at and so whatever uses them keeps working: their names and references
+haven't changed.
 
 | Level | First exercise | Second exercise (voluntary) |
 |---|---|---|

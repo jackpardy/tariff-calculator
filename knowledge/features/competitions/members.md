@@ -85,7 +85,7 @@ takes only a path under `/clubs/` or `/competitions/`, and the page is then
 exercise it's for and checks against that level, the competition's own levels
 too, without changing the requirements saved with the routine. **Use this
 routine →** goes back with it chosen; an empty one can't be used. The form then
-says "Meets ISTO Intermediate", or how many requirements aren't met
+says "Meets ISTO Level 2", or how many requirements aren't met
 (`POST /entry-routine`), and **Change it in the Routine Builder →** opens that
 routine.
 

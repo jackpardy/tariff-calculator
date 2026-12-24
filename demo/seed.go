@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"io"
@@ -14,6 +15,8 @@ import (
 	"strings"
 
 	"tariffCalculator/competitions"
+	"tariffCalculator/requirements"
+	"tariffCalculator/skills"
 )
 
 // Seed fills h's competition storage with a made-up student competition run
@@ -337,6 +340,16 @@ func (s *seeder) routine(form url.Values, level string, careless bool) {
 		raw := ""
 		if len(vols) > 0 {
 			raw = vols[s.rng.IntN(len(vols))]
+			// The skills that score in a set can't be repeated in the
+			// voluntary: another that fits it, if there is one.
+			if ex == 1 && s.v.voluntary(level, 0) {
+				for range len(vols) * 4 {
+					if !repeatsSet(form, raw) {
+						break
+					}
+					raw = vols[s.rng.IntN(len(vols))]
+				}
+			}
 		}
 		if careless || raw == "" {
 			st := style[level]
@@ -345,6 +358,21 @@ func (s *seeder) routine(form url.Values, level string, careless bool) {
 		}
 		form.Set(fmt.Sprintf("ex%dSkills", ex+1), raw)
 	}
+}
+
+// repeatsSet says whether a voluntary repeats a skill that scores in the first
+// exercise filled in on the form.
+func repeatsSet(form url.Values, voluntary string) bool {
+	set, ok := requirements.LookupBuiltin(form.Get("ex1Option"))
+	if !ok {
+		return false
+	}
+	routine := func(raw string) (out []skills.TrampolineSkill) {
+		json.Unmarshal([]byte(raw), &out)
+		return out
+	}
+	p := requirements.CheckPair(requirements.Routine{Skills: routine(form.Get("ex1Skills")), Set: &set}, requirements.Routine{Skills: routine(voluntary)})
+	return len(p.Repeated) > 0
 }
 
 // variant is the competition a seed makes: its name and dates, its levels

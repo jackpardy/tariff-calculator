@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "name": "ISTO Level 4 · voluntary",
+  "description": "Voluntary: 10 different skills, tariff 3.2 to 3.9, 5 or 6 skills with 270° or more of somersault. Two skills of 360° may follow each other, up to twice. One skill of 450° is allowed, untwisted.",
+  "source": "ISTO Info Pack '27: levels (December 2026)",
+  "rules": [
+    {
+      "type": "elements",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "type": "different",
+      "label": "10 unique individual elements"
+    },
+    {
+      "type": "difficulty",
+      "min": 3.2,
+      "max": 3.9
+    },
+    {
+      "type": "count",
+      "label": "5 or 6 elements with 270° or more of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 3
+        }
+      },
+      "min": 5,
+      "max": 6
+    },
+    {
+      "type": "count",
+      "label": "No somersault rotation over 450° in a skill",
+      "match": {
+        "rotation": {
+          "min": 6
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "count",
+      "label": "At most 180° of twist in skills with 360° of somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 4,
+          "max": 4
+        },
+        "twist": {
+          "min": 2
+        }
+      },
+      "max": 0
+    },
+    {
+      "type": "linked",
+      "label": "At most 2 skills of 360° somersault rotation in a row, up to 2 times in the routine",
+      "match": {
+        "rotation": {
+          "min": 4,
+          "max": 4
+        }
+      },
+      "max": 2,
+      "row": 2
+    },
+    {
+      "type": "count",
+      "label": "At most 1 element of 450° somersault rotation",
+      "match": {
+        "rotation": {
+          "min": 5,
+          "max": 5
+        }
+      },
+      "max": 1
+    },
+    {
+      "type": "count",
+      "label": "No twist in the skill of 450°",
+      "match": {
+        "rotation": {
+          "min": 5,
+          "max": 5
+        },
+        "twist": {
+          "min": 1
+        }
+      },
+      "max": 0
+    }
+  ]
+}
